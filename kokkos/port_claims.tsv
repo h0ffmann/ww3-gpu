@@ -9,3 +9,4 @@ pdlib_w3profsmd:pdlib_w3xypug	model/src/w3profsmd_pdlib.F90:626-866	ww3-gpu/m6b-
 pdlib_w3profsmd:pdlib_explicit_block	model/src/w3profsmd_pdlib.F90:6408-6685	ww3-gpu/m6b-pdlib-rest	docs/plans/2026-11-01-002-mpi-kokkos-plan.md
 pdlib_w3profsmd:pdlib_w3xypfsn2	model/src/w3profsmd_pdlib.F90:868-1200	ww3-gpu/m6b-pdlib-rest	docs/plans/2026-11-01-002-mpi-kokkos-plan.md
 pdlib_w3profsmd:pdlib_w3xypfspsi2	model/src/w3profsmd_pdlib.F90:1202-1502	ww3-gpu/m6b-pdlib-rest	docs/plans/2026-11-01-002-mpi-kokkos-plan.md
+wmwavemd:wmwave	model/src/wmwavemd.F90:91-1758	goal/42-m7-multi-mpi	2026-11-01-002-mpi-kokkos-plan.md

@@ -75,6 +75,10 @@ toolchain-smoke:
 run *args:
     @bash scripts/ww3-gpu.sh "$@"
 
+# Compare Kokkos CPU and CUDA on one case. The CUDA run requires supervision.
+compare-ww3-gpu *args:
+    @bash scripts/ww3-gpu-compare.sh "$@"
+
 # Both smoke tests: MetOcean's WW3 as written, then WW3 with the Kokkos port (ww3_ts1, seconds on a CPU).
 smoke: smoke-ww3 smoke-ww3-gpu
 

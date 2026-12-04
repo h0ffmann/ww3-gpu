@@ -65,8 +65,13 @@ std::map<int, Ctx>& grids() {
 
 // The column lists a grid keeps buffers for: W3IOPE's and W3IOBC's, which repeat, a few of
 // W3IOTR's, which follow the track, and ww3_multi's exchanges (PATCH.md section 26), one list per
-// neighbouring grid and direction, read and written at each exchange.
-constexpr size_t kMaxColSets = 8;
+// neighbouring grid and direction, read and written at each exchange. Sixteen covers a
+// DIST MPI `ww3_multi` run of up to four grids without eviction: under MPI a grid exchanges
+// with every other grid in four phases (WMIOBS, WMIOHS, WMIOHG, WMIOES, one list each, plus the
+// WMIOEG union and the WMWAVE point-output list, PATCH.md section 38), four lists per
+// neighbour plus two. Eviction past this cap only re-allocates the buffers of the dropped
+// list (the LRU of col_set); no bit depends on the cache.
+constexpr size_t kMaxColSets = 16;
 
 struct Counts {
   long long h2d = 0, d2h = 0, host_reads = 0, host_writes = 0, device_calls = 0;

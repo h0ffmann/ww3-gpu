@@ -18,7 +18,7 @@ if(WW_KOKKOS_BUILD_TESTS)
 else()
   set(ww_languages CXX)
 endif()
-# 0.17 adds the PDLIB block solver (ww_pdlib_jgs_setup, ww_pdlib_jgs_solve, PATCH.md §38);
+# 0.17 adds the PDLIB block solver (ww_pdlib_jgs_setup, ww_pdlib_jgs_solve, PATCH.md §39);
 # 0.16 added the separate ww_srce_ref1 entry point (PATCH.md §37).
 project(ww3_gpu_kokkos VERSION 0.17.0 LANGUAGES ${ww_languages})
 
@@ -103,7 +103,7 @@ install(EXPORT ww_kokkosTargets NAMESPACE ww_kokkos::
 configure_file(cmake/ww_kokkosConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/ww_kokkosConfig.cmake @ONLY)
 # Entry points are only added, never removed or changed, so an install satisfies any
 # request of the same major version up to its own. 0.17 adds ww_pdlib_jgs_setup and
-# ww_pdlib_jgs_solve (PATCH.md §38). 0.16 adds ww_srce_ref1 (PATCH.md §37).
+# ww_pdlib_jgs_solve (PATCH.md §39). 0.16 adds ww_srce_ref1 (PATCH.md §37).
 # 0.15 grows ww_outg_va's packet with IAPROC
 # and NAPROC for W3OUTG under MPI and still accepts its legacy 25-key packet. 0.14 grew
 # ww_cprt_va's packet with IAPROC and NAPROC and still accepts a 13-key packet (PATCH.md §34);
