@@ -3002,3 +3002,29 @@ and diagnostic switches retain the Fortran path. ABI 0.22 adds
 
 ⚠ This hook transfers one spectrum per device call. Runtime
 parity, CUDA execution and resident source batching are pending.
+
+## 45. Per-output `VA` sync under `MPI`, `ww3-gpu/m8-resident-mpi-outputs`
+
+Removes the blanket `W3KOKKOS_VA_HOST_READ` at the top of `W3WAVE`'s output block under `W3_MPI`
+(`w3wavemd.F90:2710-2714` at `0d80ab20`), which copied the entire spectrum to the host on every
+gridded, partition, point, track, or boundary output step. **No C ABI change**: `ww_kokkos` stays
+`0.22.0` (the M8 local-rank binding originally drafted on this branch landed in section 43 /
+PR #267). Each `W3_MPI` output reader now syncs only what it reads:
+
+- `W3CPRT` (`FLPART`) and `W3IOSF` (`J=6`) copy no `VA` when `KOKKOS_CPRT` is on.
+- `W3OUTG` (`FLOUTG` / `FLOUTG2`) copies no `VA` when `KOKKOS_OUTG` is on; `IRQGO`/`IRQGO2` send
+  gridded fields, not `VA`.
+- Point output (`FLOUT(2)`, `IRQPO1` `MPI_STARTALL`) calls `W3KOKKOS_IOPE_READ` when
+  `KOKKOS_IOPE .AND. .NOT. LPDLIB`, syncing only the interpolation corners this rank owns
+  (`w3initmd.F90:5652-5688`).
+- Boundary output (`FLOUT(5)`, `IRQBP1` `MPI_STARTALL`) calls `W3KOKKOS_IOBC_READ`, whose new
+  `W3_MPI` branch syncs only the `ISBPO` columns this rank owns (`w3initmd.F90:5290-5305`).
+- Track output (`J=3`, `W3IOTR`) enables `W3KOKKOS_IOTR_READ` under `W3_MPI` too
+  (`w3iotrmd.F90:253`, `:718`), syncing every masked `MAPFS(IY,IX) /= 0` column this rank owns
+  before `W3IOTR` section 4 sends or reads `A(1,1,JSEA)` (`w3iotrmd.F90:790-819`).
+- Restarts (`FLOUT(4)` / `FLOUT(8)` `IRQRS` and `J=4` `W3IORS`) keep `W3KOKKOS_VA_HOST_READ`.
+
+**A build without `KOKKOS` is unchanged.** Every new line is inside `#ifdef W3_KOKKOS`.
+
+**Not run** ⚠: `DIST MPI` runtime parity replay, `WW_KOKKOS_VA_COUNT=1` byte counts before and
+after, CUDA build or run, and the WW3 regtest matrix (ADR-0016, ADR-0020).
