@@ -231,3 +231,21 @@ judged". The x86_64 differences above are therefore not a finding against chaceo
 - The temperature as model forcing (above).
 - `docs/ww3-manual/` still cites `model/src` lines at NOAA's `03adda91`, the fork's base. Those
   lines describe the fork and `--ww3-noaa`; they are not re-read at `92e2cf66` ⚠.
+
+## Compare Kokkos CPU and CUDA
+
+`just compare-ww3-gpu` runs the smoke case on both backends with the same
+Kokkos parts. It prints both `ww3_shel` times and compares their NetCDF
+outputs with the repository tolerances. Both output directories and logs
+stay in the comparison directory printed by the command.
+
+```bash
+just compare-ww3-gpu                        # smoke case
+just compare-ww3-gpu full                   # longer bundled forecast
+just compare-ww3-gpu --case /path/to/case   # snapshot one local input directory
+```
+
+The default parts preset is `resident`. Set `WW3GPU_COMPARE_PARTS` to use
+the same alternative on both backends. Put any local forcing files in the
+case directory before calling the command. The CUDA run requires terminal
+confirmation. ⚠ Runtime comparison on CUDA is pending.
