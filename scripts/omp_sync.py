@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the Oh My Pi (omp) files that cannot be read from the Claude Code setup directly.
 
-omp reads AGENTS.md, .claude/skills, .claude/commands and .mcp.json as they are. Two inputs it
+omp reads AGENTS.md, .agents/skills, .claude/commands and .mcp.json as they are. Two inputs it
 does not take from them, so they are generated here and committed (CONTRIBUTING.md, "Working with
 Oh My Pi"):
 

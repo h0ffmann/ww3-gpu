@@ -138,7 +138,7 @@
 
 - name: "skills-update"
   color: "c5def5"
-  description: "A vendored skill re-pinned by the skills workflow (.claude/skills/skills.lock)"
+  description: "A vendored skill re-pinned by the skills workflow (.agents/skills/skills.lock)"
 
 - name: "kimi"
   color: "bfd4f2"

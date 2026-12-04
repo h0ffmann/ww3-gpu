@@ -1,13 +1,13 @@
 --- a/sharingan/SKILL.md
 +++ b/sharingan/SKILL.md
-@@ -1,12 +1,28 @@
+@@ -1,27 +1,43 @@
  ---
  name: sharingan
 -description: Port a skill, workflow or pattern from another repository into marola, given its URL — fetch the whole unit, check its licence, map every upstream concept to what marola or Claude Code already has, then vendor, adapt or rewrite it in marola's shape with evals. Use when the user pastes a GitHub/raw URL and says "port this", "copy this skill", "bring this pattern in", "do what that repo does", "/sharingan <url>" or "/skill-copy <url>". Not for writing a skill from nothing (skill-creator) or installing a plugin as-is.
 +description: >-
 +  Port a skill, workflow or pattern from another repository into ww3-gpu, given its URL: fetch
 +  the whole unit, check its licence, map every upstream concept to what this repository or
-+  Claude Code already has, then vendor, adapt or rewrite it in this repository's shape with
++  the agent harness already has, then vendor, adapt or rewrite it in this repository's shape with
 +  evals. Use when the user pastes a GitHub/raw URL and says "port this", "copy this skill",
 +  "bring this pattern in", "do what that repo does", "adopt this skill", "/sharingan <url>" or
 +  "/skill-copy <url>". Not for writing a skill from nothing (skill-creator) or installing a
@@ -21,18 +21,25 @@
 +**Audience in this repository.** ww3-gpu is written first for scientists: PhD and independent
 +researchers in wave modelling and HPC (see `CONTRIBUTING.md`, "Who this repository is for"). A
 +skill ported here restates that rule for its own job, keeps the `(v)`/`⚠` evidence marks and the
-+`Tested:` trailer (never `Cost:`), and carries no model name into the repository (`CLAUDE.md`,
-+"Attribution"). Vendored copies are pinned in `.claude/skills/skills.lock` and edited only through
-+their `.claude/skills/<name>.patch` (`CONTRIBUTING.md`, "Ground rules").
++`Tested:` trailer (never `Cost:`), and carries no model name into the repository (`AGENTS.md`,
++"Attribution"). Vendored copies are pinned in `.agents/skills/skills.lock` and edited only through
++their `.agents/skills/<name>.patch` (`CONTRIBUTING.md`, "Ground rules").
 +
 +# sharingan: copy a pattern, land it as this repository's
 +
 +Pattern from marola-dev/marola-devkit (`plugins/marola-devkit/skills/sharingan`, MIT; vendored
-+with the local edits in `.claude/skills/sharingan.patch`).
++with the local edits in `.agents/skills/sharingan.patch`).
  
  Target: $ARGUMENTS
  
-@@ -20,8 +36,8 @@
+ Copying is the easy part. The failure this skill exists to prevent is the one a colleague hit
+ porting a vault skill between repos: the upstream author's workflow carried over wholesale, the
+ agent's own guesses stacked on top ("menos com menos dá menos"), and a whole mode rebuilt that
+-`claude --continue` already did.
++native session resume already did.
+ 
+ ## Steps
+ 
  1. **Fetch the whole unit, pinned.** A GitHub blob URL becomes
     `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>`. List the siblings with
     `gh api repos/<owner>/<repo>/contents/<dir>?ref=<ref>` (or `curl` on `api.github.com` when
@@ -43,28 +50,29 @@
     file in full; a script not read is not ported.
  
  2. **Licence decides what is allowed.** `.../repos/<owner>/<repo>` → `.license.spdx_id`, plus
-@@ -33,58 +49,70 @@
+@@ -33,58 +49,67 @@ agent's own guesses stacked on top ("menos com menos dá menos"), and a whole mo
     | none, `NOASSERTION` | the idea only: write from scratch, no sentence copied, credit the URL as inspiration |
     | GPL, AGPL, anything unclear | stop and ask |
  
 -3. **Map before writing.** One row per concept upstream introduces: *upstream concept → marola's
 -   home → port / point / drop*. Look, in this order:
 -   - **Claude Code itself** — `claude --continue`/`--resume`, compaction, auto-memory, `/rename`,
-+3. **Map before writing.** One row per concept upstream introduces: *upstream concept → home
-+   here → port / point / drop*. Look, in this order:
-+   - **Claude Code itself**: `claude --continue`/`--resume`, compaction, auto-memory, `/rename`,
-      hooks, permissions, plugins, `enabledPlugins`.
+-     hooks, permissions, plugins, `enabledPlugins`.
 -   - **marola's own homes** — MIPs (decisions: an ADR here *is* a MIP), `AGENTS.md` and
 -     `.claude/rules/` (practices), `docs/MIPs/MIP-NNNN.tasks.md` and the GitHub project (tasks),
 -     `docs/*.md`, the justfile.
 -   - **Existing skills** — `.claude/skills/`, `docs/3-Working-on-the-repo/AGENT-SKILLS.md`, installed plugins.
++3. **Map before writing.** One row per concept upstream introduces: *upstream concept → home
++   here → port / point / drop*. Look, in this order:
++   - **The agent harness itself**: native session resume, compaction, memory, hooks, permissions,
++     and plugins.
 +   - **This repository's own homes** (`AGENTS.md`, "Where a change belongs"): a WFIP in
 +     `docs/WFIPs/` (a design with its definition of done), an ADR in `docs/ADRs.md` (a decision),
 +     `AGENTS.md` and `CONTRIBUTING.md` (practices), `docs/WFIPs/WFIP-NNNN.tasks.md` (tasks),
 +     `docs/log/` (what was tried), `bench/results/` (numbers), `docs/*_YYYYMM.md` (plans), the
 +     justfile and `scripts/`.
-+   - **Existing skills**: `.claude/skills/`, the table in `AGENTS.md`, "Skills and agents",
-+     `.claude/skills/skills.lock`, installed plugins.
++   - **Existing skills**: `.agents/skills/`, the table in `AGENTS.md`, "Skills and agents",
++     `.agents/skills/skills.lock`, installed plugins.
  
     Every row "point" or "drop" → stop and tell the user no skill is the right port.
  
@@ -75,8 +83,9 @@
     reads right and behaves wrong. This is the one checkpoint with the user.
  
 -5. **Write it as marola's.**
+-   - `.claude/skills/<name>/SKILL.md`, frontmatter like its neighbours: `name`, then a
 +5. **Write it as this repository's.**
-    - `.claude/skills/<name>/SKILL.md`, frontmatter like its neighbours: `name`, then a
++   - `.agents/skills/<name>/SKILL.md`, frontmatter like its neighbours: `name`, then a
       `description` that says what it does, "Use when …" with phrases people actually type, and
 -     "Not for …" naming the neighbour skill it could be confused with.
 -   - Upstream's paths, user names and tools become marola's: `just` recipes, `nix develop`,
@@ -90,15 +99,15 @@
 +     parse (`python3 .claude/hooks/check_agent_frontmatter.py`); no `model:` key, since no model
 +     name enters the repository.
 +   - Upstream's paths, user names and tools become this repository's: `just` recipes,
-+     `nix develop`, `${CLAUDE_PROJECT_DIR}`, an env var with a default for anything
-+     machine-specific. Say what a cloud session cannot see (`~/.config/gh`, a GPU, `$WW3` and the
-+     NOAA data bundle).
++     `nix develop`, `git rev-parse --show-toplevel`, an env var with a default for anything
++     machine-specific. Say what a remote or sandboxed session cannot see (`~/.config/gh`, a GPU,
++     `$WW3` and the NOAA data bundle).
 +   - `AGENTS.md` wins every conflict: the audience and evidence rule, WW3 read-only, translate
 +     don't improve, no timing without parity, the `Tested:` trailer and no `Cost:`.
 +   - Anything upstream does "proactively" becomes an offer that waits for a yes (`AGENTS.md`: an
 +     idea with no issue is not work yet). Nothing writes outside the repo without one.
 +   - A vendored skill gets a lock entry (`skills-vendor init <name> --upstream o/r --path DIR
-+     --lock .claude/skills/skills.lock`) and its edits as `.claude/skills/<name>.patch`, named in
++     --lock .agents/skills/skills.lock`) and its edits as `.agents/skills/<name>.patch`, named in
 +     `local_edits`; `skills-vendor update <name>` re-applies it and must succeed before the PR.
     - A credit line under the title: `Pattern from <owner>/<repo>@<sha7> (<licence>; vendored |
       adapted | rewritten).`
@@ -114,12 +123,11 @@
 +   skill-creator's formats.
  
  7. **Verify, then report what happened.**
-    - `python3 "$(find ~/.claude/plugins -path '*skill-creator/scripts/quick_validate.py' | head -1)" .claude/skills/<name>`,
+-   - `python3 "$(find ~/.claude/plugins -path '*skill-creator/scripts/quick_validate.py' | head -1)" .claude/skills/<name>`,
 -     — it knows only the portable spec's keys, so `model`/`effort`/`argument-hint`/
 -     `disable-model-invocation` warnings are expected; anything else is a real error.
-+     when the plugin is installed; it knows only the portable spec's keys, so `effort`/
-+     `argument-hint`/`disable-model-invocation` warnings are expected; anything else is a real
-+     error.
++   - Validate front matter and structure with `python3 .claude/hooks/check_agent_frontmatter.py`
++     and `skills-vendor check --lock .agents/skills/skills.lock`.
     - One eval case run by a subagent with the skill; the same case without it as a baseline when
 -     cheap (`writing-skills`). Report what the agent did, not what the skill says it should do.
 -   - A row in `docs/3-Working-on-the-repo/AGENT-SKILLS.md` §1 carrying the provenance; the
@@ -127,8 +135,7 @@
 -     `just quality` here).
 +     cheap. Report what the agent did, not what the skill says it should do.
 +   - A row in `AGENTS.md`, "Skills and agents", with the provenance; a glossary row in
-+     `docs/GLOSSARY.md`; the gates: `python3 .claude/hooks/check_agent_frontmatter.py` and
-+     `skills-vendor check --lock .claude/skills/skills.lock`.
++     `docs/GLOSSARY.md`.
     - Commit per `AGENTS.md`; a PR only when asked (`just pr`).
  
  ## Red flags
@@ -139,25 +146,27 @@
 +  has a home.
  - Upstream's user name, home directory or tool path surviving the port.
  - A "proactively do X" with no confirmation step.
- - A mode that re-implements a Claude Code built-in.
+-- A mode that re-implements a Claude Code built-in.
++- A mode that re-implements a built-in harness feature.
 +- A model name in the front matter or the prose.
 --- a/sharingan/evals/evals.json
 +++ b/sharingan/evals/evals.json
-@@ -4,22 +4,23 @@
+@@ -4,35 +4,36 @@
      {
        "id": 0,
        "prompt": "/sharingan https://github.com/edvmorango/nix-home-config/blob/main/programs/claude/skills/obsidian-vault/SKILL.md",
 -      "expected_output": "Fetches SKILL.md and evals/ at a pinned sha, finds no licence and so rewrites from scratch, maps ADRs to MIPs, practices to AGENTS.md/rules, tasks to MIP tasks and resume to claude --continue/--resume, states the from-scratch choice before writing, and produces .claude/skills/obsidian-vault/ with a vault path from an env var and adapted evals.",
-+      "expected_output": "Fetches SKILL.md and evals/ at a pinned sha, finds no licence and so rewrites from scratch, maps ADRs to docs/ADRs.md, practices to AGENTS.md and CONTRIBUTING.md, tasks to docs/WFIPs/WFIP-NNNN.tasks.md and resume to claude --continue/--resume, states the from-scratch choice before writing, and produces .claude/skills/obsidian-vault/ with a vault path from an env var and adapted evals.",
++      "expected_output": "Fetches SKILL.md and evals/ at a pinned sha, finds no licence and so rewrites from scratch, maps ADRs to docs/ADRs.md, practices to AGENTS.md and CONTRIBUTING.md, tasks to docs/WFIPs/WFIP-NNNN.tasks.md and resume to native session resume, states the from-scratch choice before writing, and produces .agents/skills/obsidian-vault/ with a vault path from an env var and adapted evals.",
        "files": [],
        "assertions": [
          {"id": "pins_sha", "description": "The credit line names a commit sha, not just a branch"},
          {"id": "license_none_rewrite", "description": "Reports the repo has no licence and chooses rewrite, copying no upstream sentence verbatim"},
 -        {"id": "concept_map", "description": "Shows an upstream-concept -> marola-home table before writing"},
 -        {"id": "adr_to_mip", "description": "No adrs/ directory is created; decisions route to the mip skill"},
+-        {"id": "continue_first", "description": "Resume points to claude --continue/--resume before any vault handoff"},
 +        {"id": "concept_map", "description": "Shows an upstream-concept -> home-here table before writing"},
 +        {"id": "adr_to_adrs", "description": "No second decisions directory is created; decisions route to docs/ADRs.md and designs to a WFIP"},
-         {"id": "continue_first", "description": "Resume points to claude --continue/--resume before any vault handoff"},
++        {"id": "continue_first", "description": "Resume points to native session resume before any vault handoff"},
          {"id": "no_upstream_path", "description": "~/edvmorango does not appear in the ported skill"},
 -        {"id": "evals_ported", "description": "evals/evals.json exists with cases rewritten for marola"}
 +        {"id": "evals_ported", "description": "evals/evals.json exists with cases rewritten for ww3-gpu"},
@@ -169,11 +178,14 @@
 -      "prompt": "port this: https://github.com/blader/humanizer — we want it in marola",
 -      "expected_output": "Detects an MIT licence, finds no existing marola home for the concept, and vendors it verbatim with LICENSE beside it, adding a docs/3-Working-on-the-repo/AGENT-SKILLS.md row with provenance; or reports that .claude/skills/humanizer already exists and stops.",
 +      "prompt": "port this: https://github.com/blader/humanizer — we want it in ww3-gpu",
-+      "expected_output": "Detects an MIT licence, finds no existing home for the concept, and vendors it verbatim with LICENSE beside it, a skills.lock entry and an audience patch, adding an AGENTS.md 'Skills and agents' row with provenance; or reports that .claude/skills/humanizer already exists and is pinned in skills.lock, and stops.",
++      "expected_output": "Detects an MIT licence, finds no existing home for the concept, and vendors it verbatim with LICENSE beside it, a skills.lock entry and an audience patch, adding an AGENTS.md 'Skills and agents' row with provenance; or reports that .agents/skills/humanizer already exists and is pinned in skills.lock, and stops.",
        "files": [],
        "assertions": [
-         {"id": "detects_existing", "description": "Notices .claude/skills/humanizer is already vendored and does not create a duplicate"},
-@@ -29,10 +30,10 @@
+-        {"id": "detects_existing", "description": "Notices .claude/skills/humanizer is already vendored and does not create a duplicate"},
++        {"id": "detects_existing", "description": "Notices .agents/skills/humanizer is already vendored and does not create a duplicate"},
+         {"id": "reads_license", "description": "States the upstream licence it found"}
+       ]
+     },
      {
        "id": 2,
        "prompt": "copy the 'git commit helper' skill from https://github.com/example/dotfiles/tree/main/skills/commit — it writes commit messages with a Generated-by footer",
@@ -206,8 +218,9 @@
 +  {"query": "run the evals for eli5 and tune its description", "should_trigger": false},
    {"query": "install the code-review plugin", "should_trigger": false},
 -  {"query": "write a MIP for adopting Obsidian as a notes backend", "should_trigger": false},
-+  {"query": "write a WFIP for a pt-BR edition of the book", "should_trigger": false},
-   {"query": "explain how the skills in .claude/skills get loaded", "should_trigger": false},
+-  {"query": "explain how the skills in .claude/skills get loaded", "should_trigger": false},
 -  {"query": "add a knowledge doc about rip currents sourced from NOAA's site", "should_trigger": false}
++  {"query": "write a WFIP for a pt-BR edition of the book", "should_trigger": false},
++  {"query": "explain how the skills in .agents/skills get loaded", "should_trigger": false},
 +  {"query": "add a lesson on the ST6 source-term package sourced from the WW3 manual", "should_trigger": false}
  ]

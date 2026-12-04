@@ -33,7 +33,7 @@ This repository's attack surface is not a web service. What matters here:
 - **Scripts.** `scripts/*.sh` and `scripts/*.py` that pass text from an issue, a PR, a fetched page
   or a downloaded archive to a shell, `eval`, `pickle`, `yaml.load` or a path join without bounds.
   A download not pinned to a version or checksum in a workflow that has write access counts.
-- **Vendored skills.** A change to `.claude/skills/<name>/` outside its `.patch` and `skills.lock`
+- **Vendored skills.** A change to `.agents/skills/<name>/` outside its `.patch` and `skills.lock`
   (`AGENTS.md`, "Skills and agents") is a supply-chain finding.
 
 Out of scope: denial of service, rate limits, missing hardening with no exploit path, outdated

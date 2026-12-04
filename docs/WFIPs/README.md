@@ -3,7 +3,7 @@
 Wave Forecaster Improvement Proposals: the design docs of this lab's non-trivial changes, written
 before they are built, each tied to a deliverable the project proposal promised
 (`pubs/proposal/pt/06-objective.md`, `08-schedule.md`). The shape is [`TEMPLATE.md`](TEMPLATE.md);
-the process is the [`wfip` skill](../../.claude/skills/wfip/SKILL.md); `scripts/wfip.py` generates
+the process is the [`wfip` skill](../../.agents/skills/wfip/SKILL.md); `scripts/wfip.py` generates
 every table below from the WFIP files and CI fails when they are stale (`just wfip check`).
 
 Statuses: Draft → Accepted → Implemented (or Rejected / Superseded). Postponed stops the work
@@ -15,7 +15,7 @@ thing from two sources.
 
 This index is the project's progress report: each tagged release archives it on Zenodo with the
 source, and `just wfip status --since <tag>` prints what changed for the release notes
-(`.claude/skills/release/SKILL.md`).
+(`.agents/skills/release/SKILL.md`).
 
 ## Proposal deliverables
 

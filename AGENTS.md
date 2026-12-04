@@ -107,7 +107,7 @@ configure and run the CMake/CTest driver in `regtests/`; `just` lists them.
 | The proposal | `pubs/proposal/pt/` (reference) and `en/` (mirror) | [The proposal](#the-proposal-hard-rule) |
 | A diagram | an Archify source `docs/archify/<slug>.json` with its dark PNG, shown in the page it illustrates and linked to its page on the website; never a Mermaid fence | [Figures](#figures-hard-rule), [`DESIGN.md`](DESIGN.md) "Pictures", the `archify` skill; the HTML is built by `pages.yml`, never committed |
 | A dated plan of a medium or large change | `docs/plans/` | [Engineering work](#engineering-work) |
-| A skill or agent | `.claude/skills/<name>/SKILL.md`, `.claude/agents/<name>.md` | [Skills and agents](#skills-and-agents) |
+| A skill or agent | `.agents/skills/<name>/SKILL.md`, `.claude/agents/<name>.md` | [Skills and agents](#skills-and-agents) |
 | The toolchain | `picasso/` (submodule, sparse) and `flake.nix` | [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md); pin deliberately, name the version |
 | An issue label | `.github/labels.yml`, never GitHub's settings page | [`ISSUE_LABELS.md`](ISSUE_LABELS.md): every issue carries an `area/*`; a rename is done on GitHub first; `just labels-sync` and `.github/workflows/labels.yml` apply the manifest |
 | A WW3 fact | nowhere here: cite `model/src/<file>.F90:<line>` at the pinned commit; [`docs/ww3-manual/`](docs/ww3-manual/README.md) says where to look | [WW3 source](#ww3-source-is-read-only-hard-rule) |
@@ -165,7 +165,7 @@ Run the gates of what you changed before calling it done. CI (`.github/workflows
 | `pubs/proposal/refs.bib` or its `REFERENCES.md` | `just refs` (`scripts/refs_check.py`) |
 | `pubs/site/`, `DESIGN.md`, `scripts/build_html.sh` | `just site` (the progress, ADR and report pages and the redirects to wave.piabrota.art) |
 | `docs/WFIPs/` or `specs/` | `just wfip check` (`scripts/wfip.py check`: index current, deliverable ids valid, every section present, DoD consistent with Status); `just wfip index` regenerates |
-| `.claude/skills/` or `.claude/agents/` | `python3 .claude/hooks/check_agent_frontmatter.py`; for a vendored skill, `skills-vendor check --lock .claude/skills/skills.lock` |
+| `.agents/skills/` or `.claude/agents/` | `python3 .claude/hooks/check_agent_frontmatter.py`; for a vendored skill, `skills-vendor check --lock .agents/skills/skills.lock` |
 | `.claude/agents/`, `.omp/` or AGENTS.md's repo invariants and GPU rule | `python3 scripts/omp_sync.py --write`, then `--check` (CI runs `--self-test` and `--check`) |
 | `.github/labels.yml` | `just labels-sync --dry-run` (the manifest parses, and the plan is what you meant) |
 | any Markdown | links are checked by lychee in CI; a relative link must resolve from the file; `just vale` (`scripts/vale.sh`) must pass on English Markdown |
@@ -506,28 +506,27 @@ only the server's URL, not what the server returns.
 
 ## Skills and agents
 
-Skills live in `.claude/skills/<name>/SKILL.md`, agents in `.claude/agents/`; `.agents/skills` is
-a symlink to the same directory so Antigravity loads the same files, and Oh My Pi reads
-`.claude/skills` itself (`CONTRIBUTING.md`, "Working with Antigravity" and "Working with Oh My
-Pi", say what they do not get). Each restates the
+Skills live in `.agents/skills/<name>/SKILL.md` (the vendor-agnostic layout loaded by any
+agent harness), and agents in `.claude/agents/` (`CONTRIBUTING.md`, "Working with Antigravity"
+and "Working with Oh My Pi", say what each harness loads). Each skill restates the
 audience rule for its own job; a new one does too, and its YAML front matter must parse
 (`check_agent_frontmatter.py`: an unquoted description containing `: ` silently disables it).
 
 What each skill and agent does is its own front matter, which the tool loads, and the table in
 `CONTRIBUTING.md`, "Skills and agents". Run `security-reviewer` before a PR that touches
-`.claude/`, `.github/workflows/` or `scripts/` is marked ready; `revisor-proposta` is the
+`.agents/skills/`, `.claude/`, `.github/workflows/` or `scripts/` is marked ready; `revisor-proposta` is the
 proposal's reviewer. `routing` answers "where is it" with one bounded `scripts/route.py` call
 instead of reading `docs/GLOSSARY.md`, a plan or `WW3/model/src` whole, or grepping the submodules.
 
 The third-party skills (`humanizar`, `humanizer`, `ponytail*`, `sharingan`) are vendored and pinned
-in `.claude/skills/skills.lock`, and the audience paragraph each carries, plus the paths `sharingan`
-re-points at this repository's homes, is the `.claude/skills/<name>.patch` the lock names,
+in `.agents/skills/skills.lock`, and the audience paragraph each carries, plus the paths `sharingan`
+re-points at this repository's homes, is the `.agents/skills/<name>.patch` the lock names,
 re-applied on every update. **Edit the patch, not the copy.** `.github/workflows/skills.yml` opens a weekly update PR
 with marola-devkit's `skills-vendor`; `skills-vendor update <name>` does it by hand.
 
 `archify` is the exception: 62k lines of renderer are too large to copy, so it is a submodule,
 `vendor/archify` (tt-a1i/archify, MIT, pinned at v3.0.1 `2ab3cae`, shallow, sparse to `archify/`),
-and `.claude/skills/archify` is a symlink into it. `scripts/archify.sh init` checks it out in a
+and `.agents/skills/archify` is a symlink into it. `scripts/archify.sh init` checks it out in a
 fresh clone. With no lock hash and no patch, the gitlink is the only control: a commit that
 moves it is reviewed by a person who reads upstream's diff of `archify/SKILL.md`,
 `archify/references/`, `CLAUDE.md` and `AGENTS.md`, since an agent loads that text as instructions. It cannot carry a patch, so

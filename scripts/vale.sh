@@ -8,22 +8,22 @@
 #   just vale FILE...    # only those files; other --flags go to vale (--output=line)
 #   just vale --self-test
 #
-# Out of scope: the submodules, .claude/ (vendored skills quote the tells as examples) and its
-# copies in .omp/agents/,
+# Out of scope: the submodules, .agents/skills/ and .claude/ (vendored skills quote the tells as
+# examples) and its copies in .omp/agents/,
 # pubs/ (the proposal has its own reviewer and house style) and Portuguese files
 # (*.pt.md, *.pt-BR.md), which the English rules would misread.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 scope() {
-  git ls-files '*.md' | grep -v -E '^(WW3|WW4|picasso|bend-lang|\.claude|\.omp/agents|\.specify|pubs|\.vale)/' \
+  git ls-files '*.md' | grep -v -E '^(WW3|WW4|picasso|bend-lang|\.agents/skills|\.claude|\.omp/agents|\.specify|pubs|\.vale)/' \
     | grep -v -E '\.pt(-BR)?\.md$'
 }
 
 # The Portuguese Markdown, pubs/ included: --ptc reports and never gates, so the proposal's
 # own reviewer is not bypassed.
 ptc_scope() {
-  git ls-files '*.md' | grep -v -E '^(WW3|WW4|picasso|bend-lang|chaceon|\.claude|\.omp/agents|\.specify|\.vale)/' \
+  git ls-files '*.md' | grep -v -E '^(WW3|WW4|picasso|bend-lang|chaceon|\.agents/skills|\.claude|\.omp/agents|\.specify|\.vale)/' \
     | grep -E '\.pt(-BR)?\.md$|(^|/)pt/|-pt-BR/'
 }
 
@@ -31,7 +31,7 @@ if [[ "${1:-}" == --self-test ]]; then
   files="$(scope)"
   grep -q '^README.md$' <<<"$files"
   grep -q '^docs/GLOSSARY.md$' <<<"$files"
-  if grep -E '^(pubs|\.claude)/|\.pt(-BR)?\.md$' <<<"$files"; then exit 1; fi
+  if grep -E '^(pubs|\.agents/skills|\.claude)/|\.pt(-BR)?\.md$' <<<"$files"; then exit 1; fi
   if command -v vale >/dev/null; then
     # Each STE rule fires on its own sample and stays silent on the gate's config.
     t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT

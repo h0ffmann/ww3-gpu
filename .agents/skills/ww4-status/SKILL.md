@@ -92,6 +92,6 @@ Branch per `CONTRIBUTING.md`, then:
 
 ## Running it on a schedule
 
-The script is cheap and needs no token, so it can run as a recurring Claude routine (for example
-weekly) whose prompt is "/ww4-status": a quiet week ends at step 1 and 2 with a one-line "no
-change since <date>".
+The script is cheap and needs no token, so it can run as a recurring scheduled job (for example a
+weekly cron or CI workflow) running `/ww4-status`: a quiet week ends at step 1 and 2 with a
+one-line "no change since <date>".

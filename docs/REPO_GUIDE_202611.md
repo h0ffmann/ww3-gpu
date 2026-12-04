@@ -710,7 +710,7 @@ description. The twin helps a reader explore; it never replaces the figure or it
 
 Archify is not copied into this repository: it is the git submodule `vendor/archify`, pinned at
 v3.0.1 (`2ab3cae`), shallow and sparse so only its `archify/` folder is on disk, and
-`.claude/skills/archify` is a symlink into it. Only the JSON sources are committed, in
+`.agents/skills/archify` is a symlink into it. Only the JSON sources are committed, in
 [`docs/archify/`](../docs/archify/README.md); the pages are build output.
 
 ```bash
@@ -830,7 +830,7 @@ references:
 Cite WW3 itself separately, as the WAVEWATCH III Development Group's user manual for the version
 you ran. A new patch release is cut every Friday when `main` has changed, or by hand with
 `just release`; Software Heritage archives the git history next to each Zenodo deposit
-([`.claude/skills/release`](../.claude/skills/release/SKILL.md)).
+([`.agents/skills/release`](../.agents/skills/release/SKILL.md)).
 
 </details>
 
@@ -840,7 +840,7 @@ you ran. A new patch release is cut every Friday when `main` has changed, or by 
 |---|---|---|
 | This repository | Matheus Hoffmann | MIT ([`LICENSE`](../LICENSE)) |
 | The C++ translated from WW3 Fortran: the files of [`kokkos/src/ww_kokkos/`](../kokkos/src/ww_kokkos/) whose header cites a "WW3 heritage" | derived works of WW3; copyright National Weather Service (NWS), NOAA | `LGPL-3.0-or-later`, in each file's `SPDX-License-Identifier` line, with the NWS copyright in `SPDX-FileCopyrightText` |
-| Vendored skills (`humanizar`, `humanizer`, `ponytail*`, `sharingan`) | their authors | their own licences, pinned in [`.claude/skills/skills.lock`](../.claude/skills/skills.lock) |
+| Vendored skills (`humanizar`, `humanizer`, `ponytail*`, `sharingan`) | their authors | their own licences, pinned in [`.agents/skills/skills.lock`](../.agents/skills/skills.lock) |
 | ai-memory, used and not vendored | Fabio Akita | MIT |
 
 The texts are in [`LICENSES/`](../LICENSES/) and the split by directory is in [`NOTICE`](../NOTICE). This is compliance housekeeping, not legal advice. No WW3 source is vendored here. `scripts/01_get_ww3.sh` clones it, and upstream regression-test
@@ -859,4 +859,4 @@ and WW4.
 See [`CONTRIBUTING.md`](../CONTRIBUTING.md). The most useful contribution is confirming or correcting
 anything marked `⚠`. Coding agents read [`AGENTS.md`](../AGENTS.md) first, then
 [`MEMORY.md`](../MEMORY.md). A pattern or skill from another repository comes in through the
-[`sharingan`](../.claude/skills/sharingan/SKILL.md) skill, which pins it and reads its licence first.
+[`sharingan`](../.agents/skills/sharingan/SKILL.md) skill, which pins it and reads its licence first.

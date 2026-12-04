@@ -78,5 +78,5 @@ template.
 ## Explaining the vocabulary
 
 `/eli5 <topic>` explains any of this (the action balance equation, a switch file, a Kokkos backend,
-bit-for-bit parity) to someone who has never seen it, grounded in `docs/GLOSSARY.md`, in the language you ask in ([`.claude/skills/eli5`](../.claude/skills/eli5/SKILL.md);
+bit-for-bit parity) to someone who has never seen it, grounded in `docs/GLOSSARY.md`, in the language you ask in ([`.agents/skills/eli5`](../.agents/skills/eli5/SKILL.md);
 adapted from the community skill by Thariq Shihipar, MIT).

@@ -1,5 +1,5 @@
 # ASD-STE100: simple words with one meaning each. The list is the "Common replacements"
-# table of .claude/skills/ste/words.md (general knowledge, ⚠ not checked against the
+# table of .agents/skills/ste/words.md (general knowledge, ⚠ not checked against the
 # Issue 9 dictionary, which ASD licenses and this repo does not copy); change both together.
 extends: substitution
 message: "STE: use '%s' instead of '%s'."

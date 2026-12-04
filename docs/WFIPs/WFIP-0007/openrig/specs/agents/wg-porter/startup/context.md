@@ -4,7 +4,7 @@ Read these before you change anything:
 
 1. The norms in the `AGENTS.md` of your working folder: the box's, then ww3-gpu-port's.
 2. `ww3-gpu/.omp/AGENTS.md` and `ww3-gpu/AGENTS.md`.
-3. `ww3-gpu/.claude/skills/ww3-port/SKILL.md` and `ww3-gpu/.claude/commands/port-next.md`.
+3. `ww3-gpu/.agents/skills/ww3-port/SKILL.md` and `ww3-gpu/.claude/commands/port-next.md`.
 4. For an `mpi` item, `ww3-gpu/docs/plans/2026-11-01-002-mpi-kokkos-plan.md` and ADR-0020 in
    `ww3-gpu/docs/ADRs.md`.
 

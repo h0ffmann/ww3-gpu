@@ -134,9 +134,9 @@
       "commit": "ae64f4f39726de6934f15eaa1be3f8812999da60",
       "files": {
         "LICENSE": "c0c439ca1fde442052c22ef68e380f8dbd5a18c8",
-        "SKILL.md": "c5be80427fab427b23218b5efa1e831e58003e7a",
-        "evals/evals.json": "fd21d60a9845eef1d7166115576a1c33de30e50b",
-        "evals/trigger-evals.json": "3db109d3e2a6409d8df09068779f6005d921df95"
+        "SKILL.md": "2802a729dabf20634ebc0bfebeb34cb710cbf9f9",
+        "evals/evals.json": "e0bc4fa5f717997fe960f0670261de62b732bb78",
+        "evals/trigger-evals.json": "efe11beaaa3c484044ab11e86af440e5419f7774"
       },
       "license": "MIT",
       "local_edits": "sharingan.patch",
