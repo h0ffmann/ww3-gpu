@@ -61,3 +61,9 @@ M8's three parts are now all wired: the CUDA-aware transport (section 41), the l
 CUDA build sweep without the stub, then the supervised device runs of the MPI plan's
 workstation list. The other open thread of the M6/M6b logs, `W3SRCE` batched under `PDLIB`
 and the refused `W3SPR4` per node, is untouched.
+
+h1, same day: CI confirmed all 7 PR checks green on `71817e4` (h1 passed end to end in 4m41s,
+the CPU build of the new fork wiring and the byte-identical smoke against the Fortran and
+`--ww3-noaa`; the six ci.yml checks unaffected, including `runner.sh check-workflows` in the
+lint job). The CUDA compile of `select_device_id` and the thread budget still awaits the
+workstation sweep or the owner's dispatch of h2 ⚠.
