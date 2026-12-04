@@ -40,6 +40,9 @@
 #include "snl1_team.hpp"
 #include "srce_ref1.hpp"
 #include "srce_ic4.hpp"
+#include "srce_ic1.hpp"
+#include "srce_is1.hpp"
+#include "srce_bt4.hpp"
 #include "srce_tr1.hpp"
 #include "srce_bt1.hpp"
 #include "srce_calc_fpi.hpp"
@@ -87,6 +90,10 @@ struct Grid {
   Ref1Params ref1;
   Ic4Params ic4;
   Real sig0, sig_nkp1;
+  Bt4Params bt4;
+  const Real* bt4_fwtable;
+  const Real* bt4_erftable;
+  Is1Params is1;
 };
 
 /// Per-point inputs W3SRCE reads (by value) and the flags of the call.
@@ -100,6 +107,9 @@ struct PointIn {
   Real reflc[4]{};
   int refld[6]{};
   const std::int8_t* iobpd = nullptr;
+  Real d50 = 0, psic = 0;
+  Real icep1 = 0;
+  int inflag_icep1 = 0;
 };
 
 /// Per-point INOUT and OUT scalars, W3SRCE's dummy names in lower case.
@@ -112,6 +122,7 @@ struct PointScalars {
   /// ww::fld2::Fld2Status bits of the W3FLD2 call (0 when none or none set).
   int fld2_status;
   int ic4_status = 0;
+  int ic1_status = 0;
 };
 
 /// W3SRCE's local scalars that live across the barriers of the team.
@@ -135,8 +146,9 @@ inline int srce_work_reals(const Params& p, const st4::Params& q) {
   // W3FLD2 runs after the last ST4 call of the point, in the same slice.
   if (p.fld2 && ww::fld2::work_reals(p.nth, p.nktmax) > st4w)
     st4w = ww::fld2::work_reals(p.nth, p.nktmax);
-  return (18 + p.ref1 + 2 * p.ic4 + 2 * p.tr1) * p.nspec + p.nth +
-         (2 + p.ic4) * p.nk + p.tr1 * (2 * p.nk + kTr1SaCols * p.nth) + st4w;
+  const int has_ic = (p.ic4 || p.ic1) ? 1 : 0;
+  return (18 + p.ref1 + 2 * has_ic + 2 * p.tr1 + p.is1) * p.nspec + p.nth +
+         (2 + has_ic) * p.nk + p.tr1 * (2 * p.nk + kTr1SaCols * p.nth) + st4w;
 }
 /// Ints: LLWS(NSPEC) and the largest of the ST4 routines' int work.
 inline int srce_work_ints(const Params& p, const st4::Params& q) {
@@ -169,11 +181,12 @@ struct SrcePoint {
   Real* whitecap;
   Real* taubbl;
   Real* tauice;
+  Real* bedform;
   State& st;
   int nk, nth, nspec;
   Real *dam, *wn2, *vsln, *vsin, *vdin, *vsnl, *vdnl, *vsds, *vdds, *vsbt, *vdbt, *vs, *vd,
       *vsdb, *vddb, *specinit, *spec2, *brlambda, *vref, *dirf, *wnf, *cbeta, *st4w;
-  Real *vsic, *vdic, *ic4_work;
+  Real *vsic, *vdic, *ic4_work, *vsir;
   Real *vstr, *vdtr, *tr1_e, *tr1_eb, *tr1_sa;
   int *llws, *st4iw;
   double* eb;
@@ -183,10 +196,11 @@ struct SrcePoint {
                                    const st4::Fields& f_, const PointIn& in_, Real* spec_,
                                    const Real* wn1_, const Real* cg1_, PointScalars& o_,
                                    Real* whitecap_, Real* taubbl_, Real* tauice_, State& st_,
-                                   Real* rw, int* iw, double* dw)
+                                   Real* rw, int* iw, double* dw, Real* bedform_ = nullptr)
       : p(p_), g(g_), q(q_), f(f_), in(in_), spec(spec_), wn1(wn1_), cg1(cg1_), o(o_),
-        whitecap(whitecap_), taubbl(taubbl_), tauice(tauice_), st(st_), nk(p_.nk),
-        nth(p_.nth), nspec(p_.nspec) {
+        whitecap(whitecap_), taubbl(taubbl_), tauice(tauice_), bedform(bedform_), st(st_),
+        nk(p_.nk), nth(p_.nth), nspec(p_.nspec) {
+    const int has_ic = (p.ic4 || p.ic1) ? 1 : 0;
     dam = rw;
     wn2 = dam + nspec;
     vsln = wn2 + nspec;
@@ -210,9 +224,10 @@ struct SrcePoint {
     wnf = dirf + nth;
     cbeta = wnf + nk;
     vsic = cbeta + nk;
-    vdic = vsic + (p.ic4 ? nspec : 0);
-    ic4_work = vdic + (p.ic4 ? nspec : 0);
-    vstr = ic4_work + p.ic4 * nk;
+    vdic = vsic + (has_ic ? nspec : 0);
+    ic4_work = vdic + (has_ic ? nspec : 0);
+    vsir = ic4_work + has_ic * nk;
+    vstr = vsir + p.is1 * nspec;
     vdtr = vstr + p.tr1 * nspec;
     tr1_e = vdtr + p.tr1 * nspec;
     tr1_eb = tr1_e + p.tr1 * nk;
@@ -382,12 +397,23 @@ struct SrcePoint {
     step_c_after_sds4();
   }
   KOKKOS_INLINE_FUNCTION void ice_source() const {
-    o.ic4_status = w3sic4_point(p, g.ic4, in.ice_inputs, g.sig, g.sig0, g.sig_nkp1,
-                               g.dden, g.mapwn, spec, cg1, vsic, vdic, ic4_work);
-    if (o.ic4_status == 0) {
-      o.ic4_status = 1;  // This point exercised IC4.
-    } else {
-      for (int is = 0; is < nspec; ++is) vsic[is] = vdic[is] = 0;
+    if (p.ic4) {
+      o.ic4_status = w3sic4_point(p, g.ic4, in.ice_inputs, g.sig, g.sig0, g.sig_nkp1,
+                                  g.dden, g.mapwn, spec, cg1, vsic, vdic, ic4_work);
+      if (o.ic4_status == 0) {
+        o.ic4_status = 1;  // This point exercised IC4.
+      } else {
+        for (int is = 0; is < nspec; ++is) vsic[is] = vdic[is] = 0;
+      }
+    } else if (p.ic1) {
+      const int rc = w3sic1_point(p, in.icep1, in.inflag_icep1 != 0, g.mapwn, spec, cg1,
+                                  vsic, vdic, ic4_work);
+      if (rc == 0) {
+        o.ic1_status = 1;  // This point exercised IC1.
+      } else {
+        o.ic1_status = rc;
+        for (int is = 0; is < nspec; ++is) vsic[is] = vdic[is] = 0;
+      }
     }
   }
 
@@ -399,10 +425,18 @@ struct SrcePoint {
     bool lbreak = false;
     w3sdb1_point(p, g.sig, g.dden, spec, st.depth, st.emean, st.fmean, o.wnmean, cg1,
                  lbreak, vsdb, vddb, eb);  // :1321; LBREAK is not read by W3SRCE
-    w3sbt1_point(p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, vsbt, vdbt, cbeta);  // :1339
+    if (p.bt4) {
+      w3sbt4_point(g.bt4, g.sig, g.dden, g.ecos, g.esin, g.bt4_fwtable, g.bt4_erftable,
+                   spec, cg1, wn1, st.depth, in.d50, in.psic, taubbl, bedform, vsbt, vdbt,
+                   cbeta);  // :1686
+    } else {
+      w3sbt1_point(p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, vsbt, vdbt, cbeta);  // :1339
+    }
 
-    const bool ice_step = p.ic4 && p.ic_numerics && in.ice > 0;
-    if (ice_step && o.ic4_status != 201) ice_source();
+    const bool ice_step = (p.ic4 || p.ic1) && p.ic_numerics && in.ice > 0;
+    if (ice_step && o.ic4_status != 201 && o.ic1_status != ic1_detail::kExtcde) ice_source();
+    if (p.is1 && p.ic_numerics && in.ice > 0)
+      w3sis1_point(p, g.is1, spec, in.ice, vsir);  // :1732
 
     // :1427-1437
     st.nkh = mni(nk, st4::fint(p.facti1 * dm::logf(mx(static_cast<Real>(1.E-7), st.fhigh)) +
@@ -588,7 +622,7 @@ struct SrcePoint {
     const Real dtg = in.dtg;
     o.tauox = ((o.tauwix + mwxfinish * kGrav) - taubbl[0]) / dtg;  // :2085
     o.tauoy = ((o.tauwiy + mwyfinish * kGrav) - taubbl[1]) / dtg;
-    if (p.ic4 && p.ic_numerics) {
+    if ((p.ic4 || p.ic1) && p.ic_numerics) {
       tauice[0] = tauice[0] / dtg;
       tauice[1] = tauice[1] / dtg;
       o.tauox = o.tauox - tauice[0];
@@ -611,21 +645,22 @@ struct SrcePoint {
     o.phiaw = (o.phiaw * dg) / dtg;                           // :2105
     o.phibbl = (o.phibbl * dg) / dtg;                         // :2107
 
-    if (p.ic4 && p.ic_numerics)
+    if ((p.ic4 || p.ic1) && p.ic_numerics)
       o.phice = (((static_cast<Real>(-1.) * kDwat) * kGrav) * o.phice) / dtg;
 
     // :2124-2259, the ice block without Liu's dispersion (the caller leaves
     // IICEDISP to the Fortran): ATT = 1., so SPEC is unchanged and the sums
     // below are of zeros; kept for their signed zeros.
     if (in.inflags24 && in.ice > static_cast<Real>(0.) && !p.ic_numerics) {
-      if (p.ic4) ice_source();
+      if (p.ic4 || p.ic1) ice_source();
+      if (p.is1) w3sis1_point(p, g.is1, spec, in.ice, vsir);  // :2632
       for (int is = 0; is < nspec; ++is) spec2[is] = spec[is];
       tauice[0] = 0;
       tauice[1] = 0;
       o.phice = 0;
       for (int ik = 0; ik < nk; ++ik) {
         // The exponent is REAL; Fortran promotes its result to DOUBLE PRECISION ATT.
-        const double att = p.ic4 ? dm::expf((in.ice * vdic[ik * nth]) * dtg) : 1.;
+        const double att = (p.ic4 || p.ic1) ? dm::expf((in.ice * vdic[ik * nth]) * dtg) : 1.;
         for (int ith = 0; ith < nth; ++ith)
           spec[ith + ik * nth] = static_cast<Real>(att * static_cast<double>(spec2[ith + ik * nth]));
         const Real factor = g.dden[ik] / cg1[ik];
@@ -699,8 +734,9 @@ KOKKOS_INLINE_FUNCTION void w3srce_team(const TeamMember& team, const Params& p,
                                         const PointIn& in, Real* spec, const Real* wn1,
                                         const Real* cg1, PointScalars& o, Real* whitecap,
                                         Real* taubbl, Real* tauice, State& st, Real* rw,
-                                        int* iw, double* dw) {
-  const SrcePoint x(p, g, q, f, in, spec, wn1, cg1, o, whitecap, taubbl, tauice, st, rw, iw, dw);
+                                        int* iw, double* dw, Real* bedform = nullptr) {
+  const SrcePoint x(p, g, q, f, in, spec, wn1, cg1, o, whitecap, taubbl, tauice, st, rw, iw, dw,
+                    bedform);
   Kokkos::single(Kokkos::PerTeam(team), [&]() { x.init(); });
   team.team_barrier();
   while (true) {

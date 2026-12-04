@@ -132,4 +132,21 @@ void ww_srce_batch_ice_va(int igrid, int it, int inflags24, int flogrd57, int fl
                            const ww_srce_ref1_point* ref1, const std::int8_t* iobpd,
                           const float* ic4, int ice_flags);
 
+// ABI 0.26: BT4, IC1, and IS1 grid setup and extended resident W3SRCE batch.
+// fwtable has 301 floats (FWTABLE(0:300)); sbtcx has 10 floats (SBTCX(1:10)).
+int ww_srce_bt4_init(int igrid, const float* sbtcx, float delab, const float* fwtable);
+int ww_srce_ic1_init(int igrid);
+int ww_srce_is1_init(int igrid, float is1c1, float is1c2);
+
+// Extended resident batch: adds optional BT4 (bt4_in = 2*npts [d50, psic], bedform = 3*npts INOUT)
+// and IC1 (ic1_in = npts [icep1], ic1_inflag = INFLAGS2(-7) as 0/1) buffers. Pass nullptr when off.
+void ww_srce_batch_ext_va(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float dtg,
+                          float* va, int nspec, int nsealm, int npts, const int* jsea,
+                          const float* wn1, const float* cg1, const float* pin, float* psc,
+                          float* whitecap, float* taubbl, float* tauice, int* shave,
+                          const ww_srce_ref1_point* ref1, const std::int8_t* iobpd,
+                          const float* ic4, int ice_flags,
+                          const float* bt4_in, float* bedform,
+                          const float* ic1_in, int ic1_inflag);
+
 }  // extern "C"

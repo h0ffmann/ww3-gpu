@@ -3098,3 +3098,32 @@ Wires the already-translated `W3ULEV` (`kokkos/src/ww_kokkos/updt_w3ulev.hpp`,
 
 **Not run** ⚠: `coast` or `DIST MPI` water-level parity replay, `WW_KOKKOS_VA_COUNT=1` before and
 after, GPU execution, and the WW3 regtest matrix (ADR-0016, ADR-0020).
+
+## 49. `BT4`, `IC1`, and `IS1` in the resident `W3SRCE` batch, `ww3-gpu/resident-bt4-ic1-is1`
+
+Wires five already-translated source-term routines (`W3SBT4`, `INSBT4`, `TABU_ERF`, `W3SIC1`,
+and `W3SIS1` in `srce_bt4.hpp`, `srce_ic1.hpp`, and `srce_is1.hpp`) into the resident `W3SRCE`
+batch so non-PDLIB builds with `BT4`, `IC1`, or `IS1` stay on the device under `SHRD`, `OMPG`,
+and `DIST MPI`.
+
+- **BT4 (`w3srcemd.F90:1685-1688`).** `ww_srce_bt4_init` copies `SBTCX(1:10)`, `DELAB`, and
+  `FWTABLE(0:300)`, builds `ERFTABLE(0:300)` via `insbt4`/`tabu_erf`, and uploads both tables
+  once per grid. `W3KOKKOS_SRCE_BATCH` packs `SED_D50(ISEA)` and `SED_PSIC(ISEA)` plus INOUT
+  `BEDFORMS(JSEA,1:3)` and unpacks `BEDFORMS` on return. In `step_c_after_sds4`, `w3sbt4_point`
+  runs in place of `w3sbt1_point`, writing `TAUBBL`, `BEDFORM`, `VSBT`, and `VDBT`.
+- **IC1 (`w3srcemd.F90:1710-1712, 1798-1803, 1843-1866, 2178-2184, 2547-2572, 2609-2662`).**
+  `ww_srce_ic1_init` enables `W3SIC1` on the shared ice work slice (`VSIC`, `VDIC`, `D1D`).
+  `W3KOKKOS_SRCE_BATCH` packs `ICEP1(IX,IY)` and passes `INFLAGS2(-7)`. Under `IC_NUMERICS`,
+  `w3sic1_point` runs inside each substep with positive ice; otherwise it runs in the post-step
+  exponential attenuation block (`ATT = EXP(ICE*VDIC*DTG)`). A missing `ICEP1` input stops with
+  `EXTCDE(2)`, matching `w3sic1md.F90:299-302`.
+- **IS1 (`w3srcemd.F90:1731-1733, 2631-2633, 2660-2662`).** `ww_srce_is1_init` stores `IS1C1`
+  and `IS1C2` and allocates `VSIR(NSPEC)` per point; `w3sis1_point` runs in the `IC_NUMERICS`
+  substep and the post-step ice block when `ICE > 0`.
+- **ABI.** `ww_kokkos` advances to `0.26.0` (additions only: `ww_srce_bt4_init`,
+  `ww_srce_ic1_init`, `ww_srce_is1_init`, `ww_srce_batch_ext_va`); the fork asks
+  `find_package(ww_kokkos 0.26 REQUIRED)`. Legacy `ww_srce_batch_va`, `ww_srce_batch_ref1_va`,
+  and `ww_srce_batch_ice_va` forward unchanged.
+
+**Not run** ⚠: runtime parity replays for `BT4`, `IC1`, and `IS1`, GPU execution, and the WW3
+regtest matrix (ADR-0016, ADR-0020).

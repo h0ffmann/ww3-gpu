@@ -8,11 +8,14 @@
 # Environment:
 #   WW3GPU_COMPARE_PARTS     Kokkos parts list or preset (default: resident)
 #   WW3GPU_SWITCH            switch for both runs (default: switch_lab_ompg)
+#   WW3GPU_CPU_MODE          CPU baseline: ww3-gpu (Kokkos OpenMP/MPI) or ww3-noaa (Fortran, default: ww3-gpu)
 #   WW3GPU_CPU_SWITCH        override switch for the CPU run
 #   WW3GPU_GPU_SWITCH        override switch for the CUDA run
 #   WW3GPU_MPI_RANKS         MPI rank count for both runs (default: 1)
 #   WW3GPU_CPU_MPI_RANKS     override MPI rank count for the CPU run (e.g. 8)
 #   WW3GPU_GPU_MPI_RANKS     override MPI rank count for the CUDA run (e.g. 1 or 2)
+#   WW3GPU_CPU_OMP_THREADS   override OMP_NUM_THREADS for the CPU run (optional)
+#   WW3GPU_GPU_OMP_THREADS   override OMP_NUM_THREADS for the CUDA run (optional)
 #   WW3GPU_COMPARE_VA_COUNT  set to 0 to disable WW_KOKKOS_VA_COUNT=1 on GPU (default: 1)
 #
 # SPDX-License-Identifier: MIT
@@ -24,9 +27,11 @@ usage() {
 }
 
 is_pos_int() { [[ "$1" =~ ^[1-9][0-9]*$ ]]; }
+is_valid_mode() { [[ "$1" = "ww3-gpu" || "$1" = "ww3-noaa" ]]; }
 
 if [ "${1:-}" = "--self-test" ]; then
   is_pos_int 1 && is_pos_int 16 && ! is_pos_int 0 && ! is_pos_int abc
+  is_valid_mode ww3-gpu && is_valid_mode ww3-noaa && ! is_valid_mode bad
   ratio="$(awk 'BEGIN { printf "%.2fx", 12.0 / 3.0 }')"
   [ "$ratio" = "4.00x" ]
   echo "ww3-gpu-compare.sh --self-test: ok"
@@ -52,14 +57,29 @@ if [ -n "${WW3GPU_CASE_HOOK:-}${WW3GPU_PREBUILT:-}${WW3GPU_KOKKOS_PREFIX:-}" ]; 
   exit 64
 fi
 
+cpu_mode="${WW3GPU_CPU_MODE:-ww3-gpu}"
 cpu_switch="${WW3GPU_CPU_SWITCH:-${WW3GPU_SWITCH:-switch_lab_ompg}}"
 gpu_switch="${WW3GPU_GPU_SWITCH:-${WW3GPU_SWITCH:-switch_lab_ompg}}"
 cpu_ranks="${WW3GPU_CPU_MPI_RANKS:-${WW3GPU_MPI_RANKS:-1}}"
 gpu_ranks="${WW3GPU_GPU_MPI_RANKS:-${WW3GPU_MPI_RANKS:-1}}"
+cpu_omp="${WW3GPU_CPU_OMP_THREADS:-}"
+gpu_omp="${WW3GPU_GPU_OMP_THREADS:-}"
 va_count="${WW3GPU_COMPARE_VA_COUNT:-1}"
 
+if ! is_valid_mode "$cpu_mode"; then
+  echo "compare-ww3-gpu: WW3GPU_CPU_MODE must be ww3-gpu or ww3-noaa (got '$cpu_mode')" >&2
+  exit 64
+fi
 if ! is_pos_int "$cpu_ranks" || ! is_pos_int "$gpu_ranks"; then
   echo "compare-ww3-gpu: rank counts must be positive integers (cpu=$cpu_ranks gpu=$gpu_ranks)" >&2
+  exit 64
+fi
+if [ -n "$cpu_omp" ] && ! is_pos_int "$cpu_omp"; then
+  echo "compare-ww3-gpu: WW3GPU_CPU_OMP_THREADS must be a positive integer (got '$cpu_omp')" >&2
+  exit 64
+fi
+if [ -n "$gpu_omp" ] && ! is_pos_int "$gpu_omp"; then
+  echo "compare-ww3-gpu: WW3GPU_GPU_OMP_THREADS must be a positive integer (got '$gpu_omp')" >&2
   exit 64
 fi
 
@@ -82,26 +102,43 @@ runner="$root/scripts/ww3-gpu.sh"
 run() {
   local backend="$1"
   local -a env_args=("WW3GPU_RUNS=$runs")
+  local -a cmd_args=()
   if [ "$backend" = cpu ]; then
     env_args=(-u WW_KOKKOS_XYP3_DEVICE_MPI "${env_args[@]}"
               "WW3GPU_SWITCH=$cpu_switch" "WW3GPU_MPI_RANKS=$cpu_ranks")
+    if [ -n "$cpu_omp" ]; then
+      env_args+=("OMP_NUM_THREADS=$cpu_omp")
+    fi
+    if [ "$cpu_mode" = ww3-noaa ]; then
+      cmd_args=(--ww3-noaa "${case_args[@]}")
+    else
+      cmd_args=(--ww3-gpu "${case_args[@]}" --cpu --kokkos "$parts")
+    fi
   else
     env_args+=("WW3GPU_SWITCH=$gpu_switch" "WW3GPU_MPI_RANKS=$gpu_ranks")
+    if [ -n "$gpu_omp" ]; then
+      env_args+=("OMP_NUM_THREADS=$gpu_omp")
+    fi
     if [ "$va_count" = "1" ]; then
       env_args+=("WW_KOKKOS_VA_COUNT=1")
     fi
+    cmd_args=(--ww3-gpu "${case_args[@]}" --gpu --kokkos "$parts")
   fi
-  env "${env_args[@]}" bash "$runner" --ww3-gpu "${case_args[@]}" "--$backend" --kokkos "$parts" 2>&1 |
+  env "${env_args[@]}" bash "$runner" "${cmd_args[@]}" 2>&1 |
     tee "$runs/$backend.log"
 }
 run cpu
 gpu_status=0
 run gpu || gpu_status=$?
 
-cpu="$runs/ww3-gpu-$case_name-openmp/kokkos"
+if [ "$cpu_mode" = ww3-noaa ]; then
+  cpu="$runs/ww3-noaa-$case_name"
+else
+  cpu="$runs/ww3-gpu-$case_name-openmp/kokkos"
+fi
 gpu="$runs/ww3-gpu-$case_name-cuda/kokkos"
 if [ ! -s "$cpu/ww3_shel.wall" ] || [ ! -s "$gpu/ww3_shel.wall" ]; then
-  echo "compare-ww3-gpu: both Kokkos runs must finish before comparison" >&2
+  echo "compare-ww3-gpu: both runs must finish before comparison" >&2
   if [ "$gpu_status" -ne 0 ]; then exit "$gpu_status"; fi
   exit 1
 fi
@@ -111,8 +148,8 @@ gpu_wall="$(cat "$gpu/ww3_shel.wall")"
 speedup="$(awk -v c="$cpu_wall" -v g="$gpu_wall" 'BEGIN { if (g > 0) printf "%.2fx", c / g; else print "n/a" }')"
 
 printf '\nCase %s | Kokkos parts %s\n' "$case_name" "$parts"
-printf 'CPU:  switch=%s ranks=%s\n' "$cpu_switch" "$cpu_ranks"
-printf 'CUDA: switch=%s ranks=%s\n' "$gpu_switch" "$gpu_ranks"
+printf 'CPU:  mode=%s switch=%s ranks=%s omp=%s\n' "$cpu_mode" "$cpu_switch" "$cpu_ranks" "${cpu_omp:-default}"
+printf 'CUDA: mode=ww3-gpu switch=%s ranks=%s omp=%s\n' "$gpu_switch" "$gpu_ranks" "${gpu_omp:-default}"
 printf '%-12s %12s %12s %12s\n' 'ww3_shel' 'CPU (s)' 'CUDA (s)' 'CPU/CUDA'
 printf '%-12s %12s %12s %12s\n' 'Elapsed' "$cpu_wall" "$gpu_wall" "$speedup"
 echo "CPU results:  $cpu"
@@ -124,6 +161,9 @@ if grep -q 'ww_kokkos: VA ' "$runs/gpu.log"; then
 fi
 
 nccmp="$root/kokkos/build/openmp-release/tools/nccmp-tol/nccmp-tol"
+if [ ! -x "$nccmp" ] && [ -x "$root/kokkos/build/cuda-release/tools/nccmp-tol/nccmp-tol" ]; then
+  nccmp="$root/kokkos/build/cuda-release/tools/nccmp-tol/nccmp-tol"
+fi
 tolerances="$root/kokkos/tools/nccmp-tol/tolerances.txt"
 shopt -s nullglob
 cpu_outputs=("$cpu"/ww3.*nc)

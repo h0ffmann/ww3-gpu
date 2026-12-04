@@ -35,6 +35,8 @@ start from `$WW3/model/bin/switch_default` or `switch_Ifremer2` and edit one gro
 | `switch_lab_ompg` | `switch_lab_shrd` plus `OMPG` (OpenMP over the sea points and spectral bins of `W3WAVE`, as upstream's `SHRD OMPG` regtest switches). What `scripts/ww3-gpu.sh` builds `--ww3-noaa` and `--ww3-gpu` with, so every comparison with pure NOAA WW3 is OpenMP against OpenMP; `WW3GPU_SWITCH=switch_lab_shrd` builds the serial one. `--ww3` and `--chaceon` build `switch_lab_shrd`: MetOcean's WW3 at `92e2cf66` does not compile with `OMPG` (`model/src/w3iogomd.F90:2374` opens a parallel loop that `:2380` opens again) `(v)` gfortran 13.3.0, 2026-11-11. |
 | `switch_lab_mpi`  | `DIST MPI`: distributed memory. Use once examples work; run with `mpirun -np N ./ww3_shel`. |
 | `switch_lab_mpi_ic4` | The MPI lab switch with IC4 sea ice attenuation. |
+| `switch_lab_mpi_ic1_is1` | The MPI lab switch with IC1 sea ice attenuation and IS1 sea ice scattering. |
+| `switch_lab_mpi_bt4` | The MPI lab switch with BT4 SHOWEX sandy bottom friction. |
 | `switch_lab_mpi_tr1` | The MPI lab switch with TR1 shallow water triads. |
 | `switch_lab_mpi_ref1` | The MPI lab switch with `REF1` shoreline and iceberg reflection. |
 | `switch_lab_gfs`  | `switch_lab_ompg` with `SEED FLD2` in place of `LN1`: the source-term keys of the GFS-Wave regtests' switch (`ww3_ufs1.2/input/switch_MPI_OMPH`), serial and OpenMP. For the pair-to-pair check of the batched `W3SRCE`'s `SEED`, `FLD2` and no-`LN1` branches: `WW3GPU_SWITCH=switch_lab_gfs bash scripts/ww3-gpu.sh --ww3-gpu smoke --cpu --kokkos SRCE`. |
