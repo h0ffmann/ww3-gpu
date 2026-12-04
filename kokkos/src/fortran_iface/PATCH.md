@@ -2578,6 +2578,31 @@ branch.
 decision 5), any device, and the `mww3_test_08` difference's re-check (M7). The workstation list
 of the MPI plan runs them with the owner.
 
+## 36. The second restart stream reads the resident `VA` on the host, `ww3-gpu/mpi-m5-restart`
+
+Unit M5 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), fork commit
+`35f5dbf9` on `ww3-gpu/mpi-m5-restart`. The regular
+output block in `W3WAVE` already synchronizes `VA` before its MPI output requests
+(`w3wavemd.F90:2671-2674` at the parent pin). The separate second restart stream (`J=8`,
+`:3062-3074`) can be due without that block. Its `W3IORS('HOT')` reads each rank's local `VA`
+columns while writing the restart (`w3iorsmd.F90:680-686`), so it now calls
+`W3KOKKOS_VA_HOST_READ` under every KOKKOS build, including MPI, immediately before the write.
+The normal output time path and the Fortran I/O remain unchanged.
+
+The restart read in `W3INIT` does not need a device-to-host sync: it occurs before `W3WAVE` runs
+Kokkos kernels and before a resident device copy is made. `W3IORS('READ')` fills local columns
+using the existing MPI reader and clamps them with `VA = MAX(0.,VA)` (`w3iorsmd.F90:876`); the
+first resident kernel copies the host values to the device. Later host writes in `W3WAVE` already
+call the resident write hooks.
+
+**Built (v, 2026-12-04)**: the WW3 KOKKOS source compiles in the MPI configuration, including
+the changed `W3WAVE` caller. A fresh build of both shared-memory and MPI configurations is recorded
+in this PR.
+
+**Not run** ⚠: a second-stream MPI restart replay, the WW3 regtest matrix, CPU restart byte
+comparison, or any CUDA build or run. Static source tracing establishes where the host sync occurs;
+it does not establish runtime parity.
+
 ## 35. `OUTG` uses `INIT_GET_ISEA` under `MPI`, `ww3-gpu/mpi-m4-outg`
 
 Unit M4 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md): translate the
