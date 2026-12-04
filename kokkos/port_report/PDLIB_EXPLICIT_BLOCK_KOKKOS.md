@@ -1,7 +1,13 @@
 # PDLIB_EXPLICIT_BLOCK_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status:** ported, wired (unit M6b of
+[docs/plans/2026-11-01-002-mpi-kokkos-plan.md](../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md)).
+WW3 at the fork branch `ww3-gpu/m6b-pdlib-rest` calls it behind `WW_KOKKOS_PDLIB`
+(opt-in, [PATCH.md section 42](../src/fortran_iface/PATCH.md)); the build gates ran, no model
+run and no regtest (ADR-0016).
+Call site: `w3wavemd.F90:2057` at fork `013821bd` -> `W3KOKKOS_PDLIB_EXPL`
+(`model/src/w3kokkos_pdlibmd.F90:607-629`) -> `ww_pdlib_expl_block` (`kokkos/src/fortran_iface/pdlib_shim.cpp`).
+
 
 The explicit scheme of WW3's unstructured grids for all spectral components at once (the block
 form, `EXPTOTAL = T`): per frequency, wavenumbers by `WAVNU3`, element velocities and CFL
@@ -13,7 +19,7 @@ sub-stepping, then N-scheme updates with the boundary applied, under `PDLIB`.
 |---|---|
 | WW3 routine | `PDLIB_EXPLICIT_BLOCK`, `model/src/w3profsmd_pdlib.F90:6408-6685` at NOAA-EMC/WW3 `03adda91`, with and without `W3_REF1` |
 | Kokkos code | [`../src/ww_kokkos/pdlib_explicit_block.hpp`](../src/ww_kokkos/pdlib_explicit_block.hpp), `pdlib_explicit_block<kRef1>`; calls [`ww::disp::wavnu3`](WAVNU3_KOKKOS.md) out of line, as the Fortran does (`:6513`) |
-| C shim | none yet. `allreduce_min` (`:6599`, only with `LCALC`) and `exchange_u` (`:6626`, and after each sub-step, `:6670`) are host hooks. `ExplWork::cgsig` must live from call to call, per grid under `ww3_multi` |
+| C shim | `ww_pdlib_expl_block` of `kokkos/src/fortran_iface/pdlib_shim.cpp` (unit M6b): `allreduce_min` (`:6599`, only with `LCALC`) and `exchange_u` (`:6626`, and after each sub-step, `:6670`) are host hooks. `ExplWork::cgsig` lives in the per-grid shim context, as the header requires; the caller is `W3KOKKOS_PDLIB_EXPL` (fork `w3kokkos_pdlibmd.F90`, PATCH.md section 42) |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch A, issue #42 |
 
 ## What WW3 does here, at the pin
@@ -61,4 +67,6 @@ None. No timing without parity (`AGENTS.md`).
 
 ## How it was regtested
 
-Not yet, and nothing was run.
+Wired 2026-12-04 (unit M6b): `just kokkos-test serial-debug` and `openmp-release` build the
+shim; the fork built with `WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full
+--cpu --build-only`. No model run, no regtest (ADR-0016).

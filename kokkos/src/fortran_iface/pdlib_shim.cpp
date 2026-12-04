@@ -1,10 +1,13 @@
 // kokkos/src/fortran_iface/pdlib_shim.cpp
-// The bind(C) shim of the pdlib wiring unit (unit M6 of the MPI plan): the implicit block
-// solver PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK (w3profsmd_pdlib.F90:5463-6406 at the pin) runs the
-// translation of kokkos/src/ww_kokkos/pdlib_jgs_block.hpp on the Fortran's own storage, with
-// every MPI statement of the solver run by the Fortran callbacks of ww_pdlib_jgs_solve, in
-// the Fortran's order. The caller is model/src/w3kokkos_pdlibmd.F90 on the fork branch
-// ww3-gpu/m6-pdlib (PATCH.md section 39), behind WW_KOKKOS_PDLIB, opt-in.
+// The bind(C) shim of the pdlib wiring unit (units M6 and M6b of the MPI plan): the implicit
+// block solver PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK (w3profsmd_pdlib.F90:5463-6406 at the pin),
+// the per-component explicit driver PDLIB_W3XYPUG (:626-866) and the explicit block
+// PDLIB_EXPLICIT_BLOCK (:6408-6685) run the translations of kokkos/src/ww_kokkos/
+// pdlib_jgs_block.hpp, pdlib_w3xypug.hpp and pdlib_explicit_block.hpp on the Fortran's own
+// storage, with every MPI statement run by the Fortran callbacks of ww_pdlib_jgs_solve,
+// ww_pdlib_xypug and ww_pdlib_expl_block, in the Fortran's order. The caller is
+// model/src/w3kokkos_pdlibmd.F90 on the fork branches ww3-gpu/m6-pdlib and
+// ww3-gpu/m6b-pdlib-rest (PATCH.md sections 39 and 40), behind WW_KOKKOS_PDLIB, opt-in.
 //
 // The views wrap the Fortran arrays (unmanaged, host): no copy of VA, of U_JAC or of the CSR
 // arrays is ever made. Under W3_PDLIB no resident device copy of VA exists (the resident
@@ -20,9 +23,11 @@
 
 #include "fortran_iface/timers.hpp"
 #include "ww_kokkos/pdlib_boundary.hpp"
+#include "ww_kokkos/pdlib_explicit_block.hpp"
 #include "ww_kokkos/pdlib_jacobi_spectral.hpp"
 #include "ww_kokkos/pdlib_jacobi_vec.hpp"
 #include "ww_kokkos/pdlib_jgs_block.hpp"
+#include "ww_kokkos/pdlib_w3xypug.hpp"
 #include "ww_kokkos/prop_freq_shift.hpp"
 #include "ww_kokkos/prop_parall.hpp"
 
@@ -46,6 +51,7 @@ constexpr int kVecIspBatch = 4;            // ISP per calcARRAY_JACOBI_VEC pass 
 // code with Kokkos::Serial/Threads as the host space and never a device one.
 using E = Kokkos::DefaultHostExecutionSpace;
 using M = E::memory_space;
+using ww::Real;
 static_assert(Kokkos::SpaceAccessibility<M, Kokkos::HostSpace>::accessible,
               "the pdlib shim wraps Fortran host memory");
 
@@ -75,6 +81,17 @@ enum {
 };
 // rpar (4): refpars3, dmin, dth, fachfa. dpar (3, REAL(8)): pmin, diff_thr, norm_thr.
 enum { kRefpars3 = 0, kDmin, kDth, kFachfa, kCtmax };
+
+// ipar slots of ww_pdlib_explicit_setup (14, unit M6b).
+enum {
+  eNth = 0, eNk, eNspec, eNp, eNpa, eNe, eNseal, eNsealm, eNsea, eNpGlobal, eImod, eSflags,
+  eGflags, eCountMax
+};
+// bits of ipar[eSflags]: the scheme selection of PDLIB_W3XYPUG (:830-838), FLCUR and the path
+// (bit 32: PDLIB_EXPLICIT_BLOCK, else the per-component driver). ipar[eGflags]: FSBCCFL and
+// the fork's W3_REF1 (bit 1024, as the jgs packet).
+enum { sFsn = 1, sFspsi = 2, sFsfct = 4, sFsnimp = 8, sFlcur = 16, sBlockExpl = 32 };
+enum { gExplBccfl = 1, gExplRef1 = 1 << 10 };
 
 inline bool flag(int f, int bit) { return (f & bit) != 0; }
 
@@ -119,6 +136,23 @@ struct Ctx {
   WwPdlibR8Fn allreduce_norm = nullptr;
   WwPdlibReportFn report = nullptr;
   float rd10 = 0.f, rd20 = 0.f;
+
+  // --- unit M6b: the explicit paths (pdlib_w3xypug, pdlib_explicit_block) ---------------
+  bool bound_e = false;   // ww_pdlib_explicit_setup ran for this grid
+  int sflags = 0, gflags_e = 0;
+  float *kk_ac = nullptr, *kk_u = nullptr;      // exchange buffers (w3kokkos_pdlibmd.F90)
+  int *iter_ad = nullptr;                       // W3ADATMD ITER(NK,NTH)
+  float *cflxymax = nullptr;                    // W3ADATMD CFLXYMAX
+  const double *kelem[3] = {}, *flall[3] = {};  // PDLIB_W3PROFSMD (NTH,NE,NK), REAL*8
+  const double *nm8 = nullptr, *dtsi8 = nullptr;
+  const int *iterx = nullptr;                   // PDLIB_W3PROFSMD ITER(NK)
+  ww::pdlib::XypugWork<M> xw;
+  ww::pdlib::XypugSchemeWork<M> xsw;
+  ww::pdlib::ExplWork<M> ew;
+  ww::pdlib::ExplArrays<M> ea;
+  ww::pdlib::ExplCarry ec;
+  WwPdlibR4Fn boundary_times = nullptr, allreduce_min = nullptr;
+  WwPdlibVoidFn exchange_ac = nullptr, exchange_u = nullptr;
 };
 
 constexpr int kMaxGrids = 8;
@@ -320,6 +354,119 @@ int drive(Ctx& c, const E& exec) {
   ww::pdlib::JgsSpr4None spr4;  // FLSOU with B_JGS_LIMITER is refused at setup
   return ww::pdlib::pdlib_jacobi_gauss_seidel_block<kRef1, kTrnk, false>(exec, c.p, g, m, a,
                                                                         c.w, hooks, spr4);
+}
+
+// ---- unit M6b: the explicit paths ------------------------------------------------------
+// Views over the Fortran storage of the same type the translations declare (constructing a
+// view from a raw pointer aliases it; nothing is copied, nothing is owned).
+template <class T>
+using A1 = Kokkos::View<T*, Kokkos::LayoutLeft, M>;
+template <class T>
+using A2 = Kokkos::View<T**, Kokkos::LayoutLeft, M>;
+
+// The explicit geometry: the same bindings as the jgs unit, with FSBCCFL live (the schemes
+// read it, pdlib_fsn2.hpp:153, pdlib_fspsi2.hpp:183, pdlib_explicit_block.hpp:320).
+ww::pdlib::PdlibGeometry<M> geometry_explicit(const Ctx& c) {
+  auto g = geometry(c);
+  g.fsbccfl = flag(c.gflags_e, gExplBccfl) ? 1 : 0;
+  return g;
+}
+
+// W3ADATMD ITER(NK,NTH) and CFLXYMAX, written by the schemes under LCALC and read back
+// otherwise (pdlib_fsn2.hpp:367, :372). CFLXYMAX is allocated NSEALM*NAPROC (w3adatmd
+// :2334); FSN2 / FSPSI2 touch 1..np, the view keeps max(NSEALM, npa) + 1 columns.
+ww::pdlib::PdlibState<M> state_explicit(const Ctx& c) {
+  ww::pdlib::PdlibState<M> s;
+  s.iter = A2<int>(c.iter_ad, c.p.nk, c.p.nth);
+  s.cflxymax = A1<Real>(c.cflxymax, std::max(c.nsealm, c.p.npa) + 1);
+  return s;
+}
+
+// The W3ODATMD boundary input, the same bindings as the jgs apply_boundary_condition hook.
+ww::pdlib::PdlibBoundary<M> boundary_explicit(const Ctx& c) {
+  ww::pdlib::PdlibBoundary<M> b;
+  b.flbpi = c.flbpi ? 1 : 0;
+  b.nbi = c.nbi;
+  b.nspec = c.p.nspec;
+  b.isbpi = U1<const int>(c.isbpi, c.nbi);
+  b.bbpi0 = U2<const float>(c.bbpi0, c.p.nspec, c.nbi + 1);  // (NSPEC,0:NBI)
+  b.bbpin = U2<const float>(c.bbpin, c.p.nspec, c.nbi + 1);
+  return b;
+}
+
+// The callables of PDLIB_W3XYPUG (pdlib_w3xypug.hpp:76-87), named functors because nvcc
+// refuses local lambdas; each runs the Fortran statement of the same point (the exchange
+// and the MIN are the w3kokkos_pdlibmd.F90 hooks, in the scheme's order).
+struct ExplBoundaryTimes {
+  Ctx& c;
+  void operator()(Real& rd1, Real& rd2) const {
+    float v[2] = {rd1, rd2};
+    c.boundary_times(v);
+    rd1 = v[0];
+    rd2 = v[1];
+  }
+};
+struct ExplAllreduceMin {
+  Ctx& c;
+  Real operator()(Real v) const {
+    float x = v;
+    c.allreduce_min(&x);
+    return x;
+  }
+};
+struct ExplExchangeAc {
+  Ctx& c;
+  void operator()(const A1<Real>&) const { c.exchange_ac(); }  // AC is kk_ac: same storage
+};
+struct ExplHooks {  // the Hooks of pdlib_explicit_block.hpp:552-556
+  Ctx& c;
+  Real allreduce_min(Real v) {
+    float x = v;
+    c.allreduce_min(&x);
+    return x;
+  }
+  void exchange_u() { c.exchange_u(); }  // U is kk_u: same storage
+};
+
+template <bool kRef1>
+int drive_xypug(Ctx& c, const E& exec, int isp, Real facx, Real facy, Real dtg, bool lcalc) {
+  const auto g = geometry_explicit(c);
+  const auto s = state_explicit(c);
+  const auto b = boundary_explicit(c);
+  ww::pdlib::XypugFields<M> f;
+  f.va = A2<Real>(c.va, c.p.nspec, c.nsealm + 1);  // VA(NSPEC,0:NSEALM)
+  f.cg = U2<const float>(c.cg, c.p.nk + 2, c.nsea + 1);
+  f.cx = U1<const float>(c.cx, c.nsea + 1);
+  f.cy = U1<const float>(c.cy, c.nsea + 1);
+  f.nseal = c.p.nseal;
+  ww::pdlib::XypugFlags xf;
+  xf.fsn = flag(c.sflags, sFsn) ? 1 : 0;
+  xf.fspsi = flag(c.sflags, sFspsi) ? 1 : 0;
+  xf.fsfct = flag(c.sflags, sFsfct) ? 1 : 0;    // refused at setup, carried for the record
+  xf.fsnimp = flag(c.sflags, sFsnimp) ? 1 : 0;  // idem
+  xf.flcur = flag(c.sflags, sFlcur) ? 1 : 0;
+  xf.mapsta_hack = 0;  // MAPSTA_HACK is .FALSE. and never set (w3profsmd_pdlib.F90:113)
+  const int rc = ww::pdlib::pdlib_w3xypug<kRef1>(
+      exec, isp, facx, facy, dtg, lcalc, xf, g, s, b, f, c.xw, c.xsw, ExplBoundaryTimes{c},
+      ExplAllreduceMin{c}, ExplExchangeAc{c}, c.p.refpars3);
+  if (rc == ww::pdlib::kXypugDone) return int(WW_KOKKOS_OK);
+  return fail(WW_KOKKOS_ERR_UNSUPPORTED,
+              "FSNIMP reached the kernel (the Fortran STOPs there, :837; refused at setup)");
+}
+
+template <bool kRef1>
+int drive_expl(Ctx& c, const E& exec, const ww::pdlib::ExplParams& p) {
+  const auto g = geometry_explicit(c);
+  const auto b = boundary_explicit(c);
+  ww::pdlib::ExplFields<M> f;
+  f.sig = U1<const float>(c.sig, c.p.nk + 2);
+  f.dw = U1<const float>(c.dw, c.nsea + 1);
+  f.cx = U1<const float>(c.cx, c.nsea + 1);
+  f.cy = U1<const float>(c.cy, c.nsea + 1);
+  f.va = A2<Real>(c.va, c.p.nspec, c.nsealm + 1);
+  ExplHooks hooks{c};
+  ww::pdlib::pdlib_explicit_block<kRef1>(exec, p, g, b, f, c.ea, c.ew, c.ec, hooks);
+  return int(WW_KOKKOS_OK);
 }
 
 template <class F>
@@ -616,5 +763,205 @@ extern "C" int ww_pdlib_jgs_solve(int igrid, WwPdlibVoidFn exchange_va_zero,
                   "the driver hit the CAS_SIG read of B_JGS_TERMINATE_NORM (refused at "
                   "setup; setup and call disagree)");
     return rc;
+  });
+}
+
+// The argument table of ww_pdlib_explicit_setup (unit M6b). The mesh rows are those of
+// ww_pdlib_jgs_setup (same Fortran arrays, same bases); the extra rows:
+//
+// | C argument  | Fortran                                    | where                        |
+// |-------------|--------------------------------------------|------------------------------|
+// | kk_ac       | module buffer of the AC dummy (:729)        | w3kokkos_pdlibmd.F90         |
+// | kk_u        | module buffer of the U dummy (:6493)        | w3kokkos_pdlibmd.F90         |
+// | iter        | ITER(1,1)                                 | w3adatmd.F90:657 (POINTER)   |
+// | cflxymax    | CFLXYMAX(1)                                 | w3adatmd.F90:623 (POINTER)   |
+// | kelem1-3    | KELEM1(1,1,1) ... (NTH,NE,NK) REAL*8       | w3profsmd_pdlib.F90:119-121  |
+// |  (FLALL)    | FLALL1(1,1,1) ... (NTH,NE,NK) REAL*8       | :119-121                     |
+// | nm, dtsi    | NM(1,1,1), DTSI(1) (REAL*8)                 | :122                         |
+// | iter_x      | ITER(1) of PDLIB_W3PROFSMD                  | :123                         |
+// kelem1 .. iter_x are null on the per-component path (BLOCK_SOLVER_EXPLICIT_INIT is
+// FSTOTALEXP-only, w3initmd.F90:944-946); iter/cflxymax must be associated on it (W3ADATMD
+// allocates both for UNGTYPE, :1433-1436, :2334).
+extern "C" int ww_pdlib_explicit_setup(
+    int igrid, const int* ipar, int nipar, const float* rpar, int nrpar, const int* ine,
+    const float* ien, const float* si, const int* ccon, const int* iplg, const int* ipgl_npa,
+    const int* ie_cell, const int* pos_cell,
+    const short* iobp_loc, const signed char* iobpd_loc, const signed char* iobdp_loc,
+    const signed char* iobpa_loc, const int* mapsf, const float* clats, const float* ecos,
+    const float* esin, const int* mapfs, const float* sig, const float* cg, float* va,
+    const float* cx, const float* cy, const float* dw, const int* isbpi, const float* bbpi0,
+    const float* bbpin, float* kk_ac, float* kk_u, int* iter, float* cflxymax, double* kelem1,
+    double* kelem2, double* kelem3, double* flall1, double* flall2, double* flall3, double* nm,
+    double* dtsi, int* iter_x, int flbpi, int nbi) {
+  Ctx* c = ctx_for(igrid);
+  if (c == nullptr || ipar == nullptr || rpar == nullptr)
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "bad grid id or packet");
+  if (nipar != WW_PDLIB_EXPL_NIPAR || nrpar != WW_PDLIB_EXPL_NRPAR)
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "packet length");
+  const int sflags = ipar[eSflags], gflags = ipar[eGflags];
+  if ((sflags & (sFsfct | sFsnimp)) != 0)
+    return fail(WW_KOKKOS_ERR_UNSUPPORTED,
+                "FSFCT (the WII-loop bounds of the translation depart from the Fortran, "
+                "awaiting the owner) or FSNIMP (the Fortran STOP, :837)");
+  if (flag(sflags, sBlockExpl)) {
+    if (kelem1 == nullptr || kelem2 == nullptr || kelem3 == nullptr || flall1 == nullptr ||
+        flall2 == nullptr || flall3 == nullptr || nm == nullptr || dtsi == nullptr ||
+        iter_x == nullptr)
+      return fail(WW_KOKKOS_ERR_BAD_SHAPE,
+                  "a PDLIB_W3PROFSMD explicit module array is not allocated "
+                  "(BLOCK_SOLVER_EXPLICIT_INIT did not run)");
+  } else {
+    if ((sflags & (sFsn | sFspsi)) == 0)
+      return fail(WW_KOKKOS_ERR_UNSUPPORTED, "no FSN / FSPSI scheme selected");
+    if (iter == nullptr || cflxymax == nullptr)
+      return fail(WW_KOKKOS_ERR_BAD_SHAPE, "W3ADATMD ITER / CFLXYMAX is not associated");
+  }
+  if (ine == nullptr || ien == nullptr || si == nullptr || ccon == nullptr || iplg == nullptr ||
+      mapsf == nullptr || clats == nullptr || ecos == nullptr || esin == nullptr ||
+      mapfs == nullptr || sig == nullptr || cg == nullptr || va == nullptr || cx == nullptr ||
+      cy == nullptr || kk_ac == nullptr || kk_u == nullptr || ie_cell == nullptr ||
+      pos_cell == nullptr || ipar[eCountMax] <= 0)
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "a required array is not allocated");
+  *c = Ctx{};
+  c->p.nth = ipar[eNth];
+  c->p.nk = ipar[eNk];
+  c->p.nspec = ipar[eNspec];
+  c->p.np = ipar[eNp];
+  c->p.npa = ipar[eNpa];
+  c->p.nseal = ipar[eNseal];
+  c->p.refpars3 = rpar[kRefpars3];
+  c->p.imod = ipar[eImod];
+  c->ne = ipar[eNe];
+  c->nsea = ipar[eNsea];
+  c->nsealm = ipar[eNsealm];
+  c->np_global = ipar[eNpGlobal];
+  c->count_max = ipar[eCountMax];  // extent of PDLIB_IE_CELL / PDLIB_POS_CELL (the jgs slot)
+  c->ie_cell = ie_cell;
+  c->pos_cell = pos_cell;
+  c->sflags = sflags;
+  c->gflags_e = gflags;
+  c->flbpi = flbpi != 0;
+  c->nbi = nbi;
+  c->ine = ine;
+  c->ien = ien;
+  c->si = si;
+  c->ccon = ccon;
+  c->iplg = iplg;
+  c->ipgl_npa = ipgl_npa;
+  c->iobp = iobp_loc;
+  c->iobpd = iobpd_loc;
+  c->iobdp = iobdp_loc;
+  c->iobpa = iobpa_loc;
+  c->mapsf = mapsf;
+  c->clats = clats;
+  c->ecos = ecos;
+  c->esin = esin;
+  c->mapfs = mapfs;
+  c->sig = sig;
+  c->cg = cg;
+  c->va = va;
+  c->cx = cx;
+  c->cy = cy;
+  c->dw = dw;
+  c->isbpi = isbpi;
+  c->bbpi0 = bbpi0;
+  c->bbpin = bbpin;
+  c->kk_ac = kk_ac;
+  c->kk_u = kk_u;
+  c->iter_ad = iter;
+  c->cflxymax = cflxymax;
+  c->kelem[0] = kelem1;
+  c->kelem[1] = kelem2;
+  c->kelem[2] = kelem3;
+  c->flall[0] = flall1;
+  c->flall[1] = flall2;
+  c->flall[2] = flall3;
+  c->nm8 = nm;
+  c->dtsi8 = dtsi;
+  c->iterx = iter_x;
+  if (c->p.nth <= 0 || c->p.nk <= 0 || c->p.nspec != c->p.nk * c->p.nth || c->p.np < 0 ||
+      c->p.npa < c->p.np || c->nsealm < c->p.npa || c->p.nseal < c->p.npa)
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "sizes: the explicit loops' node indexing does not fit");
+  return run("pdlib.explicit_setup", [&]() {
+    c->cell_off = Kokkos::View<int*, M>("pdlibx_cell_off", c->p.npa + 1);
+    auto ho = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), c->cell_off);
+    ww::pdlib::build_cell_off(ccon, c->p.npa, ho.data());
+    Kokkos::deep_copy(c->cell_off, ho);
+    if (!ww::pdlib::check_cell_adjacency(c->ine, c->ne, c->p.npa, ho.data(), c->ie_cell,
+                                         c->pos_cell))
+      return fail(WW_KOKKOS_ERR_BAD_SHAPE, "PDLIB_IE_CELL/POS_CELL do not list INE");
+    // The per-component driver's work. AC aliases the Fortran exchange buffer; the FCT
+    // scheme is refused at setup, its work stays default (no allocation, never read).
+    c->xw = ww::pdlib::XypugWork<M>::allocate(c->p.npa, 0);
+    c->xw.ac = A1<Real>(c->kk_ac, c->p.npa);
+    c->xsw.fsn2 = ww::pdlib::Fsn2Work<M>::allocate(c->p.npa, c->ne);
+    c->xsw.fspsi2 = ww::pdlib::make_fspsi2_work<M>(c->ne, c->p.npa);
+    // The explicit block's work: U aliases kk_u; the module arrays (kelem/flall/nm/dtsi,
+    // the ITER(NK) of :123) alias the Fortran storage they persist in.
+    c->ew = ww::pdlib::ExplWork<M>::allocate(c->p.nth, c->p.npa);
+    c->ew.u = A2<Real>(c->kk_u, c->p.nth, c->p.npa);
+    const int nth = c->p.nth, ne = c->ne, nk = c->p.nk;
+    c->ea.kelem1 = Kokkos::View<double***, Kokkos::LayoutLeft, M>(kelem1, nth, ne, nk);
+    c->ea.kelem2 = Kokkos::View<double***, Kokkos::LayoutLeft, M>(kelem2, nth, ne, nk);
+    c->ea.kelem3 = Kokkos::View<double***, Kokkos::LayoutLeft, M>(kelem3, nth, ne, nk);
+    c->ea.flall1 = Kokkos::View<double***, Kokkos::LayoutLeft, M>(flall1, nth, ne, nk);
+    c->ea.flall2 = Kokkos::View<double***, Kokkos::LayoutLeft, M>(flall2, nth, ne, nk);
+    c->ea.flall3 = Kokkos::View<double***, Kokkos::LayoutLeft, M>(flall3, nth, ne, nk);
+    c->ea.nm = Kokkos::View<double***, Kokkos::LayoutLeft, M>(nm, nth, ne, nk);
+    c->ea.dtsi = Kokkos::View<double*, Kokkos::LayoutLeft, M>(dtsi, c->p.npa);
+    c->ea.iter = Kokkos::View<int*, Kokkos::LayoutLeft, Kokkos::HostSpace>(iter_x, nk);
+    c->bound_e = true;
+    return int(WW_KOKKOS_OK);
+  });
+}
+
+extern "C" int ww_pdlib_xypug(int igrid, int isp, WwPdlibR4Fn boundary_times_fn,
+                              WwPdlibR4Fn allreduce_min_fn, WwPdlibVoidFn exchange_ac_fn,
+                              float facx, float facy, float dtg, int lcalc) {
+  Ctx* c = ctx_for(igrid);
+  if (c == nullptr || !c->bound_e)
+    return fail(WW_KOKKOS_ERR_NOT_INITIALISED, "grid not bound (M6b)");
+  if (flag(c->sflags, sBlockExpl))
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "the block explicit path is bound; xypug called");
+  if (boundary_times_fn == nullptr || allreduce_min_fn == nullptr || exchange_ac_fn == nullptr)
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "a xypug hook is missing");
+  c->boundary_times = boundary_times_fn;
+  c->allreduce_min = allreduce_min_fn;
+  c->exchange_ac = exchange_ac_fn;
+  if (isp < 1 || isp > c->p.nspec)
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ISP out of range");
+  return run("pdlib.xypug", [&]() {
+    const E exec;
+    return flag(c->gflags_e, gExplRef1)
+               ? drive_xypug<true>(*c, exec, isp, facx, facy, dtg, lcalc != 0)
+               : drive_xypug<false>(*c, exec, isp, facx, facy, dtg, lcalc != 0);
+  });
+}
+
+extern "C" int ww_pdlib_expl_block(int igrid, WwPdlibR4Fn allreduce_min_fn,
+                                   WwPdlibVoidFn exchange_u_fn, float facx, float facy,
+                                   float rd10, float rd20, float dtg, int lcalc) {
+  Ctx* c = ctx_for(igrid);
+  if (c == nullptr || !c->bound_e)
+    return fail(WW_KOKKOS_ERR_NOT_INITIALISED, "grid not bound (M6b)");
+  if (!flag(c->sflags, sBlockExpl))
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "the per-component path is bound; expl block called");
+  if (allreduce_min_fn == nullptr || exchange_u_fn == nullptr)
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "an explicit-block hook is missing");
+  c->allreduce_min = allreduce_min_fn;
+  c->exchange_u = exchange_u_fn;
+  return run("pdlib.expl_block", [&]() {
+    const E exec;
+    ww::pdlib::ExplParams p;
+    p.facx = facx;
+    p.facy = facy;
+    p.dtg = dtg;
+    p.rd10 = rd10;
+    p.rd20 = rd20;
+    p.lcalc = lcalc != 0;
+    p.flcur = flag(c->sflags, sFlcur);
+    p.refpars3 = c->p.refpars3;
+    return flag(c->gflags_e, gExplRef1) ? drive_expl<true>(*c, exec, p)
+                                        : drive_expl<false>(*c, exec, p);
   });
 }
