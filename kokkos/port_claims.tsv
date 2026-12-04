@@ -5,3 +5,4 @@
 # file: model/src/<file>.F90:<first>-<last> at NOAA-EMC/WW3 03adda91
 # claim: the branch (and agent) that owns it; plan: the plan that names it
 routine	file	claim	plan
+wmwavemd:wmwave	model/src/wmwavemd.F90:91-1758	goal/42-m7-multi-mpi	2026-11-01-002-mpi-kokkos-plan.md

@@ -2665,7 +2665,74 @@ were not edited.
 build, GPU execution or timing. The CPU source build establishes interface and compile coverage
 only; it does not validate results.
 
-## 38. REF1 in the resident source batch
+## 38. `WMWAVE`'s point-output read is by column under `MPI`, `ww3-gpu/m7-multi-mpi`
+
+Unit M7 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md). Fork commit
+`9c2a5060` on `35f5dbf9`, merged with `43a85b08` (`ww3-gpu/ref1-srce-kokkos`). It touches
+`model/src/w3kokkos_pntmd.F90` and `model/src/wmwavemd.F90`; the repository side is
+`resident_shim.cpp` (the column-list cache). **No ABI change**: no entry point is added, removed
+or changed, and no packet grows. The fork keeps `find_package(ww_kokkos 0.16)` (from section 37);
+the repository installs `0.16.0`, which satisfies it (SameMajorVersion).
+
+**What the pin already gives `ww3_multi` under `DIST MPI`.** Section 26's column syncs are in
+`wminiomd.F90` at the pin (`w3kokkos_residentmd.F90` entry points called at `wminiomd.F90:382`,
+`:1657`, `:2324`, `:2778`, `:3362`, `:3460`), and read at the pin (v) each list matches the
+`JSEA` its surrounding Fortran loop touches, because `WMREGI` stores only the entries this
+process owns: `HGSTGE(GDST,JJ)%ISEND` and `%NSND` count `ISPRO2 .EQ. IMPROC` only
+(`wmgridmd.F90:3304`, `:3394`), the `LJSEA`/`NREC` receive lists filter the same owner test
+through `FLGREC` (`:3368`, `:3380`), and the `EQSTGE` receive and send lists cycle on
+`MAP3D(IY,IX,-4) .NE. IMPROC` (`:4768`, `:4788`). Under `W3_DIST` the exchange runs on
+`MPI_COMM_MWAVE` with the global `IMPROC` and the `CROOT` offset, but every column a sync names
+is a `JSEA` of the grid context active at the call (`W3SETO`/`W3SETG` point `IAPROC`, `NAPROC`
+and `NSEAL` to `OUTPTS(IMOD)` and `GRIDS(IMOD)`, `w3odatmd.F90:1660-1662`, `w3gdatmd.F90:2438`),
+which is what the shim binds by `IGRID`. Nothing in section 26's geometry changes under `MPI`.
+
+**The whole read that broke.** `WMWAVE`'s unified point output made the whole host `VA` of the
+grid current before `MPI_STARTALL` of `IRQPO1` (`wmwavemd.F90:1365-1370` at `35f5dbf9`, added by
+section 26 because `W3MPIP`'s requests send from the host array). Those requests are
+`MPI_SEND_INIT ( VA(1,JSEA), NSPEC, MPI_REAL, NAPPNT-1, ...)` at the corners this rank owns,
+`IS(J) = MAPFS(IPTINT(2,J,I),IPTINT(1,J,I))` mapped through `INIT_GET_JSEA_ISPROC`, with the
+land corner sending column 0 from `NAPPNT` (`w3initmd.F90:5653-5688`; `W3MPIP` runs per grid on
+the grid's split communicator: `WMINIT` calls `W3INIT` only where `MPI_COMM_GRD` is not
+`MPI_COMM_NULL`, `wminitmd.F90:2366-2367`, and `WMREGI` re-calls `W3MPIP ( J )` per grid,
+`wmiopomd.F90:541-550`). Under `MPI` the receiving `W3IOPE` reads no host `VA` at all: its
+spectra arrive through `SPPNT` (`w3iopomd.F90:1223-1226`; the `A`-copy block is `W3_SHRD` only,
+:1210-1217). So the field the whole read copies is not needed whole: it is one list of columns,
+the same per-grid geometry a `ww3_shel` run never sees.
+
+**The change.** `W3KOKKOS_IOPE_READ` gains a `W3_MPI` branch (`w3kokkos_pntmd.F90:94-112` at
+`9c2a5060`) that reproduces `W3MPIP` section 1.a: `MAPFS`/`IPTINT` corners,
+`INIT_GET_JSEA_ISPROC` (per-grid owner map, `w3parall.F90:1236-1237`), `JSEA = 0` and `ISPRC =
+NAPPNT` for a land corner, kept only where `ISPRC .EQ. IAPROC`. The `W3_SHRD` list is unchanged.
+`WMWAVE` calls it in place of the whole read under `W3_KOKKOS` and `W3_MPI`, after `W3SETO ( I )`
+(`wmwavemd.F90:1363`) and one added `W3SETG ( I )` for the `MAPFS` pointer, and keeps
+`W3KOKKOS_VA_HOST_READ` when `WW_KOKKOS_IOPE` is off or `LPDLIB` is set (no resident part runs
+under PDLIB, sections 13 and 34, and `INIT_GET_JSEA_ISPROC` answers from the YOW pools there).
+`WW_KOKKOS_IOPE` is the gate: the `resident` preset carries it, off alone it does nothing.
+`resident_shim.cpp` raises the per-grid column-list cache `kMaxColSets` from 8 to 16: under
+`MPI` a grid with `G` neighbours holds four exchange lists per neighbour plus the `WMIOEG` union
+and this point list, `4(G-1)+2`, so 8 evicts from three grids on; eviction only re-allocates the
+dropped list's buffers (the LRU of `col_set`), no bit depends on it. The cache is file-internal:
+the ABI stays as it was.
+
+**A build without `KOKKOS`, or with `KOKKOS` and `SHRD`, is unchanged.** Every new statement is
+under `W3_KOKKOS`; the `WMWAVE` hunk is under `W3_MPI` inside it; `gfortran -E -P` of
+`wmwavemd.F90` with `switch_lab_mpi` without `KOKKOS` is `03adda91`'s text modulo blank lines
+(v, 2026-12-04).
+
+**Built (v, 2026-12-04, this machine)**: `just kokkos-test serial-debug` and `just kokkos-test
+openmp-release` (11/11 each) with the raised cache; `WW3GPU_SWITCH=switch_lab_mpi bash
+scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only` and the default `switch_lab_shrd` pair,
+each building `ww3_multi` and `ww3_shel` against the fork branch `ww3-gpu/m7-multi-mpi` at
+`9c2a5060`.
+
+**Not run** ⚠: any `ww3_multi` MPI run; the `mww3_test_08` six-file difference of
+`docs/log/2026-10-17-st4-matrix-partial.md` and whether section 26 plus this hunk cure it
+(explaining it needs runs, and the plan defers them to the workstation, ADR-0020 decision 5);
+the WW3 regtest matrix (ADR-0016); any device. `regtested` rows for the multi parts stay
+"no: postponed (ADR-0016)" or keep their earlier record.
+
+## 39. REF1 in the resident source batch
 
 (v) The non-PDLIB REF1 path joins the resident source step in
 `model/src/w3wavemd.F90:2411-2424`. In the fork's `W3KOKKOS_SRCE_BATCH`,
