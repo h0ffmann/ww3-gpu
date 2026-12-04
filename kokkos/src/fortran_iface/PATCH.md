@@ -3028,3 +3028,30 @@ PR #267). Each `W3_MPI` output reader now syncs only what it reads:
 
 **Not run** ⚠: `DIST MPI` runtime parity replay, `WW_KOKKOS_VA_COUNT=1` byte counts before and
 after, CUDA build or run, and the WW3 regtest matrix (ADR-0016, ADR-0020).
+
+## 46. `W3ULEV` on the resident `VA` behind `WW_KOKKOS_ULEV`, `ww3-gpu/resident-ulev`
+
+Wires the already-translated `W3ULEV` (`kokkos/src/ww_kokkos/updt_w3ulev.hpp`,
+`w3updtmd.F90:2066-2614`) onto the resident `VA` so water-level update steps (`FFLEV`, e.g.
+`coast` and tidal/surge cases) no longer copy the entire spectrum `VA` between device and host.
+
+- **Fork (`w3kokkos_ulevmd.F90`, `w3wavemd.F90:1485`).** Opt-in behind `WW_KOKKOS_ULEV=1`
+  (`parts.d/ulev.txt`, in `kOptInOnly` of `part_flags.cpp`, so `WW_KOKKOS_ALL` leaves it off).
+  `W3KOKKOS_ULEV_SETUP` accepts `W3_SHRD` and `W3_MPI` with `W3_DIST`, and refuses `W3_PDLIB`,
+  `W3_REF1`, `W3_TIDE`, `W3_SETUP`, and trace/test switches (`W3_S`, `W3_T`, `W3_T2`, `W3_T3`),
+  matching the compiled scope of `updt_w3ulev.hpp`. Without `KOKKOS_ULEV`, `W3WAVE` keeps its
+  existing `W3KOKKOS_VA_HOST_WRITE` + `CALL W3ULEV ( VA, VA )`.
+- **Shim (`ulev_shim.cpp`, `ulev_c.hpp`).** `ww_ulev_va` accesses `VA` through
+  `ww::resident::device_va` and marks `ww::resident::device_written` on exit, so `VA` never
+  crosses once resident. The smaller field arrays (`MAPSTA`, `MAPST2`, `WLV`, `DW`, `WN`, `CG`,
+  `UST`, plus read-only grid/dispersion tables) use persistent device buffers freed by a Kokkos
+  finalize hook. `WW_KOKKOS_ULEV_COUNT=1` reports calls, sea points, and field transfer bytes;
+  `WW_KOKKOS_TIMERS=1` records `ulev.call`, `ulev.h2d`, `ulev.kernel`, and `ulev.d2h`.
+- **ABI.** `ww_kokkos` advances to `0.23.0` (additions only) for `ww_ulev_va`; the fork asks
+  `find_package(ww_kokkos 0.23 REQUIRED)`.
+
+**Static parity** (ADR-0016, ⚠ no regtest yet): arithmetic is unchanged from the reviewed
+2026-10-16 `-O3` GIMPLE/objdump translation (`kokkos/port_report/W3ULEV_KOKKOS.md`).
+
+**Not run** ⚠: `coast` or `DIST MPI` water-level parity replay, `WW_KOKKOS_VA_COUNT=1` before and
+after, GPU execution, and the WW3 regtest matrix (ADR-0016, ADR-0020).
