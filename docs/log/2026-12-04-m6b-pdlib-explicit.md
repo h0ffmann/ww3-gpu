@@ -55,3 +55,11 @@ M6b joins M6 in the wired set. The validation phase runs the PDLIB regtest entri
 Restack, same day: main merged the resident REF1 batch and CUDA-aware XYP3 (`9c41cef1`);
 this unit renumbers to PATCH.md section 42 and ABI 0.20, the fork branch merges that
 pin (`be2aab18`, comment fix `013821bd`). Call sites unchanged.
+
+h1, same day: the fork guard of `scripts/ww3-gpu.sh` exited 3 on this pin and on main's
+(`9c41cef1`): the `TARGET` declarations the M6 wiring added to `w3parall.F90` and
+`w3profsmd_pdlib.F90` (PATCH.md sections 39 and 42) had no `FILE` lines in
+`parts.d/pdlib.txt`, so the guard counted them outside the KOKKOS patch. Both lines
+added; the guard's diff pipeline, run standalone on `WW3-noaa/model` (exported at
+`03adda91`) against `WW3/model` at the pin, flags the two files before the change and
+nothing after it, and `bash scripts/ww3-gpu.sh --self-test` passes (v).

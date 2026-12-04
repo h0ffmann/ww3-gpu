@@ -6,3 +6,5 @@
 PART PDLIB
 COUNT WW_KOKKOS_PDLIB_COUNT
 FILE model/src/w3wavemd.F90
+FILE model/src/w3parall.F90
+FILE model/src/w3profsmd_pdlib.F90
