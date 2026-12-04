@@ -35,6 +35,8 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <cstdint>
+
 extern "C" {
 
 /// Status codes. Every entry point either returns one of these or records it for
@@ -217,6 +219,10 @@ int ww_srce_init(int igrid, const float* rpar, int nrpar, const int* ipar, int n
                  const float* sig, const float* dden, const float* ecos, const float* esin,
                  const int* mapwn);
 
+/// Give W3SREF's grid parameters and SIG(0:NK+1) to an initialized W3SRCE context.
+int ww_srce_ref1_init(int igrid, const float* rpar, int nrpar, const int* ipar, int nipar,
+                      const float* sig);
+
 /// W3SRCE(srce_direct, ...) for one point, the arguments switch_lab_shrd reads,
 /// in the order of the Fortran dummy list. spec (nspec), whitecap (4), taubbl
 /// (2), tauice (2) and every pointer scalar are INOUT; wn1, cg1 (nk) IN;
@@ -230,6 +236,18 @@ void ww_srce(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float
              float* tauwny, float* phiaw, float* charn, float* tws, float* phioc,
              float* whitecap, float* phibbl, float* taubbl, float* tauice, float* phice,
              float* tauocx, float* tauocy, float* wnmean, float* fpi, int* shave);
+
+/// W3SRCE for one REF1 point, with the W3SREF geometry and boundary inputs appended.
+void ww_srce_ref1(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float* spec,
+             const float* wn1, const float* cg1, float d_inp, float u10abs, float u10dir,
+             float as, float ice, float dtg, float dair, float coef, float* ustar,
+             float* ustdir, float* tauwx, float* tauwy, float* dtdyn, float* fcut,
+             float* tauox, float* tauoy, float* tauwix, float* tauwiy, float* tauwnx,
+             float* tauwny, float* phiaw, float* charn, float* tws, float* phioc,
+             float* whitecap, float* phibbl, float* taubbl, float* tauice, float* phice,
+             float* tauocx, float* tauocy, float* wnmean, float* fpi, int* shave,
+             const float* reflc, const int* refld, float clats, float hpfac, float hqfac,
+             double si, int iobp, const std::int8_t* iobpd, float trnx, float trny, float berg);
 
 /// Row indices of ww_srce_batch()'s per-point input packet pin(WW_SRCE_NPIN, npts):
 /// the by-value scalars of ww_srce() that differ from point to point.
