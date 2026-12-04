@@ -1154,6 +1154,8 @@ d1="$runs/ww3-gpu-$case_name-$backend/kokkos"
 prepare "$d0"; prepare "$d1"
 w0="$(run_model "$d0" 0)"
 w1="$(run_model "$d1" 1)"
+printf '%s\n' "$w0" > "$d0/ww3_shel.wall"
+printf '%s\n' "$w1" > "$d1/ww3_shel.wall"
 if [ -n "$timers" ]; then
   # kokkos/src/fortran_iface/timers.hpp: one line per region; .call is a whole entry point, so
   # the wall time minus the .call totals is what the run spent outside Kokkos (the Fortran).
