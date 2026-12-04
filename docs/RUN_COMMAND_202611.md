@@ -64,9 +64,19 @@ WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi \
 
 The CUDA run still asks for confirmation at the terminal. The executable
 built with CUDA initializes Kokkos even for its Fortran reference
-(`model/src/w3initmd.F90:750-755`), so both runs of that executable use the
+(`model/src/w3initmd.F90:753-772`), so both runs of that executable use the
 same GPU placement. The pure NOAA build uses the same MPI rank count on
 the CPU. ⚠ A supervised model run and the parity comparison are pending.
+
+A launcher that sets no per-rank environment still gets one device per
+node-local rank: `W3INIT` splits `MPI_COMM_WORLD` by shared memory and
+reports the node-local rank to the shim (`ww_kokkos_local_rank`, PATCH.md
+section 43). The device id is `WW_KOKKOS_DEVICE_ID` when set, else the
+node-local rank, else 0. A rank beyond the device count stops at
+initialization; give each rank a `CUDA_VISIBLE_DEVICES` entry or a
+`WW_KOKKOS_DEVICE_ID` as above. With `OMP_NUM_THREADS` unset, the Kokkos
+OpenMP pool of each rank is capped at the hardware threads divided by the
+node-local rank count; set `OMP_NUM_THREADS` to choose the count yourself.
 
 ## Which MetOcean WW3: 7.14
 

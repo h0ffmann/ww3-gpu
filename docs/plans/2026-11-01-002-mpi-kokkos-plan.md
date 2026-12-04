@@ -141,6 +141,15 @@ are the large part of the structured case. M3 to M5 make it a whole run. M6 and 
 of each other. Nothing past M2 should start before the workstation has timed M2, since a bad
 result changes ADR-0020.
 
+**Status, 2026-12-04.** M3 to M7 are on `main` (PATCH.md sections 34 to 38, the logs of
+2026-12-04), with M6b (section 42) and the resident REF1 batch (section 40). M8's transport
+part is section 41 (CUDA-aware XYP3 buffers) and its launcher part is PR #262; the in-process
+part, the node-local rank and the thread budget, is
+[`2026-12-04-002-m8-local-rank-plan.md`](2026-12-04-002-m8-local-rank-plan.md) (PATCH.md
+section 43). What M8 leaves is evidence: the workstation CUDA build sweep and the supervised
+device runs below. The M2 timing is still unrecorded ⚠; the owner's instruction of the M3
+session took that gate off.
+
 ## What the workstation session runs
 
 All on the CPU unless marked. `WW_KOKKOS_VA_POISON=1` is on by default in these drivers.

@@ -13,9 +13,9 @@
 //     kernel's std::runtime_error (level-0 scratch exhausted) is trapped at this
 //     boundary and reported through ww_snl1_last_error() instead.
 //
-// Phase 1 is deliberately MPI-free: ww_kokkos_init() takes the communicator only
-// so the signature does not have to change in phase 2, and picks the device from
-// the environment. See the comment on ww_kokkos_init().
+// The library is deliberately MPI-free: ww_kokkos_init() takes the communicator
+// only so the signature does not have to change, and Fortran hands the node-local
+// rank over through ww_kokkos_local_rank(). See the comment on ww_kokkos_init().
 //
 // The shim keeps one context (tables and device buffers) per grid index
 // `igrid`: W3INIT passes its IMOD, W3SRCE the IGRID that W3SETG selected, so each
@@ -60,19 +60,33 @@ enum WwKokkosStatus {
 /// Ownership: if Kokkos is already live when this is called, the shim records
 /// that it did *not* start it and ww_kokkos_finalize() will leave it running.
 ///
-/// `comm_f` is an MPI_Comm_c2f() handle, or -1 when there is none. **Phase 1
-/// ignores it.** The shim links no MPI: deriving a device id from a communicator
+/// `comm_f` is an MPI_Comm_c2f() handle, or -1 when there is none. **It is
+/// ignored.** The shim links no MPI: deriving a device id from a communicator
 /// would mean calling MPI_Comm_rank() here, which drags the MPI dependency into
 /// the kernel library and makes the shim untestable without an MPI launcher.
-/// Instead the device is read from the environment variable
-/// `WW_KOKKOS_DEVICE_ID` (default 0) on backends that have a device at all; an
-/// MPI job sets it per rank in its launcher (e.g. `rank % ndevices`). The
-/// argument stays in the signature so phase 2 can honour it without an ABI break.
+/// Instead Fortran computes the node-local rank (MPI_COMM_SPLIT_TYPE of
+/// MPI_COMM_WORLD with MPI_COMM_TYPE_SHARED) and reports it through
+/// ww_kokkos_local_rank() before this call. On backends that have a device at
+/// all the device id is `WW_KOKKOS_DEVICE_ID` when set, else the node-local
+/// rank, else 0; a rank beyond the device count fails here as
+/// WW_KOKKOS_ERR_RUNTIME, and the launcher then owes the rank a
+/// CUDA_VISIBLE_DEVICES entry or a WW_KOKKOS_DEVICE_ID.
+///
+/// On the OpenMP backend, when OMP_NUM_THREADS is unset and the reported local
+/// size exceeds 1, the Kokkos thread pool is capped at the hardware threads
+/// divided by the local size (at least 1), so co-located ranks do not each take
+/// every core. WW3's own Fortran OpenMP regions are unaffected.
 ///
 /// Also reads `WW_KOKKOS_SNL1`: "1" makes ww_snl1_enabled() return 1.
 /// With it, `WW_KOKKOS_SNL1_COUNT=1` prints the number of spectra ww_snl1()
 /// computed to stderr at process exit (one line per process).
 int ww_kokkos_init(int comm_f);
+
+/// The node-local rank and size of this process, from Fortran's
+/// MPI_COMM_SPLIT_TYPE of MPI_COMM_WORLD with MPI_COMM_TYPE_SHARED (W3INIT).
+/// Call before ww_kokkos_init(); without it the rank is 0 of 1. An out-of-range
+/// pair is reported to stderr and ignored. Never throws.
+void ww_kokkos_local_rank(int rank, int nranks);
 
 /// Release the shim's device buffers and tables, and shut Kokkos down **only if
 /// ww_kokkos_init() started it**. Safe to call when nothing was initialised, and

@@ -88,3 +88,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [The PDLIB block solver runs on Kokkos with its MPI hooks in Fortran](2026-12-04-mpi-m6-pdlib-block-solver.md) | MPI plan M6 |
 | 2026-12-04 | [CUDA build sweep: what compiles for CUDA after resident, MPI and REF1](2026-12-04-cuda-build-sweep.md) | #42 |
 | 2026-12-04 | [The PDLIB explicit paths run on Kokkos](2026-12-04-m6b-pdlib-explicit.md) | MPI plan M6b |
+| 2026-12-04 | [The node-local rank reaches the shim: M8 without launcher help](2026-12-04-m8-local-rank.md) | MPI plan M8 |
