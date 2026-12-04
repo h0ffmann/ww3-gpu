@@ -9,7 +9,7 @@ compare an N-rank CPU MPI run against an M-rank GPU CUDA run with one `just` com
 
 ## What was done
 
-1. **Wired `W3ULEV` onto the resident `VA` (`PATCH.md` section 46, ABI `0.23.0`).** Added
+1. **Wired `W3ULEV` onto the resident `VA` (`PATCH.md` section 48, ABI `0.25.0`).** Added
    `kokkos/src/fortran_iface/ulev_c.hpp`, `ulev_shim.cpp`, `parts.d/ulev.txt`, and fork module
    `WW3/model/src/w3kokkos_ulevmd.F90` with the `W3WAVE` hunk (`w3wavemd.F90:1485`, fork branch
    `ww3-gpu/resident-ulev`). Behind opt-in `WW_KOKKOS_ULEV=1` (in `kOptInOnly`, so `WW_KOKKOS_ALL`
@@ -32,7 +32,7 @@ compare an N-rank CPU MPI run against an M-rank GPU CUDA run with one `just` com
   compiled `ulev_shim.cpp` and linked all Kokkos targets.
 - (v) `bash scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only` on `switch_lab_shrd`,
   `WW3GPU_SWITCH=switch_lab_mpi`, and `WW3GPU_SWITCH=switch_lab_mpi_ref1`: all built `ww3_shel`
-  against `ww_kokkos 0.23.0`.
+  against `ww_kokkos 0.25.0`.
 - (v) `python3 scripts/port_score.py --write` / `--check`, `git diff --check`, and `vale` clean
   (0 errors).
 

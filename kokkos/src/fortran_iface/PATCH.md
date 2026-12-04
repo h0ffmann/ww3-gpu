@@ -3029,7 +3029,50 @@ PR #267). Each `W3_MPI` output reader now syncs only what it reads:
 **Not run** ⚠: `DIST MPI` runtime parity replay, `WW_KOKKOS_VA_COUNT=1` byte counts before and
 after, CUDA build or run, and the WW3 regtest matrix (ADR-0016, ADR-0020).
 
-## 46. `W3ULEV` on the resident `VA` behind `WW_KOKKOS_ULEV`, `ww3-gpu/resident-ulev`
+## 46. IC4 in the resident W3SRCE batch
+
+(v) The IC4 build sends grid coefficients at source setup and seven
+forcing coefficients per active sea point in the resident batch. The
+batch reads and writes its local `VA(:,JSEA)` columns on the execution
+backend. MPI uses the existing map from `JSEA` to `ISEA` to select the
+forcing fields. REF1 can use the same launch.
+
+(v) When `IC_NUMERICS` is true, the kernel calls IC4 on every source
+substep with positive ice concentration. It scales the active bins,
+adds the ice rates before selecting the substep, and accumulates the
+ice fluxes in frequency and direction order
+(`model/src/w3srcemd.F90:1708-1726,1790-1804,1843-1867,2161-2184`).
+It normalizes `TAUICE` and applies it to the ocean stress before the
+energy flux conversion (`:2545-2574`). In the other mode, the kernel
+uses the direction-independent attenuation after source integration
+(`:2584-2714`). It evaluates the exponential in single precision
+and promotes the result for the spectrum multiplication.
+
+ABI 0.23 adds the IC4 setup and resident batch entry points.
+`WW_KOKKOS_SRCE_COUNT=1` reports points that exercised IC4.
+Liu dispersion, PDLIB and other unsupported source switches retain
+their existing Fortran dispatch. ⚠ Runtime parity, GPU execution
+and timing are pending.
+
+## 47. TR1 in the resident W3SRCE batch
+
+(v) A supported non-PDLIB TR1 build can select `SRCE`. The kernel calls
+the translated `W3STR1` after the nonlinear interaction and before ST4
+dissipation (`model/src/w3srcemd.F90:1574-1576,1626-1632`). It adds
+`VSTR` and `VDTR` to the source and diagonal before the timestep
+selection (`:1830-1867`) and applies the separate triad increment
+after DB1 (`:2118-2131`). The source integration preserves both
+applications. It initializes the triad arrays once, as Fortran does at
+`:956-959`, because `W3STR1` can return without writing them.
+
+TR1 uses the existing per-grid frequency arrays and the ST4 tail
+factors. Its additional scratch counts toward the batch memory
+limit. The ABI 0.24 setup call checks the Fortran frequency indices
+and the 100 columns of `SA` with the active execution backend.
+The spectrum stays in the resident batch. PDLIB retains its separate
+source and Jacobian path. ⚠ Runtime parity and CUDA execution are pending.
+
+## 48. `W3ULEV` on the resident `VA` behind `WW_KOKKOS_ULEV`, `ww3-gpu/resident-ulev`
 
 Wires the already-translated `W3ULEV` (`kokkos/src/ww_kokkos/updt_w3ulev.hpp`,
 `w3updtmd.F90:2066-2614`) onto the resident `VA` so water-level update steps (`FFLEV`, e.g.
@@ -3047,8 +3090,8 @@ Wires the already-translated `W3ULEV` (`kokkos/src/ww_kokkos/updt_w3ulev.hpp`,
   `UST`, plus read-only grid/dispersion tables) use persistent device buffers freed by a Kokkos
   finalize hook. `WW_KOKKOS_ULEV_COUNT=1` reports calls, sea points, and field transfer bytes;
   `WW_KOKKOS_TIMERS=1` records `ulev.call`, `ulev.h2d`, `ulev.kernel`, and `ulev.d2h`.
-- **ABI.** `ww_kokkos` advances to `0.23.0` (additions only) for `ww_ulev_va`; the fork asks
-  `find_package(ww_kokkos 0.23 REQUIRED)`.
+- **ABI.** `ww_kokkos` advances to `0.25.0` (additions only) for `ww_ulev_va`; the fork asks
+  `find_package(ww_kokkos 0.25 REQUIRED)`.
 
 **Static parity** (ADR-0016, ⚠ no regtest yet): arithmetic is unchanged from the reviewed
 2026-10-16 `-O3` GIMPLE/objdump translation (`kokkos/port_report/W3ULEV_KOKKOS.md`).
