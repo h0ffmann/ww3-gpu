@@ -3028,3 +3028,28 @@ PR #267). Each `W3_MPI` output reader now syncs only what it reads:
 
 **Not run** ⚠: `DIST MPI` runtime parity replay, `WW_KOKKOS_VA_COUNT=1` byte counts before and
 after, CUDA build or run, and the WW3 regtest matrix (ADR-0016, ADR-0020).
+
+## 46. IC4 in the resident W3SRCE batch
+
+(v) The IC4 build sends grid coefficients at source setup and seven
+forcing coefficients per active sea point in the resident batch. The
+batch reads and writes its local `VA(:,JSEA)` columns on the execution
+backend. MPI uses the existing map from `JSEA` to `ISEA` to select the
+forcing fields. REF1 can use the same launch.
+
+(v) When `IC_NUMERICS` is true, the kernel calls IC4 on every source
+substep with positive ice concentration. It scales the active bins,
+adds the ice rates before selecting the substep, and accumulates the
+ice fluxes in frequency and direction order
+(`model/src/w3srcemd.F90:1708-1726,1790-1804,1843-1867,2161-2184`).
+It normalizes `TAUICE` and applies it to the ocean stress before the
+energy flux conversion (`:2545-2574`). In the other mode, the kernel
+uses the direction-independent attenuation after source integration
+(`:2584-2714`). It evaluates the exponential in single precision
+and promotes the result for the spectrum multiplication.
+
+ABI 0.23 adds the IC4 setup and resident batch entry points.
+`WW_KOKKOS_SRCE_COUNT=1` reports points that exercised IC4.
+Liu dispersion, PDLIB and other unsupported source switches retain
+their existing Fortran dispatch. ⚠ Runtime parity, GPU execution
+and timing are pending.

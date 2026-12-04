@@ -1,6 +1,6 @@
 # W3SIC4_KOKKOS
 
-**Status:** wired in phase 1. Runtime parity and GPU execution are pending ⚠.
+**Status:** wired at both Fortran source call sites and in the resident source batch. Runtime parity and GPU execution are pending ⚠.
 
 Damping of waves by sea ice with empirical, frequency-dependent attenuation (switch `IC4`), a
 source term `W3SRCE` calls per sea point (`w3srcemd.F90:1381` and `:2164`, with `SPEC` and
@@ -56,3 +56,13 @@ no defect.
 selects the forcing fields by `INFLAGS2` as before. The lab MPI build
 selects IC4 with `switch_lab_mpi_ic4`.
 ⚠ Whole model parity and CUDA execution are pending.
+
+
+## Resident source integration
+
+(v) Select `switch_lab_mpi_ic4` and the `SRCE` part to run IC4 inside
+the resident source batch. The batch ports the source-rate and
+exponential attenuation modes. `WW_KOKKOS_SRCE_COUNT=1` reports
+the points that exercised the kernel.
+[The fork patch record](../src/fortran_iface/PATCH.md#46-ic4-in-the-resident-w3srce-batch)
+describes placement and precision. ⚠ Runtime parity is pending.
