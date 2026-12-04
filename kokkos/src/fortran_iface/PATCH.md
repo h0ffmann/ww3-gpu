@@ -7,6 +7,7 @@ Read with `git -C WW3 fetch origin && git -C WW3 branch -r` and `git rev-list --
 
 | h0ffmann/WW3 branch | Head | Against the `WW3/` pin | What it wires |
 |---|---|---|---|
+| `ww3-gpu/m6-pdlib` | `62145ee2` | the `WW3/` pin of h0ffmann/ww3-gpu `goal/42-m6-pdlib-shim`; two commits (`3ce5f323`, the `62145ee2` compile fixup) on `35f5dbf9` (the pin since M5), pushed 2026-12-04 | the PDLIB block solver on Kokkos behind `WW_KOKKOS_PDLIB`, with every MPI statement of the solver run by Fortran hooks in its order (`W3KOKKOS_PDLIBMD`, `ww_pdlib_jgs_setup`, `ww_pdlib_jgs_solve`), the ABI `0.16` ([section 37](#37-the-pdlib-block-solver-on-kokkos-behind-ww_kokkos_pdlib-ww3-gpum6-pdlib)) |
 | `ww3-gpu/mpi-m3-42` | `9ef41ada` | **the pin** since h0ffmann/ww3-gpu `goal/42-m3-mpi-support`; one commit on `9601dc1`, pushed 2026-12-04 | `W3CPRT` and `W3UICE` (UPDV) under `MPI`, `IOPE` accepted under `MPI` where its readers are not compiled (`W3KOKKOS_CPRTMD`, `W3KOKKOS_UPDVMD`, `W3KOKKOS_PNTMD`, `ww_cprt_va` IPAR 14-15), the ABI `0.14` ([section 34](#34-cprt-updv-and-iope-under-mpi-ww3-gpumpi-m3-42)) |
 | `ww3-gpu/mpi-xyp3-dSvr2GEW` | `9601dc1` | the pin before `9ef41ada`; since h0ffmann/ww3-gpu `goal/dSvr2GEW-5307-mpi-xyp3-exchange`; one commit on `96892c95` (`ww3-gpu/gfs-srce-be5bdbea`), pushed 2026-11-12 (v, `git push`) | `W3XYP3` under `MPI` with the aggregated exchange on the resident `VA` (`W3KOKKOS_EXCHMD`, `ww_xyp3_batch_mpi`, `ww_xyp3_mpi_pack`, `ww_xyp3_mpi_unpack`), the ABI `0.13` ([section 33](#33-w3xyp3-under-mpi-the-aggregated-exchange-on-the-resident-va-ww3-gpumpi-xyp3-dsvr2gew)) |
 | `ww3-gpu/strict-outg` | `fac74069` | one commit on `50a10730` (the pin before it, also the head of `ww3-gpu/kokkos-pnt`), pushed 2026-10-18 (v, `ls-remote`) | `W3KOKKOS_OUTG`'s call of the Fortran `W3OUTG` reports to `WW_KOKKOS_STRICT` ([section 31](#31-w3outgs-fortran-fallback-reports-to-strict-mode-ww3-gpustrict-outg)) |
@@ -2731,3 +2732,77 @@ each building `ww3_multi` and `ww3_shel` against the fork branch `ww3-gpu/m7-mul
 (explaining it needs runs, and the plan defers them to the workstation, ADR-0020 decision 5);
 the WW3 regtest matrix (ADR-0016); any device. `regtested` rows for the multi parts stay
 "no: postponed (ADR-0016)" or keep their earlier record.
+
+## 39. The PDLIB block solver on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6-pdlib`
+
+Unit M6 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), fork commit
+`3ce5f323` on `ww3-gpu/m6-pdlib` and its compile fixup `62145ee2`, two commits on `35f5dbf9`,
+merged with `145ffc0f` (`ww3-gpu/m7-multi-mpi`, which carries `43a85b08`). The block implicit
+propagation step of `W3WAVE` (`w3wavemd.F90:2021`) calls
+`PDLIB_W3XYPUG_BLOCK_IMPLICIT(IMOD, FACX, FACX, DTG, VGX, VGY, UGDTUPDATE)` on the unstructured
+grid. With `WW_KOKKOS_PDLIB=1` that call is routed to `W3KOKKOS_PDLIB_JGS` in the new wiring
+unit `model/src/w3kokkos_pdlibmd.F90`, which hands the solver to `ww_pdlib_jgs_solve`
+(`kokkos/src/fortran_iface/pdlib_shim.cpp`): the translation
+`kokkos/src/ww_kokkos/pdlib_jgs_block.hpp` of `PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK`
+(`w3profsmd_pdlib.F90:5463-6406`) runs on the Fortran's own storage, host-wrapped in unmanaged
+Views (`pdlib_params.hpp`, `pdlib_jgs_block.hpp`, `pdlib_jacobi_vec.hpp`,
+`pdlib_jacobi_spectral.hpp` made `Unmanaged` for this; no arithmetic changed). No copy of `VA`,
+of `U_JAC` or of the CSR arrays is ever made: under `W3_PDLIB` the spectrum is not resident (the
+resident preset refuses PDLIB and `W3SRCE` stays Fortran there, filling `B_JAC`/`ASPAR_JAC`
+through `LSLOC`, `w3srcemd.F90:1601-1654`), and the solver runs on the host execution space in
+every build, so the unit refuses a device space at setup and the model keeps the Fortran solver.
+The `U_JAC` contract of the plan holds: the Jacobi sweep writes the Fortran module array
+(`w3profsmd_pdlib.F90:7607`) in place, the Fortran hook `PDLIB_exchange2DREAL(U_JAC)` exchanges
+it (`:6088`), and the `jgs_copy_u_jac` kernel copies its columns into `VA` as `:6089` does, dry
+nodes and old contents included, with no whole-`VA` copy per step.
+
+**What stays Fortran.** Every MPI statement of the solver runs as a `bind(C)` hook of
+`w3kokkos_pdlibmd.F90`, called by the shim in the Fortran's order: the three
+`PDLIB_exchange2DREAL_zero(VA)` (`:5712`, `:5792`, `:6086`), `PDLIB_exchange2DREAL(U_JAC)`
+(`:6088`), both `MPI_ALLREDUCE`s (`:6108`, `:6190`, the second with the YOW `rtype` hub) and the
+iteration line of `:6115` (`MPI_COMM_RANK` on `MPI_COMM_WCMP`). The matrix-building hooks call
+the existing translations on the same arrays: `calcARRAY_JACOBI_VEC` (`:5767`),
+`calcARRAY_JACOBI_SPECTRAL_1` (`:5783`, node-chunked at 8192 nodes per launch, with the Prop
+callables `prop_refraction_pr3` and `prop_freq_shift_m2`), and `APPLY_BOUNDARY_CONDITION`
+(`:5788`). `W3SRCE` under `PDLIB`, `W3SPR4` per node, the explicit block
+(`pdlib_explicit_block`), `W3XYPFS*` and the `PDLIB_W3XYPUG` assembly stay Fortran.
+`WW_KOKKOS_ALL` does not turn the part on (`parts.d/pdlib.txt`, opt-in), and the flag refuses a
+build that is not `W3_PDLIB` with `W3_MPI`, one that defines `WEIGHTS`, `NOCGTABLE` or `W3_MGP`,
+and the branches this unit does not cover: without `B_JGS_USE_JACOBI`, `B_JGS_TERMINATE_NORM`
+with `FSFREQSHIFT` and `FreqShiftMethod /= 1` (there the Fortran reads the unallocated `CAS_SIG`,
+`:6160`), and `FLSOU` with `B_JGS_LIMITER`. The default stays the Fortran.
+
+**ABI.** `ww_kokkos` moves to `0.17.0` (after section 37's `0.16.0`) for the two entry points
+`ww_pdlib_jgs_setup` (`ipar` 20, `rpar` 5, `dpar` 3, the argument table in `pdlib_shim.cpp`) and
+`ww_pdlib_jgs_solve` (five Fortran callbacks); the fork asks `find_package(ww_kokkos 0.17)`.
+Entry points are only added, so every older fork branch still configures against the install.
+
+**Static parity** (ADR-0016, ⚠ no regtest yet): the sweep and the norm are serial in the
+Fortran's order in the already-reviewed translation (`port_report/PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK_KOKKOS.md`,
+the GIMPLE/object comparison of 2026-10-16 under `switch_PDLIB`, `REF1` and `TRNK`); the wiring
+adds no arithmetic, only unmanaged views over the same storage and the chunked spectral launch,
+which keeps one thread per node and the node order. The `regtested` column of every row this unit
+touches stays "no: postponed (ADR-0016)"; the `wired` column moves to yes for
+`pdlib_jacobi_gauss_seidel_block`, `calcarray_jacobi_vec`, `calcarray_jacobi_spectral_1`,
+`apply_boundary_condition`, `prop_refraction_pr3` and `prop_freq_shift_m2`.
+
+**Built (v, 2026-12-04, this machine)**: `just kokkos-test serial-debug` and `just kokkos-test
+openmp-release` (11/11 each, `pdlib_shim.cpp.cpp.o` in both builds); the fork branch built with
+`bash scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only` (default `switch_lab_ompg`) and with
+`WW3GPU_SWITCH=switch_lab_mpi` (GNU Fortran 16.2.0, Open MPI 5.0.11); both compiled
+`w3kokkos_pdlibmd.F90` and linked `ww3_shel`; and the unit at fork `f8311c69` (the fixup
+commit) built with a temporary untracked `switches/switch_lab_pdlib`
+(`PDLIB METIS NOGRB DIST MPI PR3 ... REF0 ...`, deleted after the gate):
+`WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only`
+exit 0, `w3kokkos_pdlibmd.F90.o` compiled under `W3_PDLIB` and `ww3_shel` linked. The first
+`W3_PDLIB` compile of `3ce5f323` gave 12 errors in the unit, fixed at fork `62145ee2`: the missing packet
+lengths (the `pdlib_c.hpp` enum as module parameters), `HK_ALLREDUCE_NORM` named
+`HK_ALLREDUCE_R8` at its definition, `EC2`/`ESC`/`ES2`/`WN` absent from the `USE` lists,
+`REFPARS` (a `W3GDATMD` symbol only under `W3_REF1`) `USE`d unguarded, and the pointer shims
+of the non-`TARGET` allocatables dropped for direct `C_LOC` - gfortran 16.2 requires a
+`POINTER` or `TARGET` argument there, so `w3profsmd_pdlib.F90:114-117` and `w3parall.F90:83,
+:86` gained the declaration-only `TARGET` attribute on the arrays the shim aliases (no
+statement of any Fortran routine changed).
+
+**Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
+CUDA build or run.
