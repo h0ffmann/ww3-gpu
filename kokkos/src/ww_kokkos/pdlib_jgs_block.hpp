@@ -92,9 +92,14 @@ struct JgsParams {
 template <class MemSpace>
 struct JgsMesh {
   using memory_space = MemSpace;
-  using I1 = Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace>;
-  using R1 = Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace>;
-  using R2 = Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace>;
+  // Unmanaged: the shim wraps the Fortran's storage (pdlib_shim.cpp); no copy, no arithmetic
+  // change.
+  using I1 = Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using R1 = Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using R2 = Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
   /// PDLIB_IA_P(npa+1) (yownodepool.F90:82): row IP is entries ia_p(ip-1)+1 .. ia_p(ip) of
   /// JA and ASPAR_JAC.
   I1 ia_p;
@@ -120,7 +125,8 @@ struct JgsMesh {
 template <class MemSpace>
 struct JgsArrays {
   using memory_space = MemSpace;
-  using R2 = Kokkos::View<Real**, Kokkos::LayoutLeft, MemSpace>;
+  using R2 = Kokkos::View<Real**, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
   R2 va;           ///< VA(NSPEC,0:NSEALM) (w3wdatmd.F90:491): va(isp-1, jsea)
   R2 vaold;        ///< VAOLD(NSPEC,NSEAL) (:505): vaold(isp-1, jsea-1)
   R2 aspar_jac;    ///< ASPAR_JAC(NSPEC,PDLIB_NNZ) (w3profsmd_pdlib.F90:7589): (isp-1, k-1)

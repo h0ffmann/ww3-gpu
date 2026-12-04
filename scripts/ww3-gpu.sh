@@ -74,8 +74,9 @@
 #   add --build-only to build and stop before the run (a machine without the GPU can still compile)
 #   scripts/ww3-gpu.sh --self-test
 # WW3GPU_MPI_RANKS=<n> with an MPI switch (WW3GPU_SWITCH=switch_lab_mpi) runs ww3_shel under mpirun
-# in the --ww3, --ww3-noaa, Fortran and Kokkos runs alike, CPU only (ADR-0020, Proposed). An MPI switch without
-# it runs one rank and says so, so a singleton never reads as an MPI result. Ranks are not bound, and
+# in the --ww3, --ww3-noaa, Fortran and Kokkos runs alike. For a supervised source CUDA run,
+# CUDA_VISIBLE_DEVICES must list one distinct GPU per rank on this node. An MPI switch without
+# WW3GPU_MPI_RANKS runs one rank and says so. Ranks are not bound, and
 # OMP_NUM_THREADS defaults to the cores per rank: Kokkos' OpenMP pool otherwise takes every core
 # in every rank.
 # WW3GPU_CASE_HOOK=<file> runs `bash <file> <case dir>` after each copy of the case inputs: a
@@ -379,7 +380,7 @@ if [ "$mode" = ww3-gpu ] && [ -n "${KOKKOS_NUM_THREADS:-}" ]; then
   echo "ww3-gpu: KOKKOS_NUM_THREADS acts on the Kokkos run only; unset it (OMP_NUM_THREADS sets both)" >&2; exit 64
 fi
 if [ "$mode" = self-test ]; then
-  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH # the cases below set their own
+  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH CUDA_VISIBLE_DEVICES # the cases below set their own
   out="$("${BASH_SOURCE[0]}" --help 2>&1 || true)"
   if ! grep -q -- "--ww3" <<<"$out" || ! grep -q -- "--ww3-gpu" <<<"$out" || ! grep -q -- "--ww4" <<<"$out"; then echo "ww3-gpu: help text lost" >&2; exit 1; fi
   if "${BASH_SOURCE[0]}" --bogus >/dev/null 2>&1; then echo "ww3-gpu: accepted a bad argument" >&2; exit 1; fi
@@ -402,18 +403,21 @@ if [ "$mode" = self-test ]; then
     "${BASH_SOURCE[0]}" $bad </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
     [ "$rc" = 64 ] || { echo "ww3-gpu: '$bad' gave exit $rc, not 64" >&2; exit 1; }
   done
-  # WW3GPU_MPI_RANKS: a bad or absurd count, no MPI in the switch, a device, WW4.
+  # WW3GPU_MPI_RANKS: a bad or absurd count, no MPI in the switch, invalid GPU lists, WW4.
   for bad in "WW3GPU_MPI_RANKS=0 WW3GPU_SWITCH=switch_lab_mpi --ww3-gpu smoke" \
              "WW3GPU_MPI_RANKS=x WW3GPU_SWITCH=switch_lab_mpi --ww3-gpu smoke" \
              "WW3GPU_MPI_RANKS=18446744073709551615 WW3GPU_SWITCH=switch_lab_mpi --ww3-gpu smoke" \
              "WW3GPU_MPI_RANKS=4 --ww3-gpu smoke" \
              "WW3GPU_MPI_RANKS=4 WW3GPU_SWITCH=switch_lab_mpi --ww3-gpu smoke --gpu" \
+             "CUDA_VISIBLE_DEVICES=0 WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi --ww3-gpu smoke --gpu" \
+             "CUDA_VISIBLE_DEVICES=0,0 WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi --ww3-gpu smoke --gpu" \
+             "CUDA_VISIBLE_DEVICES=0,1, WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi --ww3-gpu smoke --gpu" \
              "WW3GPU_MPI_RANKS=4 WW3GPU_SWITCH=switch_lab_mpi --ww4 smoke"; do
     # shellcheck disable=SC2086
     env ${bad%%--*} "${BASH_SOURCE[0]}" --${bad#*--} </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
     [ "$rc" = 64 ] || { echo "ww3-gpu: '$bad' gave exit $rc, not 64" >&2; exit 1; }
   done
-  # The launcher of run_model, read as text, as below: every run of a pair takes the same one.
+  # run_model uses the MPI launcher for both halves of the pair.
   # shellcheck disable=SC2016
   grep -qF '"${flags[@]}" "${launch[@]}" "$bin/ww3_shel"' "${BASH_SOURCE[0]}" \
     || { echo "ww3-gpu: run_model lost the mpirun launcher" >&2; exit 1; }
@@ -607,7 +611,7 @@ fi
 default_switch=switch_lab_ompg
 [ "$mode" != ww3 ] && [ "$mode" != chaceon ] || default_switch=switch_lab_shrd
 lab_switch="${WW3GPU_SWITCH:-$default_switch}"
-[[ "$lab_switch" =~ ^switch_lab_[a-z0-9]+$ ]] && [ -f "$root/switches/$lab_switch" ] \
+[[ "$lab_switch" =~ ^switch_lab_[a-z0-9]+(_[a-z0-9]+)*$ ]] && [ -f "$root/switches/$lab_switch" ] \
   || { echo "ww3-gpu: WW3GPU_SWITCH is a switches/switch_lab_* file, not '$lab_switch'" >&2; exit 64; }
 switch_path="$root/switches/$lab_switch"
 # The reference of a --chaceon run (set by this script only): MetOcean's WW3 with chaceon's switch.
@@ -627,14 +631,35 @@ else
   base_desc="CPU, one thread"
 fi
 launch=()
+mpi_cuda_devices=""
 if [ -n "${WW3GPU_MPI_RANKS:-}" ]; then
   [[ "$WW3GPU_MPI_RANKS" =~ ^[1-9][0-9]{0,5}$ ]] \
     || { echo "ww3-gpu: WW3GPU_MPI_RANKS is a positive integer, not '$WW3GPU_MPI_RANKS'" >&2; exit 64; }
   grep -qw MPI "$switch_path" \
     || { echo "ww3-gpu: WW3GPU_MPI_RANKS needs an MPI switch, and $lab_switch has none" >&2; exit 64; }
-  [ "$mode" != ww4 ] && [ "$mode" != chaceon ] && [ "$device" = cpu ] && [ -z "$pre" ] \
-    || { echo "ww3-gpu: WW3GPU_MPI_RANKS is for --ww3, --ww3-noaa and --ww3-gpu --cpu from source" >&2; exit 64; }
+  [ "$mode" != ww4 ] && [ "$mode" != chaceon ] && [ -z "$pre" ] \
+    || { echo "ww3-gpu: WW3GPU_MPI_RANKS needs --ww3, --ww3-noaa or --ww3-gpu from source" >&2; exit 64; }
   launch=(mpirun -n "$WW3GPU_MPI_RANKS" --bind-to none)
+  if [ "$device" = gpu ]; then
+    # Validate before supervision or toolchain setup. CUDA can silently truncate an invalid list.
+    # Build-only does not need any visible devices.
+    if [ -z "$build_only" ]; then
+      mpi_cuda_devices="${CUDA_VISIBLE_DEVICES:-}"
+      ordinal='(0|[1-9][0-9]*)'
+      uuid='GPU-[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}'
+      if ! [[ "$mpi_cuda_devices" =~ ^$ordinal(,$ordinal)*$ || "$mpi_cuda_devices" =~ ^$uuid(,$uuid)*$ ]]; then
+        echo "ww3-gpu: set CUDA_VISIBLE_DEVICES to a list of GPU ordinals or full GPU UUIDs" >&2
+        exit 64
+      fi
+      IFS=, read -r -a gpu_ids <<<"$mpi_cuda_devices"
+      if [ "${#gpu_ids[@]}" -ne "$WW3GPU_MPI_RANKS" ] ||
+         [ "$(printf '%s\n' "${gpu_ids[@]}" | LC_ALL=C sort -fu | wc -l)" -ne "$WW3GPU_MPI_RANKS" ]; then
+        echo "ww3-gpu: CUDA_VISIBLE_DEVICES must list exactly one distinct GPU per MPI rank" >&2
+        exit 64
+      fi
+    fi
+    launch+=(--host "localhost:$WW3GPU_MPI_RANKS")
+  fi
   threads="$(( $(nproc) / WW3GPU_MPI_RANKS ))"
   export OMP_NUM_THREADS="${OMP_NUM_THREADS:-$(( threads > 0 ? threads : 1 ))}"
   base_desc="$base_desc, $WW3GPU_MPI_RANKS MPI ranks"
@@ -664,7 +689,7 @@ if [ "$device" = gpu ] && [ -z "$build_only" ] && [ -z "${WW3GPU_IN_SHELL:-}" ];
     exit 7
   fi
   printf 'ww3-gpu: --ww3-gpu %s --gpu runs the Kokkos port on %s. Are you supervising this run? Type yes: ' \
-    "$case_name" "$(nvidia-smi -L | head -1)" >&2
+    "$case_name" "${mpi_cuda_devices:-$dev_name}" >&2
   read -r answer
   [ "$answer" = yes ] || { echo "ww3-gpu: not confirmed; nothing ran" >&2; exit 7; }
 fi
@@ -1000,6 +1025,7 @@ run_model() { # <dir> <0|1>: grid, strt, shel, ounf; prints ww3_shel's wall time
   # With --kokkos, the master flag decides instead (kokkos_env).
   local d="$1" k="$2" t0 t1 r
   local -a flags=() unset=()
+  local -a launch=("${launch[@]}")
   for r in "${all_parts[@]}"; do unset+=(-u "WW_KOKKOS_$r"); done
   # No preset from the shell in either run (the Fortran run would turn its parts on); strict mode
   # reaches the Kokkos run only (PATCH.md sections 24 and 25), and so does the missed-sync poison.
@@ -1031,6 +1057,22 @@ run_model() { # <dir> <0|1>: grid, strt, shel, ounf; prints ww3_shel's wall time
   fi
   if [ -f "$d/ww3_strt.inp" ] || [ -f "$d/ww3_strt.nml" ]; then
     (cd "$d" && "$bin/ww3_strt" > ww3_strt.out 2>&1) || { tail -20 "$d/ww3_strt.out" >&2; return 1; }
+  fi
+  # Even the CUDA executable's Fortran run initializes Kokkos in W3INIT.
+  # Assign both halves the same devices. The pure NOAA CPU reference has no CUDA wrapper.
+  if [ -n "$mpi_cuda_devices" ]; then
+    launch+=(bash -c '
+      IFS=, read -r -a ids <<<"$1"
+      shift
+      rank=${OMPI_COMM_WORLD_LOCAL_RANK:-}
+      if ! [[ "$rank" =~ ^(0|[1-9][0-9]{0,5})$ ]] || [ "$rank" -ge "${#ids[@]}" ]; then
+        echo "ww3-gpu: no GPU assignment for Open MPI local rank $rank" >&2
+        exit 64
+      fi
+      export CUDA_VISIBLE_DEVICES="${ids[rank]}" WW_KOKKOS_DEVICE_ID=0
+      printf "ww3-gpu: MPI local rank %s uses GPU %s\n" "$rank" "$CUDA_VISIBLE_DEVICES" >&2
+      exec "$@"
+    ' ww3-gpu-rank "$mpi_cuda_devices")
   fi
   t0="$(date +%s.%N)"
   (cd "$d" && env "${unset[@]}" OMP_PROC_BIND="${OMP_PROC_BIND:-false}" "${flags[@]}" "${launch[@]}" "$bin/ww3_shel" > ww3_shel.out 2>&1) \
@@ -1112,6 +1154,8 @@ d1="$runs/ww3-gpu-$case_name-$backend/kokkos"
 prepare "$d0"; prepare "$d1"
 w0="$(run_model "$d0" 0)"
 w1="$(run_model "$d1" 1)"
+printf '%s\n' "$w0" > "$d0/ww3_shel.wall"
+printf '%s\n' "$w1" > "$d1/ww3_shel.wall"
 if [ -n "$timers" ]; then
   # kokkos/src/fortran_iface/timers.hpp: one line per region; .call is a whole entry point, so
   # the wall time minus the .call totals is what the run spent outside Kokkos (the Fortran).
@@ -1141,7 +1185,9 @@ if [ -n "$kokkos" ]; then
   # The case's expected calls per part (kokkos/tests/fixtures/<case>/counts_resident.txt): a part
   # that silently falls back to the Fortran writes the Fortran's bits, so only its count shows it.
   counts="$root/kokkos/tests/fixtures/$case_name/counts_resident.txt"
+  # These fixtures contain single-rank counts. MPI splits the work between ranks.
   if [ "$kokkos" = "$(kokkos_preset resident)" ] && [ -f "$counts" ] && [ -z "$pre" ] \
+     && [ "${WW3GPU_MPI_RANKS:-1}" = 1 ] \
      && [ -z "${WW_KOKKOS_SRCE_BATCH_MIB:-}${WW_KOKKOS_PROP3_BATCH_MIB:-}" ]; then
     miss=0
     while IFS= read -r line; do
@@ -1251,7 +1297,7 @@ else
       printf 'cpu\t%s\nthreads\t%s\ngpu\t%s\ndriver\t%s\n' "$cpu_name" "$(nproc)" "$gpu_model" "$driver"
       printf 'toolchain\t%s\nkokkos\t%s\n' "$tool" "$kver"
       printf 'commit\t%s\nww3_commit\t%s\ndirty\t%s\ndate\t%s\n' "$c_gpu" "$c_ww3" "$dirty" "$(date -u +%F)"
-      printf 'command\t%s\n' "${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
+      printf 'command\t%s\n' "${mpi_cuda_devices:+CUDA_VISIBLE_DEVICES=$mpi_cuda_devices }${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
     } > "$perf"
     echo ">> perf summary: $perf (python3 scripts/results.py record $perf writes the bench/results/ record)"
   fi

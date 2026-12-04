@@ -40,13 +40,23 @@ static_assert(kRd2Floor == 0x1.0624dep-10f, "0.001 as REAL, 0x3a83126f (.LC94)")
 template <class MemSpace>
 struct PdlibGeometry {
   using memory_space = MemSpace;
-  using I1 = Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace>;
-  using I2 = Kokkos::View<const int**, Kokkos::LayoutLeft, MemSpace>;
-  using R1 = Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace>;
-  using R2 = Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace>;
-  using B1 = Kokkos::View<const std::int8_t*, Kokkos::LayoutLeft, MemSpace>;
-  using B2 = Kokkos::View<const std::int8_t**, Kokkos::LayoutLeft, MemSpace>;
-  using S1 = Kokkos::View<const std::int16_t*, Kokkos::LayoutLeft, MemSpace>;
+  // Unmanaged: pdlib_shim.cpp builds these from the Fortran's own storage (host-wrapped,
+  // no copy); the fields stay assignable from an offset pointer for the chunked
+  // CALCARRAY_JACOBI_SPECTRAL_1 hook. No arithmetic changes.
+  using I1 = Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace,
+                           Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using I2 = Kokkos::View<const int**, Kokkos::LayoutLeft, MemSpace,
+                           Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using R1 = Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using R2 = Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using B1 = Kokkos::View<const std::int8_t*, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using B2 = Kokkos::View<const std::int8_t**, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  using S1 = Kokkos::View<const std::int16_t*, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
   int npa = 0;        ///< yowNodepool npa: local nodes incl. ghosts
   int np = 0;         ///< yowNodepool np: nodes this rank owns, 1..np of 1..npa
@@ -116,10 +126,13 @@ struct PdlibBoundary {
   int nbi = 0;    ///< NBI
   int nspec = 0;  ///< NSPEC, first extent of BBPI0/BBPIN
   /// ISBPI(NBI), integer: sea point ISEA of boundary point IBI. isbpi(ibi-1).
-  Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace> isbpi;
+  Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> isbpi;
   /// BBPI0(NSPEC,0:NBI), BBPIN(NSPEC,0:NBI), REAL: bbpi0(isp-1, ibi).
-  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace> bbpi0;
-  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace> bbpin;
+  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> bbpi0;
+  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> bbpin;
 };
 
 /// cell_off from PDLIB_CCON, on the host: the running J of
