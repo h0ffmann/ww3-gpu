@@ -2807,11 +2807,61 @@ statement of any Fortran routine changed).
 **Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
 CUDA build or run.
 
-## 40. The PDLIB explicit paths on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6b-pdlib-rest`
+## 40. REF1 in the resident source batch
 
-Unit M6b of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), two commits on
-`713ce210` (the merged unit M6 at the section-39 pin): the wiring `af6c8669` and the compile
-fix `4fbe32fe`; the `WW3/` pin moves to `4fbe32fe` on `ww3-gpu/m6b-pdlib-rest`. The two explicit propagation branches of
+(v) The non-PDLIB REF1 path joins the resident source step in
+`model/src/w3wavemd.F90:2411-2424`. In the fork's `W3KOKKOS_SRCE_BATCH`,
+`INIT_GET_ISEA` selects global inputs and `JSEA` identifies the local
+spectrum column. The new `ww_srce_batch_ref1_va` entry point in ABI 0.18
+takes the reflection inputs in this packing order. Each chunk stages its
+point packets and masks and updates the rank's resident spectra in place.
+REF1 still runs after FLD2 and before the initialization restore and clipping
+(`model/src/w3srcemd.F90:2765-2797`).
+
+(v) Both source wrappers use the same reflection input packing. It reads
+`SI(IX)` and `CLATS(MAPFS(IY,IX))` as in `model/src/w3ref1md.F90:271-293`
+and applies the iceberg factor as in `model/src/w3wavemd.F90:2454-2458`.
+The original point interface declares the scalar C arguments with `VALUE`.
+Only REF1 contexts reserve the extra spectrum workspace for `VREF`.
+
+The `switch_lab_mpi_ref1` file selects the MPI lab physics with REF1.
+⚠ Runtime parity and GPU execution remain pending.
+
+The CUDA build of the MPI propagation shim also needs the pack and unpack
+device lambdas outside the generic host callback. The two kernels still move
+the same `VA(ISPS(J),K)` entries in the same buffer order (v, compared the
+two launch bodies in `prop3_shim.cpp`).
+
+## 41. CUDA-aware MPI buffers for structured XYP3
+
+(v) `W3KOKKOS_EXCH_INIT` duplicates the grid communicator and agrees on
+the transport before a time step. Set `WW_KOKKOS_XYP3_DEVICE_MPI=1` on
+every rank to request direct device buffers. Every grid rank must have
+the CUDA Kokkos backend and report CUDA support through Open MPI. A
+mixed request or a missing capability stops at initialization. The
+default uses the existing MPI exchange through host memory.
+
+(v) The buffer order and counts in `XYP3_MPI` are the same for both
+transports. The two buffers can serve both exchanges after the preceding
+requests finish. In device mode, Kokkos owns the buffers, and Fortran passes
+their addresses to the MPI C shim as opaque pointers. MPI receives first,
+then sends, then waits before any buffer is reused. The pack and propagation
+launches fence before MPI reads their output. The next launch starts after
+MPI completes the receives. W3SCAT's padded entries still use zero
+(`model/src/w3kokkos_prop3md.F90`, `XYP3_MPI`).
+
+ABI 0.19 adds the buffer entry points and retains the staged symbols.
+The MPI packing kernels are also in a templated function that NVCC
+can compile. This is the structured propagation unit of the
+[MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md).
+⚠ CUDA-aware MPI execution and runtime parity are pending.
+
+## 42. The PDLIB explicit paths on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6b-pdlib-rest`
+
+Unit M6b of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), on `713ce210`
+(the merged unit M6 at the section-39 pin): the wiring `af6c8669`, the compile fix `4fbe32fe`, and
+the restack onto main's pin `9c41cef1` (`be2aab18`, comment renumbering `013821bd`); the `WW3/`
+pin moves to `013821bd` on `ww3-gpu/m6b-pdlib-rest`. The two explicit propagation branches of
 `W3WAVE` on the unstructured grid now run their translations
 (`kokkos/src/ww_kokkos/pdlib_w3xypug.hpp`, `pdlib_explicit_block.hpp`) when
 `WW_KOKKOS_PDLIB=1`:
@@ -2850,9 +2900,9 @@ under the block solver, section 39) stays refused: `W3SPR4` under `PDLIB` needs
 `srce_shim.cpp`/`srce_kernel.hpp`, owned by a concurrent session. The default stays the
 Fortran, `WW_KOKKOS_ALL` does not turn the part on (`parts.d/pdlib.txt`).
 
-**ABI.** `ww_kokkos` moves to `0.18.0` for the three entry points `ww_pdlib_explicit_setup`
+**ABI.** `ww_kokkos` moves to `0.20.0` for the three entry points `ww_pdlib_explicit_setup`
 (`ipar` 14, `rpar` 1, the argument table in `pdlib_shim.cpp`), `ww_pdlib_xypug` (three Fortran
-callbacks) and `ww_pdlib_expl_block` (two); the fork asks `find_package(ww_kokkos 0.18)`.
+callbacks) and `ww_pdlib_expl_block` (two); the fork asks `find_package(ww_kokkos 0.20)`.
 Entry points are only added, so every older fork branch still configures against the install.
 
 **Static parity** (ADR-0016, ⚠ no regtest yet): the arithmetic is the reviewed translations
@@ -2873,7 +2923,7 @@ openmp-release` (11/11 each, `pdlib_shim.cpp.o` in both builds); `bash scripts/w
 compiled and `ww3_shel` linked. `switches/switch_lab_pdlib` is committed in this unit, so
 the first gate is reproducible; section 39 ran it from an untracked file. The first
 `switch_lab_pdlib` run failed on two errors in `PDLIB_EXPL_BIND` (a missing `NSEALM` import,
-`C_ASSOCIATED` on `W3ADATMD` pointers); `4fbe32fe` fixes them and the gate passed after it.
+`C_ASSOCIATED` on `W3ADATMD` pointers); `013821bd` fixes them and the gate passed after it.
 
 **Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
 CUDA build or run.

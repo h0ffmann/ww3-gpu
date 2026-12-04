@@ -3,9 +3,9 @@
 **Status:** ported, wired (unit M6b of
 [docs/plans/2026-11-01-002-mpi-kokkos-plan.md](../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md)).
 WW3 at the fork branch `ww3-gpu/m6b-pdlib-rest` calls it behind `WW_KOKKOS_PDLIB`
-(opt-in, [PATCH.md section 40](../src/fortran_iface/PATCH.md)); the build gates ran, no model
+(opt-in, [PATCH.md section 42](../src/fortran_iface/PATCH.md)); the build gates ran, no model
 run and no regtest (ADR-0016).
-Call site: `w3wavemd.F90:2014` at fork `4fbe32fe` -> `W3KOKKOS_PDLIB_XYPUG`
+Call site: `w3wavemd.F90:2014` at fork `013821bd` -> `W3KOKKOS_PDLIB_XYPUG`
 (`model/src/w3kokkos_pdlibmd.F90:591-602`) -> `ww_pdlib_xypug` (`kokkos/src/fortran_iface/pdlib_shim.cpp`).
 
 
@@ -20,7 +20,7 @@ action `AC`, builds the advection velocities, calls the selected scheme
 |---|---|
 | WW3 routine | `PDLIB_W3XYPUG`, `model/src/w3profsmd_pdlib.F90:626-866` at NOAA-EMC/WW3 `03adda91`; its `REF1` object is the plain one plus padding, so `kRef1` only reaches the schemes |
 | Kokkos code | [`../src/ww_kokkos/pdlib_w3xypug.hpp`](../src/ww_kokkos/pdlib_w3xypug.hpp), `pdlib_w3xypug<kRef1>`; returns `kXypugStopFsnimp` where the Fortran stops for `FSNIMP` (`:837`), with `VA` untouched |
-| C shim | `ww_pdlib_xypug` of `kokkos/src/fortran_iface/pdlib_shim.cpp` (unit M6b); `boundary_times` (the two `DSEC21`, only with `FLBPI`) is a host callable, and `allreduce_min` and `exchange` pass through to the scheme. nvcc refuses local lambdas as callables, so the shim passes named functors; the caller is `W3KOKKOS_PDLIB_XYPUG` (fork `w3kokkos_pdlibmd.F90`, PATCH.md section 40) |
+| C shim | `ww_pdlib_xypug` of `kokkos/src/fortran_iface/pdlib_shim.cpp` (unit M6b); `boundary_times` (the two `DSEC21`, only with `FLBPI`) is a host callable, and `allreduce_min` and `exchange` pass through to the scheme. nvcc refuses local lambdas as callables, so the shim passes named functors; the caller is `W3KOKKOS_PDLIB_XYPUG` (fork `w3kokkos_pdlibmd.F90`, PATCH.md section 42) |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch A, issue #42 |
 
 ## Arithmetic

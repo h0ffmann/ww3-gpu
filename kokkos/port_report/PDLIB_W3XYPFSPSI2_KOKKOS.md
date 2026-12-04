@@ -3,10 +3,10 @@
 **Status:** ported, wired (unit M6b of
 [docs/plans/2026-11-01-002-mpi-kokkos-plan.md](../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md)).
 WW3 at the fork branch `ww3-gpu/m6b-pdlib-rest` calls it behind `WW_KOKKOS_PDLIB`
-(opt-in, [PATCH.md section 40](../src/fortran_iface/PATCH.md)); the build gates ran, no model
+(opt-in, [PATCH.md section 42](../src/fortran_iface/PATCH.md)); the build gates ran, no model
 run and no regtest (ADR-0016).
 Call site: reached through `ww_pdlib_xypug`, called at `w3wavemd.F90:2014` at fork
-`4fbe32fe` (`model/src/w3kokkos_pdlibmd.F90:591-602`).
+`013821bd` (`model/src/w3kokkos_pdlibmd.F90:591-602`).
 
 
 Explicit advection of one spectral component on the unstructured grid by the PSI scheme

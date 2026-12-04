@@ -12,8 +12,8 @@ order, without a copy of `VA` anywhere?
 
 ## What was done
 
-Fork commits `af6c8669` and `4fbe32fe` on `ww3-gpu/m6b-pdlib-rest`, two commits on
-`713ce210` (the merged unit M6); the `WW3/` pin moves to `4fbe32fe`: the `W3WAVE` hunks routing the per-component branch (`w3wavemd.F90:2014`, loop over
+Fork commits `af6c8669`, `4fbe32fe` and the restack `013821bd` on `ww3-gpu/m6b-pdlib-rest`, two commits on
+`713ce210` (the merged unit M6); the `WW3/` pin moves to `013821bd`: the `W3WAVE` hunks routing the per-component branch (`w3wavemd.F90:2014`, loop over
 `ISPEC`) to `W3KOKKOS_PDLIB_XYPUG` and the `FSTOTALEXP` branch (`w3wavemd.F90:2057`) to
 `W3KOKKOS_PDLIB_EXPL` in `model/src/w3kokkos_pdlibmd.F90`, the per-branch support check in
 `W3KOKKOS_PDLIB_SETUP`, the new `bind(C)` hooks `HK_XYPUG_MIN`/`HK_XYPUG_EXC`/`HK_EXPL_MIN`/
@@ -51,3 +51,7 @@ static parity rests on the 2026-10-16 GIMPLE/object comparisons of the translati
 M6b joins M6 in the wired set. The validation phase runs the PDLIB regtest entries
 (`ww3_tp2.19`, and a switch with the explicit schemes) pair to pair with the Fortran;
 `W3SRCE` batched under `PDLIB` and the refused `W3SPR4` per node stay open in the plan.
+
+Restack, same day: main merged the resident REF1 batch and CUDA-aware XYP3 (`9c41cef1`);
+this unit renumbers to PATCH.md section 42 and ABI 0.20, the fork branch merges that
+pin (`be2aab18`, comment fix `013821bd`). Call sites unchanged.

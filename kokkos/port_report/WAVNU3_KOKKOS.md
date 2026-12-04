@@ -3,9 +3,9 @@
 **Status:** ported, wired (unit M6b of
 [docs/plans/2026-11-01-002-mpi-kokkos-plan.md](../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md)).
 Called out of line by `pdlib_explicit_block` in `kokkos/src/fortran_iface/pdlib_shim.cpp`
-behind `WW_KOKKOS_PDLIB` (opt-in, PATCH.md section 40, fork branch `ww3-gpu/m6b-pdlib-rest`);
+behind `WW_KOKKOS_PDLIB` (opt-in, PATCH.md section 42, fork branch `ww3-gpu/m6b-pdlib-rest`);
 reached at `w3wavemd.F90:2057` -> `W3KOKKOS_PDLIB_EXPL` (`model/src/w3kokkos_pdlibmd.F90:607-629`)
-at fork `4fbe32fe`; no model run and no regtest (ADR-0016).
+at fork `013821bd`; no model run and no regtest (ADR-0016).
 
 Wavenumber and group velocity from frequency and depth by an explicit approximation, the one
 `PDLIB` builds use in place of `WAVNU1`.

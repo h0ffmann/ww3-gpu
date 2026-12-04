@@ -3,9 +3,9 @@
 **Status:** ported, wired (unit M6b of
 [docs/plans/2026-11-01-002-mpi-kokkos-plan.md](../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md)).
 WW3 at the fork branch `ww3-gpu/m6b-pdlib-rest` calls it behind `WW_KOKKOS_PDLIB`
-(opt-in, [PATCH.md section 40](../src/fortran_iface/PATCH.md)); the build gates ran, no model
+(opt-in, [PATCH.md section 42](../src/fortran_iface/PATCH.md)); the build gates ran, no model
 run and no regtest (ADR-0016).
-Call site: `w3wavemd.F90:2057` at fork `4fbe32fe` -> `W3KOKKOS_PDLIB_EXPL`
+Call site: `w3wavemd.F90:2057` at fork `013821bd` -> `W3KOKKOS_PDLIB_EXPL`
 (`model/src/w3kokkos_pdlibmd.F90:607-629`) -> `ww_pdlib_expl_block` (`kokkos/src/fortran_iface/pdlib_shim.cpp`).
 
 
@@ -19,7 +19,7 @@ sub-stepping, then N-scheme updates with the boundary applied, under `PDLIB`.
 |---|---|
 | WW3 routine | `PDLIB_EXPLICIT_BLOCK`, `model/src/w3profsmd_pdlib.F90:6408-6685` at NOAA-EMC/WW3 `03adda91`, with and without `W3_REF1` |
 | Kokkos code | [`../src/ww_kokkos/pdlib_explicit_block.hpp`](../src/ww_kokkos/pdlib_explicit_block.hpp), `pdlib_explicit_block<kRef1>`; calls [`ww::disp::wavnu3`](WAVNU3_KOKKOS.md) out of line, as the Fortran does (`:6513`) |
-| C shim | `ww_pdlib_expl_block` of `kokkos/src/fortran_iface/pdlib_shim.cpp` (unit M6b): `allreduce_min` (`:6599`, only with `LCALC`) and `exchange_u` (`:6626`, and after each sub-step, `:6670`) are host hooks. `ExplWork::cgsig` lives in the per-grid shim context, as the header requires; the caller is `W3KOKKOS_PDLIB_EXPL` (fork `w3kokkos_pdlibmd.F90`, PATCH.md section 40) |
+| C shim | `ww_pdlib_expl_block` of `kokkos/src/fortran_iface/pdlib_shim.cpp` (unit M6b): `allreduce_min` (`:6599`, only with `LCALC`) and `exchange_u` (`:6626`, and after each sub-step, `:6670`) are host hooks. `ExplWork::cgsig` lives in the per-grid shim context, as the header requires; the caller is `W3KOKKOS_PDLIB_EXPL` (fork `w3kokkos_pdlibmd.F90`, PATCH.md section 42) |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch A, issue #42 |
 
 ## What WW3 does here, at the pin
