@@ -43,6 +43,31 @@ before that date means NOAA's WW3 by `--ww3`.
 `--cpu` is the default everywhere. `--ww3 --gpu`, `--ww3-noaa --gpu` and `--ww4 --gpu` are
 refused (exit 64): none has a GPU path.
 
+## CUDA with MPI
+
+For a supervised single-node run, select a lab MPI switch and give each local
+rank its own GPU. List GPU ordinals or full GPU UUIDs in `CUDA_VISIBLE_DEVICES`.
+Open MPI assigns the first listed GPU to local rank 0, and so on. For example,
+on a node with two GPUs:
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi \
+  just run --ww3-gpu full --gpu --kokkos resident
+```
+
+Use the same case, switch, rank count, and Kokkos parts for the CPU comparison:
+
+```bash
+WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi \
+  just run --ww3-gpu full --cpu --kokkos resident
+```
+
+The CUDA run still asks for confirmation at the terminal. The executable
+built with CUDA initializes Kokkos even for its Fortran reference
+(`model/src/w3initmd.F90:750-755`), so both runs of that executable use the
+same GPU placement. The pure NOAA build uses the same MPI rank count on
+the CPU. ⚠ A supervised model run and the parity comparison are pending.
+
 ## Which MetOcean WW3: 7.14
 
 The owner's words were "--WW3 always on 7.13 MetOcean". metocean/WW3 has no 7.13: its tags are
