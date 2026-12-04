@@ -84,4 +84,5 @@ Date, author, issue/PR/WFIP.
 | 2026-10-29 | [What "WW3 7.14" means for ondaseventos: metocean/WW3 `7.14.mos-92e2cf6` is NOAA of 2023 plus MetOcean commits that change ST4; the image builds, the fork stays on NOAA](2026-10-29-metocean-ww3-714-mos.md) | plan 2026-10-29-001 |
 | 2026-12-04 | [`OUTG` uses `INIT_GET_ISEA` under `MPI`](2026-12-04-mpi-m4-outg.md) | MPI plan M4 |
 | 2026-12-04 | [The second restart stream reads the resident `VA` on the host](2026-12-04-mpi-m5-restart.md) | MPI plan M5 |
+| 2026-12-04 | [`ww3_multi` under MPI: the point-output `VA` read is by column](2026-12-04-mpi-m7-multi-point-sync.md) | MPI plan M7 |
 | 2026-12-04 | [The PDLIB block solver runs on Kokkos with its MPI hooks in Fortran](2026-12-04-mpi-m6-pdlib-block-solver.md) | MPI plan M6 |
