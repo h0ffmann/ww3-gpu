@@ -34,6 +34,7 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -42,6 +43,7 @@
 #include <map>
 #include <new>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "ww_kokkos/real.hpp"
@@ -94,6 +96,9 @@ bool g_we_started_kokkos = false;  ///< only then may we finalize it
 bool g_runtime_ready = false;      ///< ww_kokkos_init() completed
 bool g_hook_pushed = false;
 bool g_enabled = false;  ///< WW_KOKKOS_SNL1 as read at ww_kokkos_init()
+/// The node-local rank and size, from ww_kokkos_local_rank() before init.
+int g_local_rank = 0;
+int g_local_size = 1;
 /// Spectra the Kokkos DIA computed in this process. WW_KOKKOS_SNL1_COUNT=1 prints
 /// it to stderr at exit, so the regtest matrix can tell a run that exercised the
 /// port from one that only linked it (an NL1 switch with IQTYPE <= 0 calls GQM).
@@ -126,12 +131,13 @@ bool env_is_one(const char* name) {
 }
 
 #if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
-/// WW_KOKKOS_DEVICE_ID, or 0 if unset or unparsable. See ww_kokkos_c.hpp for why
-/// this is an environment variable and not MPI_Comm_rank(). Only compiled on a
-/// backend that has a device to select; on Serial/OpenMP there is nothing to pick.
-int device_id_from_env() {
+/// WW_KOKKOS_DEVICE_ID when set, else the node-local rank Fortran reported
+/// (ww_kokkos_local_rank), else 0. The shim still links no MPI: Fortran does the
+/// MPI_COMM_SPLIT_TYPE and hands the rank over. Only compiled on a backend that
+/// has a device to select; on Serial/OpenMP there is nothing to pick.
+int select_device_id() {
   const char* v = std::getenv("WW_KOKKOS_DEVICE_ID");
-  if (v == nullptr || *v == '\0') return 0;
+  if (v == nullptr || *v == '\0') return g_local_rank;
   char* end = nullptr;
   const long id = std::strtol(v, &end, 10);
   if (end == v || *end != '\0' || id < 0 || id > 65535) {
@@ -193,9 +199,20 @@ bool ww::snl1::grid_state(int igrid, Config& c, Tables& t, RealView1D& sig) {
 
 extern "C" {
 
+void ww_kokkos_local_rank(int rank, int nranks) {
+  if (rank < 0 || nranks < 1 || rank >= nranks) {
+    std::fprintf(stderr,
+                 "ww_kokkos: local rank %d of %d is out of range; keeping %d of %d\n",
+                 rank, nranks, g_local_rank, g_local_size);
+    return;
+  }
+  g_local_rank = rank;
+  g_local_size = nranks;
+}
+
 int ww_kokkos_init(int comm_f) {
-  // Phase 1 links no MPI; the communicator is accepted and ignored on purpose,
-  // so that phase 2 can honour it without changing this ABI.
+  // Phase 1 links no MPI; the communicator is accepted and ignored on purpose.
+  // The node-local rank arrives through ww_kokkos_local_rank instead.
   (void)comm_f;
   try {
     if (Kokkos::is_finalized()) {
@@ -205,7 +222,18 @@ int ww_kokkos_init(int comm_f) {
     if (!Kokkos::is_initialized()) {
       Kokkos::InitializationSettings settings;
 #if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
-      settings.set_device_id(device_id_from_env());
+      settings.set_device_id(select_device_id());
+#endif
+#if defined(KOKKOS_ENABLE_OPENMP)
+      // Per-rank thread budget (MPI plan M8): with OMP_NUM_THREADS unset every
+      // rank's Kokkos pool would take every core of the node. WW3's own Fortran
+      // OpenMP regions keep the environment's count; only the Kokkos pool is capped.
+      if (g_local_size > 1 && std::getenv("OMP_NUM_THREADS") == nullptr) {
+        const unsigned hw = std::thread::hardware_concurrency();
+        if (hw > 0) {
+          settings.set_num_threads(std::max(1, static_cast<int>(hw) / g_local_size));
+        }
+      }
 #endif
       Kokkos::initialize(settings);
       g_we_started_kokkos = true;

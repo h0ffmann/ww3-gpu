@@ -18,13 +18,15 @@ if(WW_KOKKOS_BUILD_TESTS)
 else()
   set(ww_languages CXX)
 endif()
+# 0.21 adds ww_kokkos_local_rank, the node-local rank for device selection and
+# the per-rank thread budget (PATCH.md §43, additions only);
 # 0.20 adds the PDLIB explicit paths (ww_pdlib_explicit_setup, ww_pdlib_xypug,
 # ww_pdlib_expl_block, PATCH.md §42, additions only);
 # 0.19 adds CUDA-aware MPI buffers for XYP3 (PATCH.md §41);
 # 0.18 adds the resident REF1 batch entry point (PATCH.md §40);
 # 0.17 added the PDLIB block solver (ww_pdlib_jgs_setup, ww_pdlib_jgs_solve, PATCH.md §39);
 # 0.16 added the separate ww_srce_ref1 entry point (PATCH.md §37).
-project(ww3_gpu_kokkos VERSION 0.20.0 LANGUAGES ${ww_languages})
+project(ww3_gpu_kokkos VERSION 0.21.0 LANGUAGES ${ww_languages})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -106,7 +108,8 @@ install(EXPORT ww_kokkosTargets NAMESPACE ww_kokkos::
 # architecture are written into the config, which refuses any other (cmake/ww_kokkosConfig.cmake.in).
 configure_file(cmake/ww_kokkosConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/ww_kokkosConfig.cmake @ONLY)
 # Entry points are only added, never removed or changed, so an install satisfies any
-# request of the same major version up to its own. 0.20 adds ww_pdlib_explicit_setup,
+# request of the same major version up to its own. 0.21 adds ww_kokkos_local_rank
+# (PATCH.md §43). 0.20 adds ww_pdlib_explicit_setup,
 # ww_pdlib_xypug and ww_pdlib_expl_block (PATCH.md §42). 0.18 adds ww_srce_batch_ref1_va
 # (PATCH.md §40). 0.17 adds ww_pdlib_jgs_setup and
 # ww_pdlib_jgs_solve (PATCH.md §39). 0.16 adds ww_srce_ref1 (PATCH.md §37).

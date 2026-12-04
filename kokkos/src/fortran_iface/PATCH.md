@@ -2927,3 +2927,60 @@ the first gate is reproducible; section 39 ran it from an untracked file. The fi
 
 **Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
 CUDA build or run.
+
+## 43. The node-local rank and the per-rank thread budget, `ww3-gpu/m8-local-rank`
+
+The in-process part of unit M8 of the
+[MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), on fork commit `41dccdfb`
+on `013821bd` (the section-42 pin); the `WW3/` pin moves to `41dccdfb`. The transport part of
+M8 is section 41, the launcher part is `scripts/ww3-gpu.sh` (PR #262); this unit is what a
+launcher that sets neither still needs.
+
+- **Fortran.** `W3INIT` (`model/src/w3initmd.F90:758-771`), in the existing 2.a.1 block
+  before `WW_KOKKOS_INIT`, under `W3_MPI`: `MPI_COMM_SPLIT_TYPE` of `MPI_COMM_WORLD` with
+  `MPI_COMM_TYPE_SHARED` (`use mpi_f08` was already there, `:461-463`), `MPI_COMM_RANK` and
+  `MPI_COMM_SIZE` of the result, `MPI_COMM_FREE`, then `CALL WW_KOKKOS_LOCAL_RANK`. A failed
+  split calls `EXTCDE ( 1 )`, as the init error does. `MPI_COMM_WORLD`, not `MPI_COMM_WAVE`:
+  under `ww3_multi` the wave communicator is per grid, and two grids' ranks on one node still
+  need distinct devices. `ww3_shel` calls `W3INIT` once (`ww3_shel.F90:1946`), `ww3_multi`
+  per grid (`wminitmd.F90:2433`, `:5529`), the same grid sequence on every rank, so the
+  collective is symmetric. `w3kokkosmd.F90` gains the `bind(C)` interface
+  `WW_KOKKOS_LOCAL_RANK ( RANK, NRANKS )`, two `INTEGER(C_INT), VALUE` arguments.
+- **C++.** `ww_kokkos_local_rank(int rank, int nranks)` in `snl1_shim.cpp` stores the pair
+  (default 0 of 1; an out-of-range pair is reported to stderr and ignored). In
+  `ww_kokkos_init`, on a device backend, `select_device_id()` takes `WW_KOKKOS_DEVICE_ID`
+  when set (the old parse and its warning unchanged), else the stored local rank, else 0. A
+  rank beyond the device count fails in `Kokkos::initialize` and is reported as
+  `WW_KOKKOS_ERR_RUNTIME`; the launcher then owes the rank a `CUDA_VISIBLE_DEVICES` entry or
+  a `WW_KOKKOS_DEVICE_ID`, as `scripts/ww3-gpu.sh` already gives it. On the OpenMP backend,
+  when `OMP_NUM_THREADS` is unset and the local size exceeds 1,
+  `settings.set_num_threads(max(1, hardware_concurrency / local_size))`
+  (`std::thread::hardware_concurrency`): the per-rank thread budget of
+  [PRODUCTION_READINESS section 9](../../../docs/PRODUCTION_READINESS_202610.md#9-openmp-inside-mpi-and-the-thread-budget),
+  applied in process. It caps the Kokkos pool only; WW3's own Fortran OpenMP regions keep
+  the environment's count, so the Fortran reference run of the same executable is unchanged.
+  The library still links no MPI: Fortran does the split, C++ never calls `MPI_Comm_rank`.
+
+**ABI.** `ww_kokkos` moves to `0.21.0` for the one entry point `ww_kokkos_local_rank`;
+`ww_kokkos_init`'s signature does not change, so every older fork branch still links (the
+section-42 rule). The fork asks `find_package(ww_kokkos 0.21)`.
+
+**Static parity** (ADR-0016, ⚠ no regtest yet): no translated statement changes. The wiring
+adds one MPI collective and one `bind(C)` call at initialization, before any spectrum exists;
+the device selection and the thread budget change where Kokkos runs, not what it computes.
+The thread budget cannot move a bit: the OpenMP backend's per-point and batch kernels keep
+their Fortran order per point at any pool size (the reductions are per point, AGENTS.md
+"Bit for bit"), and a Serial or CUDA build never reads it. No new host/device copy of `VA`
+or any part of it: the resident sync counts of section 26 are untouched.
+
+**Built** ⚠: not on the machine of this unit (no Fortran toolchain, no nvcc). The gates that
+ran here: the fork-guard diff replica against `WW3-noaa/` (exported at `03adda91`) clean with
+the new fork tree, `bash scripts/ww3-gpu.sh --self-test` ok, `bash scripts/ww3_base.sh
+--self-test` ok, `python3 scripts/port_score.py --write` then `--check` (only the C++ line
+count moved, 70325 to 70367; no row changed). CI's h1 (`--ww3-gpu smoke --cpu`, pair to pair
+with `--ww3-noaa`) is the CPU build and parity proof of this pin; the CUDA compile of
+`select_device_id` and the thread budget awaits the workstation's build sweep
+([log](../../../docs/log/2026-12-04-cuda-build-sweep.md)).
+
+**Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay on this
+machine, and any CUDA build or run.
