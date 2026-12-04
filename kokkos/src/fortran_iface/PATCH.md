@@ -2831,3 +2831,27 @@ The CUDA build of the MPI propagation shim also needs the pack and unpack
 device lambdas outside the generic host callback. The two kernels still move
 the same `VA(ISPS(J),K)` entries in the same buffer order (v, compared the
 two launch bodies in `prop3_shim.cpp`).
+
+## 41. CUDA-aware MPI buffers for structured XYP3
+
+(v) `W3KOKKOS_EXCH_INIT` duplicates the grid communicator and agrees on
+the transport before a time step. Set `WW_KOKKOS_XYP3_DEVICE_MPI=1` on
+every rank to request direct device buffers. Every grid rank must have
+the CUDA Kokkos backend and report CUDA support through Open MPI. A
+mixed request or a missing capability stops at initialization. The
+default uses the existing MPI exchange through host memory.
+
+(v) The buffer order and counts in `XYP3_MPI` are the same for both
+transports. The two buffers can serve both exchanges after the preceding
+requests finish. In device mode, Kokkos owns the buffers, and Fortran passes
+their addresses to the MPI C shim as opaque pointers. MPI receives first,
+then sends, then waits before any buffer is reused. The pack and propagation
+launches fence before MPI reads their output. The next launch starts after
+MPI completes the receives. W3SCAT's padded entries still use zero
+(`model/src/w3kokkos_prop3md.F90`, `XYP3_MPI`).
+
+ABI 0.19 adds the buffer entry points and retains the staged symbols.
+The MPI packing kernels are also in a templated function that NVCC
+can compile. This is the structured propagation unit of the
+[MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md).
+⚠ CUDA-aware MPI execution and runtime parity are pending.
