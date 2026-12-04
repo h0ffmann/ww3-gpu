@@ -18,8 +18,8 @@ if(WW_KOKKOS_BUILD_TESTS)
 else()
   set(ww_languages CXX)
 endif()
-# 0.15 extends ww_outg_va with the W3_DIST rank map; the 0.14 packet remains accepted.
-project(ww3_gpu_kokkos VERSION 0.15.0 LANGUAGES ${ww_languages})
+# 0.16 adds the separate ww_srce_ref1 entry point; the existing ww_srce ABI remains intact.
+project(ww3_gpu_kokkos VERSION 0.16.0 LANGUAGES ${ww_languages})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -101,7 +101,8 @@ install(EXPORT ww_kokkosTargets NAMESPACE ww_kokkos::
 # architecture are written into the config, which refuses any other (cmake/ww_kokkosConfig.cmake.in).
 configure_file(cmake/ww_kokkosConfig.cmake.in ${CMAKE_CURRENT_BINARY_DIR}/ww_kokkosConfig.cmake @ONLY)
 # Entry points are only added, never removed or changed, so an install satisfies any
-# request of the same major version up to its own. 0.15 grows ww_outg_va's packet with IAPROC
+# request of the same major version up to its own. 0.16 adds ww_srce_ref1 (PATCH.md §37).
+# 0.15 grows ww_outg_va's packet with IAPROC
 # and NAPROC for W3OUTG under MPI and still accepts its legacy 25-key packet. 0.14 grew
 # ww_cprt_va's packet with IAPROC and NAPROC and still accepts a 13-key packet (PATCH.md §34);
 # 0.13 added the MPI exchange of XYP3 (PATCH.md §33). 0.12 changed W3SRCE's packets and ww_srce (PATCH.md §32);

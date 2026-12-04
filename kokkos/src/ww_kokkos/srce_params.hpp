@@ -77,8 +77,9 @@ enum Ipar : int {
   I_IC_NUMERICS,   // W3GDATMD IC_NUMERICS, 0/1
   I_FDONLY,        // W3GDATMD FDONLY, 0/1
   I_LAB_SWITCH,    // 1 when the build has exactly the source-term switches the kernel
-                   // translates: ST4 NL1 BT1 DB1 MLIM FLX0 STAB0 IC0 IS0 REF0 TR0 BS0, with
-                   // LN1, or with LN0 or SEED in its place, and with SEED and FLD2 each in or out
+                   // translates: ST4 NL1 BT1 DB1 MLIM FLX0 STAB0 IC0 IS0 REF0/REF1 TR0 BS0, with
+                   // LN1, or with LN0 or SEED in its place, and with SEED/FLD2 in or out;
+                   // W3_REF1 is additionally supported with its W3SREF packet
   I_LN1,           // 1 when W3SLN1 is called (W3_LN1); 0: VSLN stays 0 (:938-940, no call)
   I_SEED,          // 1 under W3_SEED (:1970-1982)
   I_FLD2,          // 1 under W3_FLD2 (:2278-2301)
@@ -95,7 +96,7 @@ struct Params {
   Real icescales[4];  ///< ICESCALES(1:4): icescales[i-1]
   Real slnc1, fspm, fshf, sbtc1, sdbc1, sdbc2;
   Real facsd, fttr, fldalpha, tail_lev, tail_tran1, tail_tran2;
-  int ln1, seed, fld2, tail_id;
+  int ln1, seed, fld2, tail_id, ref1;
   /// Not packed: the most spectral bins W3FLD2 extends the spectrum to (shim, from SIG(NK), XFR).
   int nktmax;
 };

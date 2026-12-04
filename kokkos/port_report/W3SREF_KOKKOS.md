@@ -1,8 +1,9 @@
 # W3SREF_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim and the `W3SRCE`
-hunk first.
+**Status:** translated and wired through the phase-1 per-point `W3SRCE` Kokkos call for non-PDLIB
+`W3_REF1` builds (2026-12-04). The Kokkos and WW3 source compiled; no WW3 run, regtest, parity
+replay or GPU execution was performed. The previously recorded arithmetic comparison remains
+static evidence only.
 
 Reflection of wave energy by shorelines, unresolved islands and icebergs (switch `REF1`), a
 source term `W3SRCE` calls per sea point (`w3srcemd.F90:2311-2313`, `A = SPEC`, `DT = DTG`,
@@ -14,7 +15,8 @@ source term `W3SRCE` calls per sea point (`w3srcemd.F90:2311-2313`, `A = SPEC`, 
 |---|---|
 | WW3 routine | `W3SREF`, `model/src/w3ref1md.F90:111-670` at NOAA-EMC/WW3 `03adda91`, as `switches/switch_lab_shrd` with `REF0` replaced by `REF1` compiles it; the `IG1` pass is not compiled there and not ported |
 | Kokkos code | [`../src/ww_kokkos/srce_ref1.hpp`](../src/ww_kokkos/srce_ref1.hpp), the device function `w3sref_point` |
-| C shim | none yet |
+| C shim | `ww_srce_ref1_init` caches `SIG(0:NK+1)` and grid parameters; `ww_srce_ref1` receives point inputs |
+| Fortran hook | `W3KOKKOS_SRCE` in `w3kokkosmd.F90`, called from `w3wavemd.F90`; REF1 switches use the per-point path, with the resident batch excluded |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch A, issue #42 |
 
 ## Arithmetic
@@ -43,6 +45,22 @@ build's, read as GIMPLE and assembly, 2026-10-16.
 - ⚠ CUDA (compiled for `sm_89` with `--fmad=false`, never run): 339 fused multiply-adds in the
   SASS, taken to be CUDA's `powf`, `log10f`, `expf` and division, not traced; whether those
   return glibc's bits is unknown.
+
+## Integration added 2026-12-04
+
+The `W3SRCE` Kokkos finalization calls `w3sref_point` after FLD2 and before the `IT=0` spectrum
+restore and final clipping, matching `w3srcemd.F90:2765-2787`. It passes the full `SIG` range from
+`SIG(0)`, the sea-point reflection data, grid spacing, iceberg factor and (for unstructured grids)
+`IOBP`/`IOBPD`. The original `ww_srce` and `ww_srce_init` C entry points retain their signatures;
+REF1 uses the new `ww_srce_ref1` and `ww_srce_ref1_init` calls (ABI 0.16).
+
+The fork compiles the Kokkos path with a temporary switch derived from `switch_lab_shrd`, replacing
+`REF0` with `REF1` and adding `KOKKOS`. `(v)` Both the OpenMP/Serial `ww_kokkos` library and the
+WW3 `W3_REF1` + `KOKKOS` build completed with GNU Fortran 16.2.0. `w3ref1md.F90` and other WW3
+physics source files were not edited.
+
+`W3_PDLIB` and `W3_IG1` remain unsupported. ⚠ A successful compile does not establish runtime
+parity; the WW3 regtests, CPU replay and CUDA run remain pending.
 
 ## Benchmarks
 
