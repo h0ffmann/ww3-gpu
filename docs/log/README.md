@@ -86,3 +86,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [The second restart stream reads the resident `VA` on the host](2026-12-04-mpi-m5-restart.md) | MPI plan M5 |
 | 2026-12-04 | [`ww3_multi` under MPI: the point-output `VA` read is by column](2026-12-04-mpi-m7-multi-point-sync.md) | MPI plan M7 |
 | 2026-12-04 | [The PDLIB block solver runs on Kokkos with its MPI hooks in Fortran](2026-12-04-mpi-m6-pdlib-block-solver.md) | MPI plan M6 |
+| 2026-12-04 | [CUDA build sweep: what compiles for CUDA after resident, MPI and REF1](2026-12-04-cuda-build-sweep.md) | #42 |
