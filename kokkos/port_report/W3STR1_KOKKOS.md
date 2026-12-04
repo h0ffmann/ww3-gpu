@@ -1,7 +1,6 @@
 # W3STR1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status:** wired in the resident source batch. Runtime parity and GPU execution are pending ⚠.
 
 Triad wave-wave interactions by the Lumped Triad Approximation (switch `TR1`), a source term
 `W3SRCE` calls per sea point (`w3srcemd.F90:1283`). NOAA's `switch_NWS_rwps` selects it.
@@ -44,3 +43,11 @@ None. No timing without parity (`AGENTS.md`).
 ## How it was regtested
 
 Not yet, and nothing was run.
+
+## Resident source integration
+
+(v) With `switch_lab_mpi_tr1` and the `SRCE` part, the source batch
+runs TR1 on the resident spectrum. The Fortran order of evaluation
+and both applications of the triad rates are recorded in
+[the fork patch record](../src/fortran_iface/PATCH.md#47-tr1-in-the-resident-w3srce-batch).
+⚠ Runtime parity is pending.

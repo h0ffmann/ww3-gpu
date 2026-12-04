@@ -96,7 +96,7 @@ struct Params {
   Real icescales[4];  ///< ICESCALES(1:4): icescales[i-1]
   Real slnc1, fspm, fshf, sbtc1, sdbc1, sdbc2;
   Real facsd, fttr, fldalpha, tail_lev, tail_tran1, tail_tran2;
-  int ln1, seed, fld2, tail_id, ref1, ic4;
+  int ln1, seed, fld2, tail_id, ref1, ic4, tr1;
   /// Not packed: the most spectral bins W3FLD2 extends the spectrum to (shim, from SIG(NK), XFR).
   int nktmax;
 };

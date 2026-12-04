@@ -26,7 +26,7 @@ endif()
 # 0.18 adds the resident REF1 batch entry point (PATCH.md §40);
 # 0.17 added the PDLIB block solver (ww_pdlib_jgs_setup, ww_pdlib_jgs_solve, PATCH.md §39);
 # 0.16 added the separate ww_srce_ref1 entry point (PATCH.md §37).
-project(ww3_gpu_kokkos VERSION 0.23.0 LANGUAGES ${ww_languages})
+project(ww3_gpu_kokkos VERSION 0.24.0 LANGUAGES ${ww_languages})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

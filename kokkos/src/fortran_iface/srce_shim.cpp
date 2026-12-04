@@ -861,6 +861,41 @@ int ww_srce_ref1_init(int igrid, const float* rpar, int nrpar, const int* ipar, 
   }
 }
 
+// W3STR1 indexes SIG near NK/2 and its fixed 100-column SA through NK-1+ISP1.
+int ww_srce_tr1_init(int igrid) {
+  const auto it = grids().find(igrid);
+  if (it == grids().end()) return WW_KOKKOS_ERR_NOT_INITIALISED;
+  auto& g = it->second;
+  const int nk = g.p.nk;
+  if (nk < 4 || nk > kTr1SaCols) return WW_KOKKOS_ERR_BAD_SHAPE;
+  if (g.p.tr1) return WW_KOKKOS_OK;
+  try {
+    const auto sig = g.sig;
+    int invalid = 0;
+    Kokkos::parallel_reduce(
+        "ww_srce.tr1_grid", Kokkos::RangePolicy<Kokkos::DefaultExecutionSpace>(0, 1),
+        KOKKOS_LAMBDA(int, int& bad) {
+          const int mid = nk / 2;
+          const float xis = sig(mid - 1) / sig(mid - 2);
+          const float shift = tr1_detail::kLn2 / Kokkos::log(xis);
+          if (!(xis > 1 && xis < Kokkos::infinity_v<float>) ||
+              !(shift >= 0 && shift < static_cast<float>(nk)) ||
+              nk + static_cast<int>(shift) > kTr1SaCols)
+            ++bad;
+        },
+        invalid);
+    if (invalid) return WW_KOKKOS_ERR_UNSUPPORTED;
+    const int work = g.work_reals + 2 * g.p.nspec + 2 * nk + kTr1SaCols * g.p.nth;
+    g.rw = DevReal1D("ww_srce.rw", work);
+    g.work_reals = work;
+    g.batch_cap = 0;
+    g.p.tr1 = 1;
+    return WW_KOKKOS_OK;
+  } catch (...) {
+    return WW_KOKKOS_ERR_KERNEL;
+  }
+}
+
 int ww_srce_ic4_init(int igrid, int method, const float* ki, const float* fc,
                       const float* cn, float fmin, float kibk, float sig0, float sig_nkp1) {
   const auto it = grids().find(igrid);
