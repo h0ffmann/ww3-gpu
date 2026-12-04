@@ -353,7 +353,11 @@ Fortran.
 - **What is excused.** Only a file that two runs of the Fortran itself write differently. The
   matrix measures it: when `test.comp` finds a difference, it runs the Fortran a second time
   (`work_G_<n>`) and records those files as `ww3_self`; a file different Fortran/Kokkos and
-  identical Fortran/Fortran fails the entry.
+  identical Fortran/Fortran fails the entry. The one exception is the port's own banner: a
+  `fort.*` text unit whose every differing line begins `  Kokkos ` is the wiring reporting
+  itself, not the model differing; the driver records it as `port_banner`, keeps it out of the
+  `test.comp` count and lists it in the entry's `.test_comp.banner.log` (accepted 4 December
+  2026, human-reviewed like every gate change).
 - **A difference is a defect of the port** until a Fortran/Fortran run shows WW3 does it too.
   Read the optimised code WW3's build produces before suspecting the physics (`ww3-port` skill).
   Never widen a tolerance, never mark an entry expected-to-fail, never change the Fortran.

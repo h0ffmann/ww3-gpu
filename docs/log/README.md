@@ -90,6 +90,7 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [CPU validation phase: the merged port replayed against the Fortran](2026-12-04-cpu-validation-phase.md) | #42 |
 | 2026-12-04 | [The PDLIB explicit paths run on Kokkos](2026-12-04-m6b-pdlib-explicit.md) | MPI plan M6b |
 | 2026-12-04 | [The node-local rank reaches the shim: M8 without launcher help](2026-12-04-m8-local-rank.md) | MPI plan M8 |
+| 2026-12-04 | [The matrix excuses the port's own banner lines (`port_banner`)](2026-12-04-port-banner-rule.md) | #42 |
 | 2026-12-04 | [health grows h2 and h3 on the owner's runner piabrota3](2026-12-04-health-piabrota3.md) | #267 |
 | 2026-12-04 | [Per-output `VA` sync under `MPI` without blanket whole-spectrum reads](2026-12-04-mpi-m8-device-bind-resident-outputs.md) | #42, #269 |
 | 2026-12-04 | [Resident `W3ULEV` and asymmetric CPU-MPI vs GPU-CUDA comparison](2026-12-04-resident-ulev-and-compare.md) | #42 |
