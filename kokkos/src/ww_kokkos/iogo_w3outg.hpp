@@ -115,7 +115,9 @@ KOKKOS_INLINE_FUNCTION void thmp_sincos(Real x, bool lane, Real& s, Real& c) {
 struct W3OutgScalars {
   int nk;        ///< NK
   int nth;       ///< NTH
-  int nseal;     ///< NSEAL; under W3_SHRD NSEAL = NSEA and ISEA = JSEA
+  int nseal;     ///< NSEAL, this rank's local sea points
+  int iaproc;    ///< IAPROC in INIT_GET_ISEA; 1 under W3_SHRD
+  int naproc;    ///< NAPROC in INIT_GET_ISEA; 1 under W3_SHRD
   int noswll;    ///< NOSWLL
   Real dth;      ///< DTH
   Real xfr;      ///< XFR
@@ -225,7 +227,7 @@ KOKKOS_INLINE_FUNCTION void w3outg_point(const W3OutgArgs<ExecSpace>& g, const W
   const int nk = s.nk;
   const int nth = s.nth;
   const int j0 = jsea - 1;
-  const int isea = jsea;  // INIT_GET_ISEA under W3_SHRD (w3parall.F90:1484)
+  const int isea = s.iaproc + (jsea - 1) * s.naproc;  // INIT_GET_ISEA (w3parall.F90:1484-1488)
   const int ix = g.mapsf(isea - 1, 0);
   const int iy = g.mapsf(isea - 1, 1);
   const bool sea = g.mapsta(iy - 1, ix - 1) > 0;
@@ -619,7 +621,7 @@ KOKKOS_INLINE_FUNCTION void w3outg_part_point(const W3OutgArgs<ExecSpace>& g, co
                                               int jsea) {
   using namespace w3outg_detail;
   const int j0 = jsea - 1;
-  const int isea = jsea;
+  const int isea = s.iaproc + (jsea - 1) * s.naproc;
   const int ix = g.mapsf(isea - 1, 0);
   const int iy = g.mapsf(isea - 1, 1);
   const bool sea = g.mapsta(iy - 1, ix - 1) > 0;
@@ -748,7 +750,8 @@ void w3outg(const ExecSpace& exec, const W3OutgScalars& s, const W3OutgFlags& f,
     Kokkos::parallel_for(
         "ww::iogo::w3outg_skewness", Kokkos::RangePolicy<ExecSpace>(exec, 1, s.nseal + 1),
         KOKKOS_LAMBDA(const int jsea) {
-          skewness_point(&g.a(0, 0, jsea), &g.cg(0, jsea), nk, nth, &g.sig(0), xfr, dth, &g.ecos(0), &g.esin(0),
+          const int isea = s.iaproc + (jsea - 1) * s.naproc;
+          skewness_point(&g.a(0, 0, jsea), &g.cg(0, isea), nk, nth, &g.sig(0), xfr, dth, &g.ecos(0), &g.esin(0),
                          g.fac0.data(), g.fac1.data(), g.fac2.data(), g.fac3.data(), g.skew(jsea - 1),
                          g.embia1(jsea - 1), g.embia2(jsea - 1), &g.skw_f2(0, jsea - 1), &g.skw_sighf(0, jsea - 1),
                          &g.skw_dfimhf(0, jsea - 1), &g.skw_fak(0, jsea - 1));
