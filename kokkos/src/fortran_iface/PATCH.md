@@ -7,7 +7,8 @@ Read with `git -C WW3 fetch origin && git -C WW3 branch -r` and `git rev-list --
 
 | h0ffmann/WW3 branch | Head | Against the `WW3/` pin | What it wires |
 |---|---|---|---|
-| `ww3-gpu/mpi-xyp3-dSvr2GEW` | `9601dc1` | **the pin** since h0ffmann/ww3-gpu `goal/dSvr2GEW-5307-mpi-xyp3-exchange`; one commit on `96892c95` (`ww3-gpu/gfs-srce-be5bdbea`), pushed 2026-11-12 (v, `git push`) | `W3XYP3` under `MPI` with the aggregated exchange on the resident `VA` (`W3KOKKOS_EXCHMD`, `ww_xyp3_batch_mpi`, `ww_xyp3_mpi_pack`, `ww_xyp3_mpi_unpack`), the ABI `0.13` ([section 33](#33-w3xyp3-under-mpi-the-aggregated-exchange-on-the-resident-va-ww3-gpumpi-xyp3-dsvr2gew)) |
+| `ww3-gpu/mpi-m3-42` | `9ef41ada` | **the pin** since h0ffmann/ww3-gpu `goal/42-m3-mpi-support`; one commit on `9601dc1`, pushed 2026-12-04 | `W3CPRT` and `W3UICE` (UPDV) under `MPI`, `IOPE` accepted under `MPI` where its readers are not compiled (`W3KOKKOS_CPRTMD`, `W3KOKKOS_UPDVMD`, `W3KOKKOS_PNTMD`, `ww_cprt_va` IPAR 14-15), the ABI `0.14` ([section 34](#34-cprt-updv-and-iope-under-mpi-ww3-gpumpi-m3-42)) |
+| `ww3-gpu/mpi-xyp3-dSvr2GEW` | `9601dc1` | the pin before `9ef41ada`; since h0ffmann/ww3-gpu `goal/dSvr2GEW-5307-mpi-xyp3-exchange`; one commit on `96892c95` (`ww3-gpu/gfs-srce-be5bdbea`), pushed 2026-11-12 (v, `git push`) | `W3XYP3` under `MPI` with the aggregated exchange on the resident `VA` (`W3KOKKOS_EXCHMD`, `ww_xyp3_batch_mpi`, `ww_xyp3_mpi_pack`, `ww_xyp3_mpi_unpack`), the ABI `0.13` ([section 33](#33-w3xyp3-under-mpi-the-aggregated-exchange-on-the-resident-va-ww3-gpumpi-xyp3-dsvr2gew)) |
 | `ww3-gpu/strict-outg` | `fac74069` | one commit on `50a10730` (the pin before it, also the head of `ww3-gpu/kokkos-pnt`), pushed 2026-10-18 (v, `ls-remote`) | `W3KOKKOS_OUTG`'s call of the Fortran `W3OUTG` reports to `WW_KOKKOS_STRICT` ([section 31](#31-w3outgs-fortran-fallback-reports-to-strict-mode-ww3-gpustrict-outg)) |
 | `ww3-gpu/integ-fixes` | `711afb80` | one commit on `ww3-gpu/integ-abbb0456` (`b733066b`, the merge of `u1-multi-va`, `u2-strict-preset`, `u8-out-readers` and `u9-cprt` onto `80644ba9`), pushed 2026-10-18 (v, `ls-remote`) | `W3KOKKOS_CPRT`'s two fallbacks to the Fortran `W3CPRT` report to `WW_KOKKOS_STRICT` ([section 28](#28-the-integration-fixes-ww3-gpuinteg-fixes)) |
 | `ww3-gpu/u1-multi-va` | `f330dc53` | five commits on `80644ba9`, pushed 2026-10-18 (v, `ls-remote`) | `ww3_multi`'s exchanges sync only the columns of `VA` they read or write (`W3KOKKOS_VA_READ_COLS`, `W3KOKKOS_VA_WRITE_COLS`, `ww_va_host_wrote_cols`), no read at `W3WAVE`'s return, the ABI `0.10` ([section 26](#26-ww3_multi-and-the-resident-va-column-syncs-no-read-at-w3waves-return-ww3-gpuu1-multi-va)) |
@@ -2511,3 +2512,68 @@ the whole-spectrum copies are those of the `SHRD` resident run (H2D 1, D2H 13 wi
 ([`docs/log/2026-11-12-mpi-xyp3-aggregated-exchange.md`](../../../docs/log/2026-11-12-mpi-xyp3-aggregated-exchange.md)).
 Not run ⚠: WW3's regtest matrix (ADR-0016, ADR-0020 decision 5), the boundary-input, current and global-closure
 branches, any device, and any timing: items 4 and 5 of the plan's workstation list.
+
+## 34. `CPRT`, `UPDV` and `IOPE` under `MPI`, `ww3-gpu/mpi-m3-42`
+
+Unit M3 of [the MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md): the three parts
+of the `resident` preset that stopped the model under `DIST MPI` in `KOKKOS_PART`
+(`w3kokkosmd.F90:1237-1251`). One fork commit, `9ef41ada`, on the pin `9601dc1`; the repository
+side is `iosf_w3cprt.hpp`, `cprt_shim.cpp`, `cprt_c.hpp` and the ABI `0.14.0`. No statement of the
+translated arithmetic changes here: what moves is which `VA` column and which global sea index a
+wiring statement names, and both follow the same integer maps the wrapped Fortran uses.
+
+**The map.** Under `W3_MPI` with `W3_DIST` the sea points are round-robin:
+`INIT_GET_JSEA_ISPROC` (w3parall.F90:1236-1237) gives `JSEA = 1+(ISEA-1)/NAPROC` owned by
+`ISPROC = ISEA-(JSEA-1)*NAPROC`, and `INIT_GET_ISEA` (:1487) the inverse `ISEA = IAPROC+(JSEA-1)*NAPROC`.
+`NAPROC = 1` under `W3_SHRD`, so both are the identity there; every switch file of the regtests
+that names `MPI` also names `DIST` (v, 2026-12-04). `NSEAL` is each rank's count and `VA` is
+local, so its resident device copy holds `JSEA = 1..NSEAL` columns on every rank (§33, §26).
+
+**`UPDV` (`w3kokkos_updvmd.F90`).** `W3UICE` writes `VA(:,JSEA) = 0.` only under
+`LOCAL .AND. (IAPROC .EQ. ISPROC)` (w3updtmd.F90:1960, :1996) and `MAPST2` is a full-grid replica,
+so the wrapper's before/after bit test needs no change and only the column entry does: it now
+calls `INIT_GET_JSEA_ISPROC` and lists the owned `JSEA` (a rank with `IAPROC > NAPROC` matches no
+`ISPROC`, which reproduces `LOCAL`). `COLS` is sized `NSEAL`. `W3_PDLIB` stays refused: under
+`LPDLIB` the same helper answers from the YOW node pool (w3parall.F90:1240-1247), unit M6.
+
+**`CPRT` (`w3kokkos_cprtmd.F90`, `cprt_shim.cpp`, `iosf_w3cprt.hpp`).** The Fortran loops the
+local `JSEA` and reads the global arrays at `INIT_GET_ISEA`'s `ISEA` (w3iosfmd.F90:243-265); the
+wrapper's NaN-depth scan does the same now (`CALL INIT_GET_ISEA`, and `MAPSF`, `MAPSTA`, `U10`,
+`U10D`, `DW`, `CG`, `WN` keep their full-grid sizes). `IPAR(14)`, `IPAR(15)` carry `IAPROC`,
+`NAPROC`; `w3cprt_point` reads `isea = iaproc + (jsea-1)*naproc` and `va` at `jsea`, the two
+indices the Fortran loop holds at the same values. `ICPRT`/`DTPRT`/`FINSIZ` are local already
+(:243, :312), the table fetch is unchanged, and the partition-point exchange is in `W3IOSF`
+(:575-637), not in `W3CPRT`, so it stays Fortran - as M3 plans. The shim accepts `nipar` 13 (an
+install's pre-0.14 caller, `W3_SHRD`-only, the identity map) or 15, and under `naproc > 1` checks
+the DIST identities (`1 <= iaproc <= naproc`, `iaproc+(nseal-1)*naproc <= nsea`) instead of
+`nseal == nsea`. `W3_T` and `W3_PDLIB` stay refused. The caller sites needed no hunk:
+`w3wavemd.F90:2706` already calls `W3KOKKOS_CPRT` under `LOCAL .AND. FLPART` in every build, and
+under `W3_MPI` the whole read of the output time (:2671-2674) still stands, which the resident
+rule allows before an output; the fallback to the Fortran `W3CPRT` reads `VA` whole and the
+Fortran handles `MPI` itself.
+
+**`IOPE` (`w3kokkos_pntmd.F90`).** Under `W3_MPI` `W3IOPE` reads no host `VA`: the spectra arrive
+through the `W3MPIO` requests (`MPI_SEND_INIT` of `VA(1,JSEA)`, w3initmd.F90:5677, into `SPPNT`,
+:5740), whose send buffers are made current by that whole read at `w3wavemd.F90:2671-2674`. Every
+call of this unit's column readers is compiled only without `MPI` (`w3wavemd.F90:2933, :2959,
+:2976`, `w3iotrmd.F90:719`, `wmwavemd.F90:1381`), so accepting the part under `MPI` asks the port
+for nothing it does not already do there, and the `resident` preset no longer stops on `IOPE`.
+
+**ABI.** `ww_cprt_va` keeps its signature; its packet grows two keys at the end. An entry point
+is neither removed nor changed, so the package is `0.14.0`, a minor bump: a fork branch that asks
+for `0.13` and passes 13 keys still configures and runs the `SHRD` map; the `MPI` path of
+`W3CPRT` needs `0.14`.
+
+**A build without `KOKKOS`, or with `KOKKOS` and `SHRD`, is unchanged.** The setup accepts more,
+never less; under `W3_SHRD` `IAPROC = NAPROC = 1`, so `INIT_GET_JSEA_ISPROC`, `INIT_GET_ISEA` and
+the kernel expression are the identity, and `isea = iaproc + (jsea-1)*naproc` computes exactly
+what `const int isea = jsea;` computed before.
+
+**Built (v, 2026-12-04, this machine)**: `just kokkos-test serial-debug` and `just kokkos-test
+openmp-release` (11/11 each), and `WW3GPU_SWITCH=switch_lab_mpi bash scripts/ww3-gpu.sh --ww3-gpu
+full --cpu --build-only`: `ww_kokkos 0.14.0` installed, WW3 configured and built against the fork
+branch.
+
+**Not run** ⚠: any MPI run of these three parts, the WW3 regtest matrix (ADR-0016, ADR-0020
+decision 5), any device, and the `mww3_test_08` difference's re-check (M7). The workstation list
+of the MPI plan runs them with the owner.

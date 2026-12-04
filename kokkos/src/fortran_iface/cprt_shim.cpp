@@ -183,7 +183,7 @@ bool nested_in_openmp() {
 #endif
 }
 
-int run(int igrid, const int* ipar, const float* rpar, float* va, int nspec, int nsealm, const int* mapsf,
+int run(int igrid, const int* ipar, int nipar, const float* rpar, float* va, int nspec, int nsealm, const int* mapsf,
         const int* mapsta, const float* u10, const float* u10d, const float* asf, const float* dw,
         const float* cg, const float* wn, const float* sig, const float* dsip, const float* dsii,
         const float* th, const float* ecos, const float* esin, const float* ewn1, const float* ecg1,
@@ -192,9 +192,21 @@ int run(int igrid, const int* ipar, const float* rpar, float* va, int nspec, int
   const int nsea = ipar[WW_CPRT_NSEA], nx = ipar[WW_CPRT_NX], ny = ipar[WW_CPRT_NY];
   const int nasf = ipar[WW_CPRT_NASF], ptmeth = ipar[WW_CPRT_PTMETH], ihmax = ipar[WW_CPRT_IHMAX];
   const int nar1d = ipar[WW_CPRT_NAR1D], n1max = ipar[WW_CPRT_N1MAX];
-  // Under W3_SHRD NSEAL = NSEA = NSEALM; JSEA = ISEA is what the kernel assumes.
-  if (nk < 1 || nth < 1 || nspec != nk * nth || nseal < 0 || nseal != nsea || nsealm < nseal || nx < 1 ||
-      ny < 1 || nasf < nsea || ihmax < 1 || ipar[WW_CPRT_DIMP] != ww::part::kDimp || nar1d < 2 || n1max < 0 ||
+  // A call from before 0.14 carries no rank map: it comes from a W3_SHRD-only
+  // fork branch (PATCH.md §34), where the map is the identity.
+  int iaproc = 1, naproc = 1;
+  if (nipar >= WW_CPRT_NIPAR) {
+    iaproc = ipar[WW_CPRT_IAPROC];
+    naproc = ipar[WW_CPRT_NAPROC];
+  }
+  // Under W3_SHRD NSEAL = NSEA = NSEALM; under W3_MPI with W3_DIST NSEAL is
+  // this rank's count and the kernel reads jsea at isea = iaproc+(jsea-1)*naproc
+  // (w3parall.F90:1487), which must stay within the global NSEA arrays.
+  const bool rank_ok = naproc <= 1 ? (nseal == nsea && iaproc == 1)
+                                   : (iaproc >= 1 && iaproc <= naproc && nseal <= nsea &&
+                                      (nseal <= 0 || static_cast<long long>(iaproc) + (nseal - 1LL) * naproc <= nsea));
+  if (nk < 1 || nth < 1 || nspec != nk * nth || nseal < 0 || nsealm < nseal || nx < 1 || ny < 1 || !rank_ok ||
+      nasf < nsea || ihmax < 1 || ipar[WW_CPRT_DIMP] != ww::part::kDimp || nar1d < 2 || n1max < 0 ||
       n1max > nar1d - 1)
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ww_cprt_va: bad sizes");
   const int dimxp = ww::iosf::w3cprt_dimxp(nk, nth, ptmeth);
@@ -223,6 +235,8 @@ int run(int igrid, const int* ipar, const float* rpar, float* va, int nspec, int
     a.dw = in1(b.dw, "ww_cprt.dw", dw, ns1);
     a.cg = in2(b.cg, "ww_cprt.cg", cg, nk2, ns1);
     a.wn = in2(b.wn, "ww_cprt.wn", wn, nk2, ns1);
+    a.iaproc = iaproc;
+    a.naproc = naproc;
     count_in((ns * 3 + static_cast<size_t>(nx) * static_cast<size_t>(ny)) * sizeof(int) +
              (3 * ns + ns1 + 2 * nk2 * ns1) * sizeof(Real));
     const auto s_sig = in1(b.sig, "ww_cprt.sig", sig, nk2);
@@ -370,7 +384,9 @@ extern "C" int ww_cprt_va(int igrid, const int* ipar, int nipar, const float* rp
                           const float* th, const float* ecos, const float* esin, const float* ewn1,
                           const float* ecg1, int* finsiz, int* nxpfull, int* fallback) {
   using namespace ww::cprtshim;
-  if (ipar == nullptr || rpar == nullptr || nipar != WW_CPRT_NIPAR || nrpar != WW_CPRT_NRPAR)
+  // 13 keys: a fork branch from before 0.14, W3_SHRD only; 15: with the rank map (cprt_c.hpp).
+  if (ipar == nullptr || rpar == nullptr ||
+      (nipar != WW_CPRT_NIPAR && nipar != WW_CPRT_N1MAX + 1) || nrpar != WW_CPRT_NRPAR)
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ww_cprt_va: bad packet");
   if (va == nullptr || mapsf == nullptr || mapsta == nullptr || u10 == nullptr || u10d == nullptr ||
       asf == nullptr || dw == nullptr || cg == nullptr || wn == nullptr || sig == nullptr || dsip == nullptr ||
@@ -381,7 +397,7 @@ extern "C" int ww_cprt_va(int igrid, const int* ipar, int nipar, const float* rp
     if (!Kokkos::is_initialized()) return fail(WW_KOKKOS_ERR_NOT_INITIALISED, "before ww_kokkos_init");
     if (nested_in_openmp()) return fail(WW_KOKKOS_ERR_UNSUPPORTED, "inside an OpenMP region");
     // W3CPRT reads VA and never writes it: d_va keeps the state device_va left (BOTH or DEVICE).
-    return run(igrid, ipar, rpar, va, nspec, nsealm, mapsf, mapsta, u10, u10d, asf, dw, cg, wn, sig, dsip,
+    return run(igrid, ipar, nipar, rpar, va, nspec, nsealm, mapsf, mapsta, u10, u10d, asf, dw, cg, wn, sig, dsip,
                dsii, th, ecos, esin, ewn1, ecg1, finsiz, nxpfull, fallback);
   } catch (const std::bad_alloc& e) {
     return fail(WW_KOKKOS_ERR_RUNTIME, e.what());

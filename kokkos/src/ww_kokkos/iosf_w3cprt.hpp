@@ -66,6 +66,8 @@ KOKKOS_INLINE_FUNCTION int w3cprt_nint(int nk, int nth, int dimxp, int ihmax) {
 ///   mapsf   MAPSF(NSEA,3)        mapsf(isea-1, 0) = IX; mapsta MAPSTA(NY,NX)
 ///   u10, u10d, asf (1:NSEA)      u10(isea-1)
 ///   dw      DW(0:NSEA)           dw(isea); cg, wn CG, WN(0:NK+1,0:NSEA), cg(ik, isea)
+///   iaproc, naproc  the INIT_GET_ISEA map of the build (w3parall.F90:1487):
+///                   isea = iaproc + (jsea-1)*naproc, the identity at 1, 1 (W3_SHRD).
 template <class Mem>
 struct W3cprtArgs {
   template <class T>
@@ -76,6 +78,7 @@ struct W3cprtArgs {
   V2<const int> mapsf, mapsta;
   V1<const Real> u10, u10d, asf, dw;
   V2<const Real> cg, wn;
+  int iaproc = 1, naproc = 1;
 };
 
 /// Sections 2-4 (:245-279) for JSEA = jsea (1-based). Returns W3PART's status (kPtmeanOk,
@@ -87,7 +90,9 @@ KOKKOS_INLINE_FUNCTION int w3cprt_point(const W3cprtArgs<Mem>& a, const ww::part
                                         const int* neigh, int dimxp, int jsea, Real* e2, Real* xp,
                                         const ww::part::W3partScratch& w, int& np, int& nxpfull) {
   const int nk = g.nk, nth = g.nth;
-  const int isea = jsea;  // INIT_GET_ISEA under W3_SHRD
+  // INIT_GET_ISEA: the identity under W3_SHRD (naproc = 1), the DIST stride under W3_MPI
+  // (w3parall.F90:1487), exactly as w3iosfmd.F90:248 gives it to the Fortran loop.
+  const int isea = a.iaproc + (jsea - 1) * a.naproc;
   const int ix = a.mapsf(isea - 1, 0);
   const int iy = a.mapsf(isea - 1, 1);
   nxpfull = 0;
