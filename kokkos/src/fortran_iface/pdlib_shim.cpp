@@ -4,7 +4,7 @@
 // translation of kokkos/src/ww_kokkos/pdlib_jgs_block.hpp on the Fortran's own storage, with
 // every MPI statement of the solver run by the Fortran callbacks of ww_pdlib_jgs_solve, in
 // the Fortran's order. The caller is model/src/w3kokkos_pdlibmd.F90 on the fork branch
-// ww3-gpu/m6-pdlib (PATCH.md section 37), behind WW_KOKKOS_PDLIB, opt-in.
+// ww3-gpu/m6-pdlib (PATCH.md section 38), behind WW_KOKKOS_PDLIB, opt-in.
 //
 // The views wrap the Fortran arrays (unmanaged, host): no copy of VA, of U_JAC or of the CSR
 // arrays is ever made. Under W3_PDLIB no resident device copy of VA exists (the resident

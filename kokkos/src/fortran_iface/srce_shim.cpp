@@ -43,6 +43,7 @@
 #include "ww_kokkos/srce_fld2.hpp"
 #include "ww_kokkos/srce_kernel.hpp"
 #include "ww_kokkos/srce_params.hpp"
+#include "ww_kokkos/srce_ref1.hpp"
 
 #if defined(WW_SRCE_SERIAL_NESTED)
 #include <omp.h>
@@ -55,6 +56,7 @@ using DeviceSpace = st4::DeviceSpace;
 using DevReal1D = Kokkos::View<Real*, DeviceSpace>;
 using DevInt1D = Kokkos::View<int*, DeviceSpace>;
 using DevDouble1D = Kokkos::View<double*, DeviceSpace>;
+using DevInt8_1D = Kokkos::View<std::int8_t*, DeviceSpace>;
 
 /// The per-step inputs of ww_srce_batch_va, in the order run_batch stages them (WFIP-0005
 /// unit 4). PSC, WC, TB, TI are inout: the kernel writes them, and they are copied back.
@@ -71,7 +73,9 @@ struct Shadow {
 
 struct GridCtx {
   Params p{};
+  Ref1Params ref1{};
   DevReal1D sig, dden, ecos, esin;
+  DevReal1D sig_ref1;
   DevInt1D mapwn;
   DevReal1D spec, wn1, cg1, whitecap, taubbl, tauice, rw;
   DevInt1D iw;
@@ -320,7 +324,8 @@ void run(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl1::Con
                              " B of team scratch, more than this backend offers");
   policy.set_scratch_size(level, Kokkos::PerTeam(scratch));
 
-  const Grid grid{g.sig.data(), g.dden.data(), g.ecos.data(), g.esin.data(), g.mapwn.data()};
+  const Grid grid{g.sig.data(), g.dden.data(), g.ecos.data(), g.esin.data(), g.mapwn.data(),
+                  g.sig_ref1.data(), g.ref1};
   const auto SP = g.spec, W1 = g.wn1, C1 = g.cg1, WC = g.whitecap, TB = g.taubbl, TI = g.tauice,
              RW = g.rw;
   const auto IW = g.iw;
@@ -486,7 +491,8 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
   // threads) leaves up to eight points' work in the last thread's hands. CUDA does not read it.
   policy.set_chunk_size(1);
 
-  const Grid grid{g.sig.data(), g.dden.data(), g.ecos.data(), g.esin.data(), g.mapwn.data()};
+  const Grid grid{g.sig.data(), g.dden.data(), g.ecos.data(), g.esin.data(), g.mapwn.data(),
+                  g.sig_ref1.data(), g.ref1};
   const auto SP = g.b_spec, RW = g.b_rw;
   const DevUnmanaged<const Real> W1(w1_p, m * nk), C1(c1_p, m * nk), PI(pi_p, m * WW_SRCE_NPIN);
   const DevUnmanaged<Real> PS(ps_p, m * WW_SRCE_NPSC), WC(wc_p, m * 4), TB(tb_p, m * 2),
@@ -759,18 +765,54 @@ int ww_srce_init(int igrid, const float* rpar, int nrpar, const int* ipar, int n
   }
 }
 
-void ww_srce(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float* spec,
+int ww_srce_ref1_init(int igrid, const float* rpar, int nrpar, const int* ipar, int nipar,
+                      const float* sig) {
+  try {
+    const auto it = grids().find(igrid);
+    if (it == grids().end() || !Kokkos::is_initialized()) {
+      set_error(WW_KOKKOS_ERR_NOT_INITIALISED, "ww_srce_ref1_init before ww_srce_init");
+      return WW_KOKKOS_ERR_NOT_INITIALISED;
+    }
+    GridCtx& g = it->second;
+    if (nrpar != REF1_NRPAR || nipar != REF1_NIPAR || !rpar || !ipar || !sig) {
+      set_error(WW_KOKKOS_ERR_BAD_SHAPE, "ww_srce_ref1_init: invalid W3SREF packet");
+      return WW_KOKKOS_ERR_BAD_SHAPE;
+    }
+    const Ref1Params p = unpack_ref1(rpar, ipar);
+    if (p.nk != g.p.nk || p.nth != g.p.nth || p.nspec != g.p.nspec ||
+        (p.gtype != kRlgType && p.gtype != kClgType && p.gtype != kUngType &&
+         p.gtype != kSmcType)) {
+      set_error(WW_KOKKOS_ERR_BAD_SHAPE, "ww_srce_ref1_init: inconsistent W3SREF grid packet");
+      return WW_KOKKOS_ERR_BAD_SHAPE;
+    }
+    g.ref1 = p;
+    g.p.ref1 = 1;
+    g.sig_ref1 = to_device<DevReal1D>("ww_srce.sig_ref1", sig, p.nk + 2);
+    ok();
+    return WW_KOKKOS_OK;
+  } catch (const std::exception& e) {
+    set_error(WW_KOKKOS_ERR_KERNEL, e.what());
+    return WW_KOKKOS_ERR_KERNEL;
+  } catch (...) {
+    set_error(WW_KOKKOS_ERR_KERNEL, "ww_srce_ref1_init: unknown exception");
+    return WW_KOKKOS_ERR_KERNEL;
+  }
+}
+
+void ww_srce_ref1(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float* spec,
              const float* wn1, const float* cg1, float d_inp, float u10abs, float u10dir,
              float as, float ice, float dtg, float dair, float coef, float* ustar,
              float* ustdir, float* tauwx, float* tauwy, float* dtdyn, float* fcut,
              float* tauox, float* tauoy, float* tauwix, float* tauwiy, float* tauwnx,
              float* tauwny, float* phiaw, float* charn, float* tws, float* phioc,
              float* whitecap, float* phibbl, float* taubbl, float* tauice, float* phice,
-             float* tauocx, float* tauocy, float* wnmean, float* fpi, int* shave) {
+             float* tauocx, float* tauocy, float* wnmean, float* fpi, int* shave,
+             const float* reflc, const int* refld, float clats, float hpfac, float hqfac,
+             double si, int iobp, const std::int8_t* iobpd, float trnx, float trny, float berg) {
   try {
     const auto it_g = grids().find(igrid);
     if (it_g == grids().end() || !Kokkos::is_initialized()) {
-      set_error(WW_KOKKOS_ERR_NOT_INITIALISED, "ww_srce before ww_srce_init for this grid");
+      set_error(WW_KOKKOS_ERR_NOT_INITIALISED, "ww_srce_ref1 before ww_srce_init for this grid");
       return;
     }
     GridCtx& g = it_g->second;
@@ -785,8 +827,31 @@ void ww_srce(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float
       set_error(WW_KOKKOS_ERR_NOT_INITIALISED, "ww_srce: the DIA or ST4 context of this grid is gone");
       return;
     }
-    const PointIn in{it, inflags24, flogrd57, flogrd58, d_inp, u10abs, u10dir, as,
-                     ice, dtg, dair, coef};
+    PointIn in{it, inflags24, flogrd57, flogrd58, d_inp, u10abs, u10dir, as,
+               ice, dtg, dair, coef};
+    DevInt8_1D ref1_iobpd;
+    if (g.p.ref1) {
+      if (!reflc || !refld || !iobpd || g.sig_ref1.extent(0) != static_cast<size_t>(g.p.nk + 2)) {
+      set_error(WW_KOKKOS_ERR_BAD_SHAPE, "ww_srce_ref1: W3SREF inputs are unavailable");
+        return;
+      }
+      in.use_ref1 = 1;
+      in.iobp = iobp;
+      in.clats = clats;
+      in.hpfac = hpfac;
+      in.hqfac = hqfac;
+      in.si = si;
+      in.trnx = trnx;
+      in.trny = trny;
+      in.berg = berg;
+      for (int j = 0; j < 4; ++j) in.reflc[j] = reflc[j];
+      for (int j = 0; j < 6; ++j) in.refld[j] = refld[j];
+      ref1_iobpd = DevInt8_1D("ww_srce.ref1.iobpd", g.p.nth);
+      Kokkos::deep_copy(ref1_iobpd,
+                        HostUnmanaged<const std::int8_t>(iobpd, static_cast<size_t>(g.p.nth)));
+      Kokkos::fence();
+      in.iobpd = ref1_iobpd.data();
+    }
 #if defined(WW_SRCE_SERIAL_NESTED)
     ww::timers::Region t_call("srce.call", !nested_in_openmp());
 #else
@@ -836,8 +901,23 @@ void ww_srce(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float
   } catch (const std::exception& e) {
     set_error(WW_KOKKOS_ERR_KERNEL, e.what());
   } catch (...) {
-    set_error(WW_KOKKOS_ERR_KERNEL, "ww_srce: unknown exception");
+    set_error(WW_KOKKOS_ERR_KERNEL, "ww_srce_ref1: unknown exception");
   }
+}
+
+void ww_srce(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float* spec,
+             const float* wn1, const float* cg1, float d_inp, float u10abs, float u10dir,
+             float as, float ice, float dtg, float dair, float coef, float* ustar,
+             float* ustdir, float* tauwx, float* tauwy, float* dtdyn, float* fcut,
+             float* tauox, float* tauoy, float* tauwix, float* tauwiy, float* tauwnx,
+             float* tauwny, float* phiaw, float* charn, float* tws, float* phioc,
+             float* whitecap, float* phibbl, float* taubbl, float* tauice, float* phice,
+             float* tauocx, float* tauocy, float* wnmean, float* fpi, int* shave) {
+  ww_srce_ref1(igrid, it, inflags24, flogrd57, flogrd58, spec, wn1, cg1, d_inp, u10abs,
+               u10dir, as, ice, dtg, dair, coef, ustar, ustdir, tauwx, tauwy, dtdyn, fcut,
+               tauox, tauoy, tauwix, tauwiy, tauwnx, tauwny, phiaw, charn, tws, phioc,
+               whitecap, phibbl, taubbl, tauice, phice, tauocx, tauocy, wnmean, fpi, shave,
+               nullptr, nullptr, 0, 0, 0, 0, 1, nullptr, 0, 0, 0);
 }
 
 // ww_srce_batch, called by W3KOKKOS_SRCE_BATCH (w3kokkosmd.F90 on the fork) with

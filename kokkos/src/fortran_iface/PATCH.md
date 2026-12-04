@@ -2636,11 +2636,41 @@ the WW3 CPU parity replay, and any CUDA build or run. The last two Kokkos-test c
 in the preceding workspace before this checkout was prepared, but are not claimed as validation of
 this branch here.
 
-## 37. The PDLIB block solver on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6-pdlib`
+## 37. `W3SREF` is wired to the per-point `W3SRCE` call, `ww3-gpu/ref1-srce-kokkos`
+
+The translated `w3sref_point` in `kokkos/src/ww_kokkos/srce_ref1.hpp` now runs from the Kokkos
+`W3SRCE` finalization when the WW3 build has `W3_REF1`. At the WW3 source, `W3SREF` follows FLD2
+and precedes the `IT=0` spectrum restore and final clipping (`WW3/model/src/w3srcemd.F90:2765-2787`;
+the `W3SRCE` call is selected from `WW3/model/src/w3wavemd.F90:2500-2502`). `finish()` preserves
+that order. The resident batch entry is bypassed for REF1 because its packet does not yet carry
+the per-point reflection data; the existing per-point `W3SRCE` path is used instead.
+
+**Inputs.** `W3KOKKOS_SRCE_SETUP` sends `SIG(0:NK+1)` (needed for the post-loop `SIG(NK+1)` read),
+the REF1 grid scalars and flags. Each sea-point call passes `REFLC`, `REFLD`, `CLATS`, `HPFAC`,
+`HQFAC`, `SI`, `TRNX`, `TRNY` and `BERG`, plus `IOBP`/`IOBPD` for the unstructured branch. The
+caller has already applied `REFLC(4)=BERG(ISEA)*REFLC(4)` (`WW3/model/src/w3wavemd.F90:2456`),
+and the hook preserves that value and the original `BERG` argument. Structured, curvilinear, SMC
+and non-PDLIB unstructured paths are admitted; PDLIB and IG1 remain on Fortran.
+
+**ABI.** `ww_srce_init` and `ww_srce` keep their existing signatures. New symbols
+`ww_srce_ref1_init` and `ww_srce_ref1` carry the additional REF1 fields; the Fortran calls these
+only under `W3_REF1`. `ww_kokkos` advances to 0.16.0 and the WW3 fork requests that version.
+
+**Built (v, 2026-12-04, this machine).** The OpenMP/Serial `ww_kokkos` package was built and
+installed. A WW3 build with a temporary switch based on `switch_lab_shrd`, `REF0` replaced by
+`REF1`, and `KOKKOS` added compiled the changed `w3kokkosmd.F90` and `w3wavemd.F90` and linked
+WW3 targets with GNU Fortran 16.2.0. The temporary switch was kept in `/tmp`; WW3 physics sources
+were not edited.
+
+**Not run** ⚠: no WW3 model execution, REF1 regtest, Fortran/Kokkos runtime parity replay, CUDA
+build, GPU execution or timing. The CPU source build establishes interface and compile coverage
+only; it does not validate results.
+
+## 38. The PDLIB block solver on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6-pdlib`
 
 Unit M6 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), fork commit
-`3ce5f323` on `ww3-gpu/m6-pdlib` and its compile fixup `62145ee2`, two commits on the pin
-`35f5dbf9`. The block implicit
+`3ce5f323` on `ww3-gpu/m6-pdlib` and its compile fixup `62145ee2`, two commits on `35f5dbf9`,
+merged with `43a85b08` (`ww3-gpu/ref1-srce-kokkos`). The block implicit
 propagation step of `W3WAVE` (`w3wavemd.F90:2021`) calls
 `PDLIB_W3XYPUG_BLOCK_IMPLICIT(IMOD, FACX, FACX, DTG, VGX, VGY, UGDTUPDATE)` on the unstructured
 grid. With `WW_KOKKOS_PDLIB=1` that call is routed to `W3KOKKOS_PDLIB_JGS` in the new wiring
@@ -2675,9 +2705,9 @@ and the branches this unit does not cover: without `B_JGS_USE_JACOBI`, `B_JGS_TE
 with `FSFREQSHIFT` and `FreqShiftMethod /= 1` (there the Fortran reads the unallocated `CAS_SIG`,
 `:6160`), and `FLSOU` with `B_JGS_LIMITER`. The default stays the Fortran.
 
-**ABI.** `ww_kokkos` moves to `0.16.0` for the two entry points `ww_pdlib_jgs_setup`
-(`ipar` 20, `rpar` 5, `dpar` 3, the argument table in `pdlib_shim.cpp`) and
-`ww_pdlib_jgs_solve` (five Fortran callbacks); the fork asks `find_package(ww_kokkos 0.16)`.
+**ABI.** `ww_kokkos` moves to `0.17.0` (after section 37's `0.16.0`) for the two entry points
+`ww_pdlib_jgs_setup` (`ipar` 20, `rpar` 5, `dpar` 3, the argument table in `pdlib_shim.cpp`) and
+`ww_pdlib_jgs_solve` (five Fortran callbacks); the fork asks `find_package(ww_kokkos 0.17)`.
 Entry points are only added, so every older fork branch still configures against the install.
 
 **Static parity** (ADR-0016, ⚠ no regtest yet): the sweep and the norm are serial in the

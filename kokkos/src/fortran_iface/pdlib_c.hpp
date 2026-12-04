@@ -4,7 +4,7 @@
 // PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK of the unstructured-grid propagation, on this rank's
 // YOW mesh, behind WW_KOKKOS_PDLIB. pdlib_shim.cpp implements it (its argument table is
 // above ww_pdlib_jgs_setup); model/src/w3kokkos_pdlibmd.F90 on the fork branch
-// ww3-gpu/m6-pdlib binds it (PATCH.md section 37). The rules of ww_kokkos_c.hpp hold:
+// ww3-gpu/m6-pdlib binds it (PATCH.md section 38). The rules of ww_kokkos_c.hpp hold:
 // Fortran order, caller-owned arrays, float is WW3's REAL, INTEGER*2 is short, INTEGER*1
 // is signed char, nothing throws. Every MPI call the solver makes stays Fortran: it runs
 // in the callbacks of ww_pdlib_jgs_solve, in the Fortran's order, on the Fortran's own
