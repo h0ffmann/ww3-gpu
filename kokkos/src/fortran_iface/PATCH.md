@@ -7,7 +7,7 @@ Read with `git -C WW3 fetch origin && git -C WW3 branch -r` and `git rev-list --
 
 | h0ffmann/WW3 branch | Head | Against the `WW3/` pin | What it wires |
 |---|---|---|---|
-| `ww3-gpu/m6-pdlib` | `3ce5f323` | the `WW3/` pin of h0ffmann/ww3-gpu `goal/42-m6-pdlib-shim`; one commit on `35f5dbf9` (the pin since M5), pushed 2026-12-04 | the PDLIB block solver on Kokkos behind `WW_KOKKOS_PDLIB`, with every MPI statement of the solver run by Fortran hooks in its order (`W3KOKKOS_PDLIBMD`, `ww_pdlib_jgs_setup`, `ww_pdlib_jgs_solve`), the ABI `0.16` ([section 37](#37-the-pdlib-block-solver-on-kokkos-behind-ww_kokkos_pdlib-ww3-gpum6-pdlib)) |
+| `ww3-gpu/m6-pdlib` | `62145ee2` | the `WW3/` pin of h0ffmann/ww3-gpu `goal/42-m6-pdlib-shim`; two commits (`3ce5f323`, the `62145ee2` compile fixup) on `35f5dbf9` (the pin since M5), pushed 2026-12-04 | the PDLIB block solver on Kokkos behind `WW_KOKKOS_PDLIB`, with every MPI statement of the solver run by Fortran hooks in its order (`W3KOKKOS_PDLIBMD`, `ww_pdlib_jgs_setup`, `ww_pdlib_jgs_solve`), the ABI `0.16` ([section 37](#37-the-pdlib-block-solver-on-kokkos-behind-ww_kokkos_pdlib-ww3-gpum6-pdlib)) |
 | `ww3-gpu/mpi-m3-42` | `9ef41ada` | **the pin** since h0ffmann/ww3-gpu `goal/42-m3-mpi-support`; one commit on `9601dc1`, pushed 2026-12-04 | `W3CPRT` and `W3UICE` (UPDV) under `MPI`, `IOPE` accepted under `MPI` where its readers are not compiled (`W3KOKKOS_CPRTMD`, `W3KOKKOS_UPDVMD`, `W3KOKKOS_PNTMD`, `ww_cprt_va` IPAR 14-15), the ABI `0.14` ([section 34](#34-cprt-updv-and-iope-under-mpi-ww3-gpumpi-m3-42)) |
 | `ww3-gpu/mpi-xyp3-dSvr2GEW` | `9601dc1` | the pin before `9ef41ada`; since h0ffmann/ww3-gpu `goal/dSvr2GEW-5307-mpi-xyp3-exchange`; one commit on `96892c95` (`ww3-gpu/gfs-srce-be5bdbea`), pushed 2026-11-12 (v, `git push`) | `W3XYP3` under `MPI` with the aggregated exchange on the resident `VA` (`W3KOKKOS_EXCHMD`, `ww_xyp3_batch_mpi`, `ww_xyp3_mpi_pack`, `ww_xyp3_mpi_unpack`), the ABI `0.13` ([section 33](#33-w3xyp3-under-mpi-the-aggregated-exchange-on-the-resident-va-ww3-gpumpi-xyp3-dsvr2gew)) |
 | `ww3-gpu/strict-outg` | `fac74069` | one commit on `50a10730` (the pin before it, also the head of `ww3-gpu/kokkos-pnt`), pushed 2026-10-18 (v, `ls-remote`) | `W3KOKKOS_OUTG`'s call of the Fortran `W3OUTG` reports to `WW_KOKKOS_STRICT` ([section 31](#31-w3outgs-fortran-fallback-reports-to-strict-mode-ww3-gpustrict-outg)) |
@@ -2639,7 +2639,8 @@ this branch here.
 ## 37. The PDLIB block solver on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6-pdlib`
 
 Unit M6 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), fork commit
-`3ce5f323` on `ww3-gpu/m6-pdlib`, one commit on the pin `35f5dbf9`. The block implicit
+`3ce5f323` on `ww3-gpu/m6-pdlib` and its compile fixup `62145ee2`, two commits on the pin
+`35f5dbf9`. The block implicit
 propagation step of `W3WAVE` (`w3wavemd.F90:2021`) calls
 `PDLIB_W3XYPUG_BLOCK_IMPLICIT(IMOD, FACX, FACX, DTG, VGX, VGY, UGDTUPDATE)` on the unstructured
 grid. With `WW_KOKKOS_PDLIB=1` that call is routed to `W3KOKKOS_PDLIB_JGS` in the new wiring
@@ -2692,8 +2693,19 @@ touches stays "no: postponed (ADR-0016)"; the `wired` column moves to yes for
 openmp-release` (11/11 each, `pdlib_shim.cpp.cpp.o` in both builds); the fork branch built with
 `bash scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only` (default `switch_lab_ompg`) and with
 `WW3GPU_SWITCH=switch_lab_mpi` (GNU Fortran 16.2.0, Open MPI 5.0.11); both compiled
-`w3kokkos_pdlibmd.F90` and linked `ww3_shel`.
+`w3kokkos_pdlibmd.F90` and linked `ww3_shel`; and the unit at fork `f8311c69` (the fixup
+commit) built with a temporary untracked `switches/switch_lab_pdlib`
+(`PDLIB METIS NOGRB DIST MPI PR3 ... REF0 ...`, deleted after the gate):
+`WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only`
+exit 0, `w3kokkos_pdlibmd.F90.o` compiled under `W3_PDLIB` and `ww3_shel` linked. The first
+`W3_PDLIB` compile of `3ce5f323` gave 12 errors in the unit, fixed at fork `62145ee2`: the missing packet
+lengths (the `pdlib_c.hpp` enum as module parameters), `HK_ALLREDUCE_NORM` named
+`HK_ALLREDUCE_R8` at its definition, `EC2`/`ESC`/`ES2`/`WN` absent from the `USE` lists,
+`REFPARS` (a `W3GDATMD` symbol only under `W3_REF1`) `USE`d unguarded, and the pointer shims
+of the non-`TARGET` allocatables dropped for direct `C_LOC` - gfortran 16.2 requires a
+`POINTER` or `TARGET` argument there, so `w3profsmd_pdlib.F90:114-117` and `w3parall.F90:83,
+:86` gained the declaration-only `TARGET` attribute on the arrays the shim aliases (no
+statement of any Fortran routine changed).
 
-**Not run** ⚠: a `W3_PDLIB` switch build (no `switches/switch_lab_*` file names `PDLIB`, so the
-guarded `W3_PDLIB` branch of the unit is not compiled by these gates), any run of the model, the
-WW3 regtest matrix, a CPU parity replay, and any CUDA build or run.
+**Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
+CUDA build or run.
