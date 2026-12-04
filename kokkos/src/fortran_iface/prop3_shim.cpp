@@ -265,7 +265,7 @@ struct Shadow {
 /// atexit, after static destructors of objects built later).
 template <class Mem>
 struct Buffers {
-  Kokkos::View<Real*, Mem> work_r;
+  Kokkos::View<Real*, Mem> work_r, mpi_send, mpi_recv;
   Kokkos::View<int*, Mem> work_i;
   std::vector<Kokkos::View<Real*, Mem>> in_r;
   std::vector<Kokkos::View<int*, Mem>> in_i;
@@ -471,6 +471,7 @@ struct Xyp3Args {
   const int* poff = nullptr;
   const float* rbuf = nullptr;
   float* sbuf = nullptr;
+  bool device_mpi = false;
 };
 
 template <class E>
@@ -547,8 +548,8 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
     col.nsealm = a.nsealm;
     col.poff = stage(e, slot++, a.poff, static_cast<size_t>(a.naproc));
     // Not const: the received values differ every step, so the shadow compare would only cost.
-    col.rbuf = stage(e, slot++, const_cast<float*>(a.rbuf), nbuf);
-    col.sbuf = stage_out(e, slot++, a.sbuf, nbuf);
+    col.rbuf = a.device_mpi ? a.rbuf : stage(e, slot++, const_cast<float*>(a.rbuf), nbuf);
+    col.sbuf = a.device_mpi ? a.sbuf : stage_out(e, slot++, a.sbuf, nbuf);
     // W3MPIP zeroes SSTORE and W3SCAT writes ISEA <= NSEA only: the entries past NSEA stay 0.
     if (nbuf > 0)
       Kokkos::deep_copy(
@@ -643,7 +644,7 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
 
   ww::timers::Region t_out("xyp3.d2h", fence);
   if (a.dva == nullptr) unstage(e, va, vad, nspec * static_cast<size_t>(ncol));
-  if (a.naproc > 0) {
+  if (a.naproc > 0 && !a.device_mpi) {
     unstage(e, a.sbuf, col.sbuf, nbuf);
     const double nb = static_cast<double>(nbuf * sizeof(float));
     ww::resident::exchange_moved(nb, nb);
@@ -758,6 +759,7 @@ struct MpiIn {
   const float* rbuf;
   float* sbuf;
   int nbuf;
+  bool device = false;
 };
 
 // The checks and the call of ww_xyp3_batch and ww_xyp3_batch_va: res == nullptr stages va,
@@ -821,6 +823,7 @@ int xyp3_entry(const ResidentVa* res, const float* rpar, int nrpar, const int* i
     args.poff = mpi->poff;
     args.rbuf = mpi->rbuf;
     args.sbuf = mpi->sbuf;
+    args.device_mpi = mpi->device;
   }
   if (res != nullptr)
     return run_va("xyp3.call", XYP3, res->igrid, va, res->nspec, res->nsealm,
@@ -884,13 +887,13 @@ int ktp3_entry(const ResidentVa* res, const float* rpar, int nrpar, const int* i
   return run("ktp3.call", [&](const auto& e, bool fence) { return ktp3_batch(e, fence, args); });
 }
 
-// nvcc requires the Kokkos device lambdas to be outside the generic run_va callback.
+// NVCC requires these device lambdas outside the generic host callback.
 template <class E>
 int xyp3_mpi_move_on(const E& e, bool unpack, float* dva, int ns, int nm,
-                    const int* isps, int nisp, float* buf, size_t n) {
+                    const int* isps, int nisp, float* buf, size_t n, bool device) {
   if (n == 0) return int{WW_KOKKOS_OK};
   const int* const li = stage(e, 30, isps, static_cast<size_t>(nisp));
-  float* const b = unpack ? stage(e, 31, buf, n) : stage_out(e, 31, buf, n);
+  float* const b = device ? buf : (unpack ? stage(e, 31, buf, n) : stage_out(e, 31, buf, n));
   if (unpack)
     Kokkos::parallel_for(
         "ww_xyp3_mpi_unpack", Kokkos::RangePolicy<E>(e, 0, static_cast<long long>(n)),
@@ -905,17 +908,17 @@ int xyp3_mpi_move_on(const E& e, bool unpack, float* dva, int ns, int nm,
           const long long j = q / nm, k = q % nm + 1;
           b[q] = dva[static_cast<size_t>(k) * ns + li[j] - 1];
         });
-  if (!unpack) unstage(e, buf, static_cast<const float*>(b), n);
+  if (!device && !unpack) unstage(e, buf, static_cast<const float*>(b), n);
   e.fence("ww_xyp3_mpi_move");
   const double nb = static_cast<double>(n * sizeof(float));
-  ww::resident::exchange_moved(unpack ? 0.0 : nb, unpack ? nb : 0.0);
+  if (!device) ww::resident::exchange_moved(unpack ? 0.0 : nb, unpack ? nb : 0.0);
   return int{WW_KOKKOS_OK};
 }
 
 // ww_xyp3_mpi_pack (unpack false) and ww_xyp3_mpi_unpack (unpack true): buf[J*NSEALM + K-1]
 // and VA(ISPS(J+1), K), J = 0 .. nisp-1, K = 1 .. NSEALM, in one direction or the other.
 int xyp3_mpi_move(bool unpack, int igrid, float* va, int nspec, int nsealm, const int* isps,
-                  int nisp, float* buf) {
+                  int nisp, float* buf, bool device = false) {
   if (va == nullptr || nspec < 1 || nsealm < 1 || nisp < 0 || nisp > nspec ||
       (nisp > 0 && (isps == nullptr || buf == nullptr)))
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ww_xyp3_mpi_pack/unpack: bad sizes or null pointer");
@@ -926,7 +929,7 @@ int xyp3_mpi_move(bool unpack, int igrid, float* va, int nspec, int nsealm, cons
   return run_va(
       unpack ? "xyp3.unpack" : "xyp3.pack", NROUTINES, igrid, va, nspec, nsealm,
       [&](const auto& e, bool, float* dva) {
-        return xyp3_mpi_move_on(e, unpack, dva, nspec, nsealm, isps, nisp, buf, n);
+        return xyp3_mpi_move_on(e, unpack, dva, nspec, nsealm, isps, nisp, buf, n, device);
       },
       unpack);
 }
@@ -1083,6 +1086,28 @@ int ww_ktp3_batch_va(int igrid, const float* rpar, int nrpar, const int* ipar, i
 // |        | 0. past NSEA                              |              |        |                 |
 // | nbuf   | (NAPROC-1)*NSPLOC*NSEALM                  | int          | in     |                 |
 // The own columns are VA's, as in ww_xyp3_batch_va; the state is DEVICE afterwards.
+int ww_xyp3_batch_mpi_buffers(int igrid, const float* rpar, int nrpar, const int* ipar, int nipar,
+                      const int* imaps, int nimaps, const float* tscal, int ntscal, float dtg,
+                      const int* mapsf, const float* clats, const float* sig, const float* ecos,
+                      const float* esin, const float* dpdx, const float* dpdy, const float* dqdx,
+                      const float* dqdy, const float* gsqrt, const float* atrnx,
+                      const float* atrny, const int* mapx2, const int* mapy2, const int* mapaxy,
+                      const int* mapcxy, const int* maptrn, const int* mapsta, const float* cg,
+                      const float* cx, const float* cy, int flbpi, int nbi, const int* isbpi,
+                      const float* bbpi0, const float* bbpin, const int* on, float* va,
+                      int nspec, int nsealm, int naproc, int iaproc, const int* poff,
+                      const void* rbuf, void* sbuf, int nbuf, int device) {
+  if (device && !ww_xyp3_mpi_has_device())
+    return fail(WW_KOKKOS_ERR_UNSUPPORTED, "XYP3 device MPI needs CUDA");
+  const ResidentVa r{igrid, nspec, nsealm};
+  const MpiIn m{naproc, iaproc, poff, static_cast<const float*>(rbuf), static_cast<float*>(sbuf),
+                nbuf, device != 0};
+  return xyp3_entry(&r, rpar, nrpar, ipar, nipar, imaps, nimaps, tscal, ntscal, dtg, mapsf,
+                    clats, sig, ecos, esin, dpdx, dpdy, dqdx, dqdy, gsqrt, atrnx, atrny, mapx2,
+                    mapy2, mapaxy, mapcxy, maptrn, mapsta, cg, cx, cy, flbpi, nbi, isbpi, bbpi0,
+                    bbpin, on, nsealm + 1, va, &m);
+}
+
 int ww_xyp3_batch_mpi(int igrid, const float* rpar, int nrpar, const int* ipar, int nipar,
                       const int* imaps, int nimaps, const float* tscal, int ntscal, float dtg,
                       const int* mapsf, const float* clats, const float* sig, const float* ecos,
@@ -1094,12 +1119,12 @@ int ww_xyp3_batch_mpi(int igrid, const float* rpar, int nrpar, const int* ipar, 
                       const float* bbpi0, const float* bbpin, const int* on, float* va,
                       int nspec, int nsealm, int naproc, int iaproc, const int* poff,
                       const float* rbuf, float* sbuf, int nbuf) {
-  const ResidentVa r{igrid, nspec, nsealm};
-  const MpiIn m{naproc, iaproc, poff, rbuf, sbuf, nbuf};
-  return xyp3_entry(&r, rpar, nrpar, ipar, nipar, imaps, nimaps, tscal, ntscal, dtg, mapsf,
-                    clats, sig, ecos, esin, dpdx, dpdy, dqdx, dqdy, gsqrt, atrnx, atrny, mapx2,
-                    mapy2, mapaxy, mapcxy, maptrn, mapsta, cg, cx, cy, flbpi, nbi, isbpi, bbpi0,
-                    bbpin, on, nsealm + 1, va, &m);
+  return ww_xyp3_batch_mpi_buffers(igrid, rpar, nrpar, ipar, nipar, imaps, nimaps, tscal,
+                                   ntscal, dtg, mapsf, clats, sig, ecos, esin, dpdx, dpdy,
+                                   dqdx, dqdy, gsqrt, atrnx, atrny, mapx2, mapy2, mapaxy,
+                                   mapcxy, maptrn, mapsta, cg, cx, cy, flbpi, nbi, isbpi,
+                                   bbpi0, bbpin, on, va, nspec, nsealm, naproc, iaproc, poff,
+                                   rbuf, sbuf, nbuf, 0);
 }
 
 // ww_xyp3_mpi_pack: buf[J*NSEALM + K-1] = VA(ISPS(J+1), K), K = 1 .. NSEALM, read from the resident
@@ -1124,6 +1149,43 @@ int ww_xyp3_mpi_pack(int igrid, float* va, int nspec, int nsealm, const int* isp
 int ww_xyp3_mpi_unpack(int igrid, float* va, int nspec, int nsealm, const int* isps, int nisp,
                        const float* buf) {
   return xyp3_mpi_move(true, igrid, va, nspec, nsealm, isps, nisp, const_cast<float*>(buf));
+}
+
+int ww_xyp3_mpi_has_device(void) {
+  return std::is_same_v<Kokkos::DefaultExecutionSpace,
+#if defined(KOKKOS_ENABLE_CUDA)
+                        Kokkos::Cuda
+#else
+                        void
+#endif
+                        > ? 1 : 0;
+}
+
+int ww_xyp3_mpi_device_buffers(int capacity, void** send, void** recv) {
+  if (!ww_xyp3_mpi_has_device())
+    return fail(WW_KOKKOS_ERR_UNSUPPORTED, "XYP3 device MPI needs CUDA");
+  if (capacity < 0 || !send || !recv || !Kokkos::is_initialized())
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "XYP3 device MPI buffer request is invalid");
+  try {
+    std::lock_guard<std::mutex> guard(g_mutex);
+    auto& b = buffers<Kokkos::DefaultExecutionSpace::memory_space>();
+    grow(b.mpi_send, static_cast<size_t>(capacity), "xyp3.mpi.send");
+    grow(b.mpi_recv, static_cast<size_t>(capacity), "xyp3.mpi.recv");
+    *send = b.mpi_send.data();
+    *recv = b.mpi_recv.data();
+    return WW_KOKKOS_OK;
+  } catch (const std::exception& e) {
+    return fail(WW_KOKKOS_ERR_RUNTIME, e.what());
+  } catch (...) {
+    return fail(WW_KOKKOS_ERR_RUNTIME, "XYP3 device MPI allocation failed");
+  }
+}
+
+int ww_xyp3_mpi_move_buffer(int igrid, float* va, int nspec, int nsealm, const int* isps,
+                            int nisp, void* buf, int unpack, int device) {
+  if (device && !ww_xyp3_mpi_has_device())
+    return fail(WW_KOKKOS_ERR_UNSUPPORTED, "XYP3 device MPI needs CUDA");
+  return xyp3_mpi_move(unpack != 0, igrid, va, nspec, nsealm, isps, nisp, static_cast<float*>(buf), device != 0);
 }
 
 }  // extern "C"

@@ -1,0 +1,3 @@
+# W3SIC4 ice attenuation. The outer source integration stays in W3SRCE.
+PART IC4
+COUNT WW_KOKKOS_IC4_COUNT

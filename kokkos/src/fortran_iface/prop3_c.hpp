@@ -62,6 +62,24 @@ int ww_xyp3_batch_mpi(int igrid, const float* rpar, int nrpar, const int* ipar, 
                       int nspec, int nsealm, int naproc, int iaproc, const int* poff,
                       const float* rbuf, float* sbuf, int nbuf);
 
+/// Device variants share the existing layout. The buffers are owned by Kokkos
+/// and borrowed for a synchronous pack, MPI exchange, propagation and unpack.
+int ww_xyp3_mpi_has_device(void);
+int ww_xyp3_mpi_device_buffers(int capacity, void** send, void** recv);
+int ww_xyp3_mpi_move_buffer(int igrid, float* va, int nspec, int nsealm, const int* isps,
+                            int nisp, void* buf, int unpack, int device);
+int ww_xyp3_batch_mpi_buffers(int igrid, const float* rpar, int nrpar, const int* ipar, int nipar,
+                      const int* imaps, int nimaps, const float* tscal, int ntscal, float dtg,
+                      const int* mapsf, const float* clats, const float* sig, const float* ecos,
+                      const float* esin, const float* dpdx, const float* dpdy, const float* dqdx,
+                      const float* dqdy, const float* gsqrt, const float* atrnx,
+                      const float* atrny, const int* mapx2, const int* mapy2, const int* mapaxy,
+                      const int* mapcxy, const int* maptrn, const int* mapsta, const float* cg,
+                      const float* cx, const float* cy, int flbpi, int nbi, const int* isbpi,
+                      const float* bbpi0, const float* bbpin, const int* on, float* va,
+                      int nspec, int nsealm, int naproc, int iaproc, const int* poff,
+                      const void* rbuf, void* sbuf, int nbuf, int device);
+
 /// VA(isps[j], K), K = 1 .. nsealm, of the resident VA of grid igrid into buf[j*nsealm + K-1]
 /// (pack), or back (unpack): the components another rank owns, around the exchange.
 int ww_xyp3_mpi_pack(int igrid, float* va, int nspec, int nsealm, const int* isps, int nisp,

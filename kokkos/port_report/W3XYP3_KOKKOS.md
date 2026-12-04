@@ -154,3 +154,12 @@ left the unset run byte-identical, as the CPU never takes the team kernel unaske
 team-split loop skipping its last index, failed under `AUTO` too (`max|d|` 1.74 m). Neither was
 committed. Whether CUDA gives the CPU's bits is not known: nothing ran there ⚠. The regtest matrix
 did not run ⚠.
+
+## CUDA-aware MPI transport
+
+(v) The structured MPI hook uses the existing rank and component order
+for both the default host buffers and optional CUDA buffers. The host
+sends and receives device addresses through the MPI C shim when all
+grid ranks report CUDA-aware Open MPI support. See
+[the fork patch record](../src/fortran_iface/PATCH.md#41-cuda-aware-mpi-buffers-for-structured-xyp3).
+⚠ Transport parity and device execution have yet to be measured.

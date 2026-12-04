@@ -64,9 +64,19 @@ WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi \
 
 The CUDA run still asks for confirmation at the terminal. The executable
 built with CUDA initializes Kokkos even for its Fortran reference
-(`model/src/w3initmd.F90:750-755`), so both runs of that executable use the
+(`model/src/w3initmd.F90:753-772`), so both runs of that executable use the
 same GPU placement. The pure NOAA build uses the same MPI rank count on
 the CPU. ⚠ A supervised model run and the parity comparison are pending.
+
+A launcher that sets no per-rank environment still gets one device per
+node-local rank: `W3INIT` splits `MPI_COMM_WORLD` by shared memory and
+reports the node-local rank to the shim (`ww_kokkos_local_rank`, PATCH.md
+section 43). The device id is `WW_KOKKOS_DEVICE_ID` when set, else the
+node-local rank, else 0. A rank beyond the device count stops at
+initialization; give each rank a `CUDA_VISIBLE_DEVICES` entry or a
+`WW_KOKKOS_DEVICE_ID` as above. With `OMP_NUM_THREADS` unset, the Kokkos
+OpenMP pool of each rank is capped at the hardware threads divided by the
+node-local rank count; set `OMP_NUM_THREADS` to choose the count yourself.
 
 ## Which MetOcean WW3: 7.14
 
@@ -256,6 +266,19 @@ judged". The x86_64 differences above are therefore not a finding against chaceo
 - The temperature as model forcing (above).
 - `docs/ww3-manual/` still cites `model/src` lines at NOAA's `03adda91`, the fork's base. Those
   lines describe the fork and `--ww3-noaa`; they are not re-read at `92e2cf66` ⚠.
+
+## CUDA-aware XYP3 exchange
+
+Set `WW_KOKKOS_XYP3_DEVICE_MPI=1` on every rank to pass the structured
+XYP3 exchange buffers directly to CUDA-aware Open MPI. The run requires
+a CUDA-enabled Open MPI installation. The pinned shell reports CUDA
+support disabled (v, `ompi_info --parsable --all`). Set
+`WW3GPU_MPI_PREFIX` to a CUDA-aware Open MPI installation with
+`bin/mpirun`, `bin/mpicc` and `bin/mpifort`. The runner uses those
+wrappers to link and that launcher to run. Use wrappers compatible
+with the pinned C and Fortran compilers. The comparison command uses
+direct device exchange on its CUDA run only. ⚠ Direct device exchange
+has yet to be checked in a supervised WW3 run.
 
 ## Compare Kokkos CPU and CUDA
 

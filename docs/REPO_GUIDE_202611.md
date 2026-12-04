@@ -589,21 +589,27 @@ their data on the device and match the Fortran within the tolerances WW3's regte
 | id | combination | what it runs | in CI |
 |---|---|---|---|
 | h1 | `--ww3-gpu --cpu` | WW3 with the Kokkos DIA on OpenMP, against the Fortran DIA and pair to pair against `--ww3-noaa` (`ww3_ts1`) | **yes**: [`health.yml`](../.github/workflows/health.yml), on every pull request and on `main` |
-| h2 | `--ww3-gpu --gpu` | the same on CUDA | no: it needs a GPU and the owner supervising (AGENTS.md hard rule) |
+| h2 | `--ww3-gpu --gpu` | the same on CUDA | **by hand**: [`health-piabrota3.yml`](../.github/workflows/health-piabrota3.yml), dispatch-only and owner-only on the owner's self-hosted runner `piabrota3`, with the owner's standing yes (the repository variable `WW3GPU_GPU_CONFIRMED`, which only the owner can set) |
+| h3 | `--ww3-gpu --cpu`, `WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi` | the same under `DIST MPI`, two ranks, against the Fortran and pair to pair against `--ww3-noaa` | **by hand**: [`health-piabrota3.yml`](../.github/workflows/health-piabrota3.yml), dispatch-only and owner-only on `piabrota3` |
 | w3 | `--ww3-noaa --cpu` | NOAA's WW3 as written | inside h1, as its pair |
 | m3 | `--ww3 --cpu` | MetOcean's WW3 as written, the reference | no |
 | c1 | `--chaceon --cpu` | WW3 in Rust, against `--ww3` | no |
 | c2 | `--chaceon --gpu` | the same on a GPU | no: it exits 5, chaceon has no run on a real GPU yet |
 | w4 | `--ww4 --cpu` | WAVEWATCH IV | no: it exits 5 until WW4 has the parts |
 
-Only h1 is in CI, by the owner's word of 14 October 2026. Each ported routine has a report in
+h1 has been in CI by the owner's word of 14 October 2026; h2 and h3 joined by the owner's word
+of 4 December 2026, by hand only (dispatch, owner-only) on the owner's self-hosted runner
+`piabrota3`, the rule of `regtest-selected.yml`: a self-hosted job never runs a pull request's
+code, because GitHub runs a pull request's own workflow files. Each ported routine has a report in
 [`kokkos/port_report/`](../kokkos/port_report/README.md): what was ported, every benchmark, how it
 was regtested. The port has no tests of its own; WW3's regtests are its tests
 ([ADR-0010](../docs/ADRs.md#adr-0010)). The website draws its benchmarks.
 
 `--ww3-gpu` runs on the CPU (Kokkos OpenMP) by default, and is then compared pair to pair with
 `--ww3-noaa`. `just smoke-ww3-gpu gpu` runs CUDA, only with a human supervising: it asks at the terminal
-(AGENTS.md hard rule). An NVIDIA GPU whose driver does not answer stops it with exit 4 and the
+(AGENTS.md hard rule), unless the owner's standing yes, `WW3GPU_GPU_CONFIRMED=1`, is set; the
+health job h2 reads it from the repository variable of that name, which only the owner can set.
+An NVIDIA GPU whose driver does not answer stops it with exit 4 and the
 cause. On
 14 October 2026 both cases passed on OpenMP; the GPU run was not made yet. `--ww4` stops with
 exit 5 on both cases today: WW4's `develop` has the time loop and no source term or propagation

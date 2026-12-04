@@ -361,7 +361,7 @@ Two switches, both read at `ww_kokkos_init()`:
 | variable | effect |
 |---|---|
 | `WW_KOKKOS_SNL1=1` | `ww_snl1_enabled()` returns 1, so `W3KOKKOS_SETUP` sets `KOKKOS_SNL1` and the patched `W3SRCE` calls the port instead of `W3SNL1` |
-| `WW_KOKKOS_DEVICE_ID` | which GPU to use (default 0). It is an environment variable and not `MPI_Comm_rank()` on purpose: phase 1 links no MPI, so `ww_kokkos_init(comm_f)` accepts the communicator and ignores it |
+| `WW_KOKKOS_DEVICE_ID` | which GPU to use. When unset, the node-local rank Fortran reports through `ww_kokkos_local_rank` (PATCH.md section 43), else 0. The library links no MPI on purpose: `ww_kokkos_init(comm_f)` accepts the communicator and ignores it, and Fortran does the `MPI_COMM_SPLIT_TYPE` |
 
 `ww_snl1` is `void` because a Fortran `CALL` cannot read a return value; its status
 is `ww_snl1_last_error()`, and a caller that ignores it turns a failed launch into

@@ -1,7 +1,10 @@
 # The PDLIB block solver on Kokkos with its MPI hooks in Fortran (pdlib_shim.cpp), unit M6
-# of docs/plans/2026-11-01-002-mpi-kokkos-plan.md (PATCH.md section 39); opt-in, not under
-# WW_KOKKOS_ALL: it needs a W3_PDLIB build with W3_MPI.
+# of docs/plans/2026-11-01-002-mpi-kokkos-plan.md (PATCH.md section 39), and the PDLIB
+# explicit paths (pdlib_w3xypug, pdlib_explicit_block), unit M6b (PATCH.md section 42);
+# opt-in, not under WW_KOKKOS_ALL: it needs a W3_PDLIB build with W3_MPI.
 # Read by scripts/ww3-gpu.sh: PART <name> (WW_KOKKOS_<name>), COUNT <variable>, FILE <fork path>; PATCH.md section 9.
 PART PDLIB
 COUNT WW_KOKKOS_PDLIB_COUNT
 FILE model/src/w3wavemd.F90
+FILE model/src/w3parall.F90
+FILE model/src/w3profsmd_pdlib.F90

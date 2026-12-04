@@ -395,6 +395,11 @@ be regtested pair to pair to existing ww3 src."
   without one. Never work around it: no faked terminal, no `WW3GPU_IN_SHELL`, no
   `WW3GPU_GPU_CONFIRMED` (which the CUDA matrix's `setup:kokkos` and entries require), no piped
   answer. `--build-only` compiles for the GPU without running it and is allowed.
+  The one standing yes is the owner's own (2026-12-04): the job h2 of
+  `.github/workflows/health-piabrota3.yml`, dispatch-only and owner-only on the owner's
+  self-hosted runner `piabrota3`, reads `WW3GPU_GPU_CONFIRMED` from the repository variable of
+  that name, which only the owner can set; unset, the job exits 7 and nothing runs. An agent
+  never sets the variable, in a workflow, a script or an environment.
 - **The agents' regtest is `--ww3-gpu --cpu`** (the default; Kokkos on OpenMP). Its Kokkos run is
   compared pair to pair with `--ww3-noaa`, WW3 from the existing source built without the KOKKOS
   switch, by `nccmp-tol`, after the comparison with the Fortran DIA of the same executable. Run

@@ -2832,44 +2832,199 @@ device lambdas outside the generic host callback. The two kernels still move
 the same `VA(ISPS(J),K)` entries in the same buffer order (v, compared the
 two launch bodies in `prop3_shim.cpp`).
 
-## 41. Multi-GPU MPI rank binding and per-output `VA` sync under `MPI`, `ww3-gpu/m8-resident-mpi-outputs`
+## 41. CUDA-aware MPI buffers for structured XYP3
 
-Two remaining blockers for a full GPU-resident `DIST MPI` run (unit M8 of the
-[MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), plus the output-step
-whole-`VA` read left in `W3WAVE` under `W3_MPI`):
+(v) `W3KOKKOS_EXCH_INIT` duplicates the grid communicator and agrees on
+the transport before a time step. Set `WW_KOKKOS_XYP3_DEVICE_MPI=1` on
+every rank to request direct device buffers. Every grid rank must have
+the CUDA Kokkos backend and report CUDA support through Open MPI. A
+mixed request or a missing capability stops at initialization. The
+default uses the existing MPI exchange through host memory.
 
-1. **Node-local rank to GPU binding and per-rank thread budget (M8).** `W3INIT` now starts
-   Kokkos through `W3KOKKOS_INIT_RUNTIME` (`w3initmd.F90:755`, `w3kokkosmd.F90`). Under
-   `W3_MPI` it splits `MPI_COMM_WAVE` with `MPI_COMM_SPLIT_TYPE(..., MPI_COMM_TYPE_SHARED, ...)`,
-   reads the node-local rank and size, frees the temporary communicator, and calls
-   `ww_kokkos_init_rank(comm_f, local_rank, local_size)` (`snl1_shim.cpp`). On GPU backends,
-   `WW_KOKKOS_DEVICE_ID` still wins when set; otherwise `local_rank >= 0` selects
-   `local_rank % n_dev` from `cudaGetDeviceCount` (defaulting to 0). On OpenMP builds, when
-   `local_size > 1` and neither `OMP_NUM_THREADS` nor `KOKKOS_NUM_THREADS` is set, Kokkos
-   receives `max(1, hardware_concurrency / local_size)` threads (`PRODUCTION_READINESS` section 9).
-   `W3KOKKOS_REPORT` logs the selected GPU device id when `ww_kokkos_device_id() >= 0`.
-   `ww_kokkos_init(comm_f)` stays in the ABI and forwards to `ww_kokkos_init_rank(comm_f, -1, 1)`.
-   `ww_kokkos` moves to `0.19.0` and the fork requests `find_package(ww_kokkos 0.19 REQUIRED)`.
+(v) The buffer order and counts in `XYP3_MPI` are the same for both
+transports. The two buffers can serve both exchanges after the preceding
+requests finish. In device mode, Kokkos owns the buffers, and Fortran passes
+their addresses to the MPI C shim as opaque pointers. MPI receives first,
+then sends, then waits before any buffer is reused. The pack and propagation
+launches fence before MPI reads their output. The next launch starts after
+MPI completes the receives. W3SCAT's padded entries still use zero
+(`model/src/w3kokkos_prop3md.F90`, `XYP3_MPI`).
 
-2. **No blanket whole-`VA` host read on `W3_MPI` output steps.** `W3WAVE` previously called
-   `W3KOKKOS_VA_HOST_READ` unconditionally at the top of the output block under `W3_MPI`, copying
-   the whole spectrum to the host on every gridded, partition, point, track, or boundary output
-   step. That blanket call is removed (`w3wavemd.F90:2684-2689`), and each MPI output reader
-   syncs only what it needs:
-   - `W3CPRT` (`FLPART`) and `W3IOSF` (`J=6`) copy no `VA` when `KOKKOS_CPRT` is on.
-   - `W3OUTG` (`FLOUTG` / `FLOUTG2`) copies no `VA` when `KOKKOS_OUTG` is on; `IRQGO`/`IRQGO2`
-     send gridded fields, not `VA`.
-   - Point output (`FLOUT(2)`, `IRQPO1` `MPI_STARTALL`) calls `W3KOKKOS_IOPE_READ` when
-     `KOKKOS_IOPE .AND. .NOT. LPDLIB`, syncing only the interpolation corners this rank owns
-     (`w3initmd.F90:5652-5688`).
-   - Boundary output (`FLOUT(5)`, `IRQBP1` `MPI_STARTALL`) calls `W3KOKKOS_IOBC_READ`, whose new
-     `W3_MPI` branch syncs only the `ISBPO` columns this rank owns (`w3initmd.F90:5290-5305`).
-   - Track output (`J=3`, `W3IOTR`) enables `W3KOKKOS_IOTR_READ` under `W3_MPI` too
-     (`w3iotrmd.F90:253`, `:718`), syncing every masked `MAPFS(IY,IX) /= 0` column this rank owns
-     before `W3IOTR` section 4 sends or reads `A(1,1,JSEA)` (`w3iotrmd.F90:790-819`).
-   - Restarts (`FLOUT(4)` / `FLOUT(8)` `IRQRS` and `J=4` `W3IORS`) keep `W3KOKKOS_VA_HOST_READ`.
+ABI 0.19 adds the buffer entry points and retains the staged symbols.
+The MPI packing kernels are also in a templated function that NVCC
+can compile. This is the structured propagation unit of the
+[MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md).
+⚠ CUDA-aware MPI execution and runtime parity are pending.
+
+## 42. The PDLIB explicit paths on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6b-pdlib-rest`
+
+Unit M6b of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), on `713ce210`
+(the merged unit M6 at the section-39 pin): the wiring `af6c8669`, the compile fix `4fbe32fe`, and
+the restack onto main's pin `9c41cef1` (`be2aab18`, comment renumbering `013821bd`); the `WW3/`
+pin moves to `013821bd` on `ww3-gpu/m6b-pdlib-rest`. The two explicit propagation branches of
+`W3WAVE` on the unstructured grid now run their translations
+(`kokkos/src/ww_kokkos/pdlib_w3xypug.hpp`, `pdlib_explicit_block.hpp`) when
+`WW_KOKKOS_PDLIB=1`:
+
+- the per-component branch (`w3wavemd.F90:2012-2020`, `FLCX .or. FLCY` with neither
+  `FSTOTALIMP` nor `FSTOTALEXP`) loops `ISPEC` in `W3WAVE` as the Fortran does and calls
+  `W3KOKKOS_PDLIB_XYPUG` per component, which hands `PDLIB_W3XYPUG` (`w3profsmd_pdlib.F90:626-866`)
+  to `ww_pdlib_xypug`. The `FSN`/`FSPSI` schemes run their translations (`pdlib_fsn2.hpp`,
+  `pdlib_fspsi2.hpp`); the driver's `DSEC21` pair (:807-809), the schemes'
+  `MPI_ALLREDUCE(..., MPI_MIN, ...)` (:1062-1064, :1385-1386) and `PDLIB_exchange1DREAL(AC)`
+  (:1188, :1488) run as `bind(C)` hooks of `model/src/w3kokkos_pdlibmd.F90`, in the Fortran's
+  order, on the module buffer `KK_AC` that the kernels alias (no copy).
+- the block-explicit branch (`w3wavemd.F90:2049-2062`, `FSTOTALEXP`) calls
+  `W3KOKKOS_PDLIB_EXPL`, which computes the `RD1`/`RD2` dummies as
+  `PDLIB_W3XYPUG_BLOCK_EXPLICIT` does (:2873-2879) and hands `PDLIB_EXPLICIT_BLOCK`
+  (:6408-6685) to `ww_pdlib_expl_block`; its `MPI_ALLREDUCE` MIN (:6598-6600, `LCALC` only) and
+  both `PDLIB_exchange2DREAL(U)` (:6626, :6670) run as hooks, `U` on the module buffer `KK_U`.
+  `WAVNU3` (:6513) runs the translation `disp_wavnu3.hpp` out of line. The module arrays
+  `FLALL1-3`, `KELEM1-3`, `NM`, `DTSI` (:119-122) and `ITER` (:123) are aliased in place (they
+  gained the declaration-only `TARGET`, as the section-39 arrays did); `ITER(NK,NTH)` and
+  `CFLXYMAX` alias the W3ADATMD pointers.
+
+A new `ww_pdlib_explicit_setup` binds one grid's mesh and these arrays once, at the first
+explicit solver call; the per-`PDLIB_W3XYPUG`-call automatic arrays of the Fortran become
+per-grid persistent shim storage with the same explicit re-zeroing the translations do.
+`W3KOKKOS_PDLIB_SETUP`'s support check now decides per branch: the section-39 checks on the
+implicit branch; the block-explicit branch is supported on a `W3_PDLIB` build with `W3_MPI`
+without `WEIGHTS`, `NOCGTABLE` or `W3_MGP`; the per-component branch additionally requires
+`FSN` or `FSPSI` and refuses `FSFCT` (the translation bounds the `WII` loop to `min(NE,npa)`,
+a departure awaiting the owner, `port_report/PDLIB_W3XYPFSFCT2_KOKKOS.md`) and `FSNIMP` (the
+Fortran `STOP` at :837, which the Fortran still reaches). ⚠ With `LCALC` false the Fortran of
+`PDLIB_EXPLICIT_BLOCK` converts with stale heap `CGSIG` bytes and reads an undefined `DTMAXGL`
+and `REF1` `UOLD`, which no C++ reproduces (the port report); wired as translated, the kernel
+keeps its own last `LCALC` values. `FLSOU` with `B_JGS_LIMITER` (the refused `W3SPR4` per node
+under the block solver, section 39) stays refused: `W3SPR4` under `PDLIB` needs
+`srce_shim.cpp`/`srce_kernel.hpp`, owned by a concurrent session. The default stays the
+Fortran, `WW_KOKKOS_ALL` does not turn the part on (`parts.d/pdlib.txt`).
+
+**ABI.** `ww_kokkos` moves to `0.20.0` for the three entry points `ww_pdlib_explicit_setup`
+(`ipar` 14, `rpar` 1, the argument table in `pdlib_shim.cpp`), `ww_pdlib_xypug` (three Fortran
+callbacks) and `ww_pdlib_expl_block` (two); the fork asks `find_package(ww_kokkos 0.20)`.
+Entry points are only added, so every older fork branch still configures against the install.
+
+**Static parity** (ADR-0016, ⚠ no regtest yet): the arithmetic is the reviewed translations
+(`PDLIB_W3XYPUG_KOKKOS.md`, `PDLIB_EXPLICIT_BLOCK_KOKKOS.md`, `PDLIB_W3XYPFSN2_KOKKOS.md`,
+`PDLIB_W3XYPFSPSI2_KOKKOS.md`, `WAVNU3_KOKKOS.md`, the `-O3` GIMPLE/object comparisons of
+2026-10-16 under `switch_PDLIB` with and without `REF1`); the wiring adds none. The hooks run
+the Fortran's own statements (`PDLIB_exchange1DREAL`, `PDLIB_exchange2DREAL`,
+`MPI_ALLREDUCE` with `rtype`, `DSEC21`) verbatim in the call order of the translations; the
+`-O3` objects of `w3kokkos_pdlibmd.F90` under `switch_lab_pdlib` (GNU Fortran 16.2.0, the
+`--build-only` gate) show the `HK_*` bodies as direct calls into the same module procedures,
+with no new floating-point operation. The `regtested` column of every row this unit touches
+stays "no: postponed (ADR-0016)".
+
+**Built (v, 2026-12-04, this machine)**: `just kokkos-test serial-debug` and `just kokkos-test
+openmp-release` (11/11 each, `pdlib_shim.cpp.o` in both builds); `bash scripts/ww3-gpu.sh
+--ww3-gpu full --cpu --build-only` with `WW3GPU_SWITCH=switch_lab_pdlib`,
+`WW3GPU_SWITCH=switch_lab_mpi` and the default switch, each exit 0 with `w3kokkos_pdlibmd.F90`
+compiled and `ww3_shel` linked. `switches/switch_lab_pdlib` is committed in this unit, so
+the first gate is reproducible; section 39 ran it from an untracked file. The first
+`switch_lab_pdlib` run failed on two errors in `PDLIB_EXPL_BIND` (a missing `NSEALM` import,
+`C_ASSOCIATED` on `W3ADATMD` pointers); `013821bd` fixes them and the gate passed after it.
+
+**Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
+CUDA build or run.
+
+## 43. The node-local rank and the per-rank thread budget, `ww3-gpu/m8-local-rank`
+
+The in-process part of unit M8 of the
+[MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), on fork commit `41dccdfb`
+on `013821bd` (the section-42 pin); the `WW3/` pin moves to `41dccdfb`. The transport part of
+M8 is section 41, the launcher part is `scripts/ww3-gpu.sh` (PR #262); this unit is what a
+launcher that sets neither still needs.
+
+- **Fortran.** `W3INIT` (`model/src/w3initmd.F90:758-771`), in the existing 2.a.1 block
+  before `WW_KOKKOS_INIT`, under `W3_MPI`: `MPI_COMM_SPLIT_TYPE` of `MPI_COMM_WORLD` with
+  `MPI_COMM_TYPE_SHARED` (`use mpi_f08` was already there, `:461-463`), `MPI_COMM_RANK` and
+  `MPI_COMM_SIZE` of the result, `MPI_COMM_FREE`, then `CALL WW_KOKKOS_LOCAL_RANK`. A failed
+  split calls `EXTCDE ( 1 )`, as the init error does. `MPI_COMM_WORLD`, not `MPI_COMM_WAVE`:
+  under `ww3_multi` the wave communicator is per grid, and two grids' ranks on one node still
+  need distinct devices. `ww3_shel` calls `W3INIT` once (`ww3_shel.F90:1946`), `ww3_multi`
+  per grid (`wminitmd.F90:2433`, `:5529`), the same grid sequence on every rank, so the
+  collective is symmetric. `w3kokkosmd.F90` gains the `bind(C)` interface
+  `WW_KOKKOS_LOCAL_RANK ( RANK, NRANKS )`, two `INTEGER(C_INT), VALUE` arguments.
+- **C++.** `ww_kokkos_local_rank(int rank, int nranks)` in `snl1_shim.cpp` stores the pair
+  (default 0 of 1; an out-of-range pair is reported to stderr and ignored). In
+  `ww_kokkos_init`, on a device backend, `select_device_id()` takes `WW_KOKKOS_DEVICE_ID`
+  when set (the old parse and its warning unchanged), else the stored local rank, else 0. A
+  rank beyond the device count fails in `Kokkos::initialize` and is reported as
+  `WW_KOKKOS_ERR_RUNTIME`; the launcher then owes the rank a `CUDA_VISIBLE_DEVICES` entry or
+  a `WW_KOKKOS_DEVICE_ID`, as `scripts/ww3-gpu.sh` already gives it. On the OpenMP backend,
+  when `OMP_NUM_THREADS` is unset and the local size exceeds 1,
+  `settings.set_num_threads(max(1, hardware_concurrency / local_size))`
+  (`std::thread::hardware_concurrency`): the per-rank thread budget of
+  [PRODUCTION_READINESS section 9](../../../docs/PRODUCTION_READINESS_202610.md#9-openmp-inside-mpi-and-the-thread-budget),
+  applied in process. It caps the Kokkos pool only; WW3's own Fortran OpenMP regions keep
+  the environment's count, so the Fortran reference run of the same executable is unchanged.
+  The library still links no MPI: Fortran does the split, C++ never calls `MPI_Comm_rank`.
+
+**ABI.** `ww_kokkos` moves to `0.21.0` for the one entry point `ww_kokkos_local_rank`;
+`ww_kokkos_init`'s signature does not change, so every older fork branch still links (the
+section-42 rule). The fork asks `find_package(ww_kokkos 0.21)`.
+
+**Static parity** (ADR-0016, ⚠ no regtest yet): no translated statement changes. The wiring
+adds one MPI collective and one `bind(C)` call at initialization, before any spectrum exists;
+the device selection and the thread budget change where Kokkos runs, not what it computes.
+The thread budget cannot move a bit: the OpenMP backend's per-point and batch kernels keep
+their Fortran order per point at any pool size (the reductions are per point, AGENTS.md
+"Bit for bit"), and a Serial or CUDA build never reads it. No new host/device copy of `VA`
+or any part of it: the resident sync counts of section 26 are untouched.
+
+**Built** ⚠: not on the machine of this unit (no Fortran toolchain, no nvcc). The gates that
+ran here: the fork-guard diff replica against `WW3-noaa/` (exported at `03adda91`) clean with
+the new fork tree, `bash scripts/ww3-gpu.sh --self-test` ok, `bash scripts/ww3_base.sh
+--self-test` ok, `python3 scripts/port_score.py --write` then `--check` (only the C++ line
+count moved, 70325 to 70367; no row changed). CI's h1 (`--ww3-gpu smoke --cpu`, pair to pair
+with `--ww3-noaa`) is the CPU build and parity proof of this pin; the CUDA compile of
+`select_device_id` and the thread budget awaits the workstation's build sweep
+([log](../../../docs/log/2026-12-04-cuda-build-sweep.md)).
+
+**Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay on this
+machine, and any CUDA build or run.
+
+## 44. W3SIC4 ice attenuation from both source branches
+
+(v) When the build selects IC4, the `W3SRCE` calls in
+`model/src/w3srcemd.F90:1725,2624` resolve to `W3KOKKOS_SIC4`.
+Set `WW_KOKKOS_IC4=1` to run the point translation. The wrapper
+reads optional forcing at `(IX,IY)` only when the corresponding
+`INFLAGS2` entry is set, as in `model/src/w3sic4md.F90:511-527`.
+It supplies `SIG(0:NK+1)`, preserving the two endpoint bins.
+
+The point ABI returns `VSIC` and `VDIC` to the existing source
+integration. Methods 5 and 6 retain the Fortran diagnostic and
+exit when required parameters are missing. Mud conflicts, trace
+and diagnostic switches retain the Fortran path. ABI 0.22 adds
+`ww_ic4_point`. `WW_KOKKOS_IC4_COUNT=1` reports successful calls.
+
+⚠ This hook transfers one spectrum per device call. Runtime
+parity, CUDA execution and resident source batching are pending.
+
+## 45. Per-output `VA` sync under `MPI`, `ww3-gpu/m8-resident-mpi-outputs`
+
+Removes the blanket `W3KOKKOS_VA_HOST_READ` at the top of `W3WAVE`'s output block under `W3_MPI`
+(`w3wavemd.F90:2710-2714` at `0d80ab20`), which copied the entire spectrum to the host on every
+gridded, partition, point, track, or boundary output step. **No C ABI change**: `ww_kokkos` stays
+`0.22.0` (the M8 local-rank binding originally drafted on this branch landed in section 43 /
+PR #267). Each `W3_MPI` output reader now syncs only what it reads:
+
+- `W3CPRT` (`FLPART`) and `W3IOSF` (`J=6`) copy no `VA` when `KOKKOS_CPRT` is on.
+- `W3OUTG` (`FLOUTG` / `FLOUTG2`) copies no `VA` when `KOKKOS_OUTG` is on; `IRQGO`/`IRQGO2` send
+  gridded fields, not `VA`.
+- Point output (`FLOUT(2)`, `IRQPO1` `MPI_STARTALL`) calls `W3KOKKOS_IOPE_READ` when
+  `KOKKOS_IOPE .AND. .NOT. LPDLIB`, syncing only the interpolation corners this rank owns
+  (`w3initmd.F90:5652-5688`).
+- Boundary output (`FLOUT(5)`, `IRQBP1` `MPI_STARTALL`) calls `W3KOKKOS_IOBC_READ`, whose new
+  `W3_MPI` branch syncs only the `ISBPO` columns this rank owns (`w3initmd.F90:5290-5305`).
+- Track output (`J=3`, `W3IOTR`) enables `W3KOKKOS_IOTR_READ` under `W3_MPI` too
+  (`w3iotrmd.F90:253`, `:718`), syncing every masked `MAPFS(IY,IX) /= 0` column this rank owns
+  before `W3IOTR` section 4 sends or reads `A(1,1,JSEA)` (`w3iotrmd.F90:790-819`).
+- Restarts (`FLOUT(4)` / `FLOUT(8)` `IRQRS` and `J=4` `W3IORS`) keep `W3KOKKOS_VA_HOST_READ`.
 
 **A build without `KOKKOS` is unchanged.** Every new line is inside `#ifdef W3_KOKKOS`.
 
-**Not run** ⚠: multi-GPU execution, `DIST MPI` runtime parity replay, `WW_KOKKOS_VA_COUNT=1`
-byte counts before and after, and the WW3 regtest matrix (ADR-0016, ADR-0020).
+**Not run** ⚠: `DIST MPI` runtime parity replay, `WW_KOKKOS_VA_COUNT=1` byte counts before and
+after, CUDA build or run, and the WW3 regtest matrix (ADR-0016, ADR-0020).

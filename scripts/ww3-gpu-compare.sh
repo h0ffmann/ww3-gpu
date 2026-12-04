@@ -42,7 +42,11 @@ fi
 parts="${WW3GPU_COMPARE_PARTS:-resident}"
 runner="$root/scripts/ww3-gpu.sh"
 run() {
-  WW3GPU_RUNS="$runs" bash "$runner" --ww3-gpu "${case_args[@]}" "--$1" --kokkos "$parts" 2>&1 |
+  local -a env_args=("WW3GPU_RUNS=$runs")
+  if [ "$1" = cpu ]; then
+    env_args=(-u WW_KOKKOS_XYP3_DEVICE_MPI "${env_args[@]}")
+  fi
+  env "${env_args[@]}" bash "$runner" --ww3-gpu "${case_args[@]}" "--$1" --kokkos "$parts" 2>&1 |
     tee "$runs/$1.log"
 }
 run cpu
