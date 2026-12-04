@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every .claude/agents/*.md and .claude/skills/*/SKILL.md must carry parseable front matter.
+"""Every .claude/agents/*.md and .agents/skills/*/SKILL.md must carry parseable front matter.
 
 An unquoted YAML value containing ": " is read as a nested mapping, the file fails to load and the
 agent silently does not exist — which is how revisor-proposta was broken on 2026-09-16 by
@@ -10,7 +10,8 @@ import pathlib
 import sys
 
 CLAUDE = pathlib.Path(__file__).resolve().parents[1]
-DEFINITIONS = sorted(CLAUDE.glob("agents/*.md")) + sorted(CLAUDE.glob("skills/*/SKILL.md"))
+ROOT = CLAUDE.parent
+DEFINITIONS = sorted(CLAUDE.glob("agents/*.md")) + sorted((ROOT / ".agents").glob("skills/*/SKILL.md"))
 REQUIRED = ("name", "description")
 
 

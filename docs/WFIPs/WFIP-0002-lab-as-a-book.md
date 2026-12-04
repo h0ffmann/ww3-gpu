@@ -128,7 +128,7 @@ edition of the book is possible with it today and expensive to keep current; §1
 
 `just release` tags; `release.yml` and `weekly-release.yml` create the GitHub release with notes
 that open with `wfip.py status`; Zenodo archives the tagged source and mints a version DOI;
-Software Heritage archives the history `(v)` [`.claude/skills/release/SKILL.md`](../../.claude/skills/release/SKILL.md).
+Software Heritage archives the history `(v)` [`.agents/skills/release/SKILL.md`](../../.agents/skills/release/SKILL.md).
 Zenodo archives what GitHub's release carries, so a PDF attached to the release travels into the
 record ⚠ (Zenodo's GitHub integration archives the release's source archive; whether it also
 copies release assets was not checked).
@@ -157,7 +157,7 @@ done.
 |---|---|---|
 | I. Running the model | 00–08, as they are | `course/00`–`08`, `examples/`, `exercises/` |
 | II. Porting without changing the answer | 09–12 | `course/09`–`12`, `kokkos/`, `proof/`, `docs/BITWISE_PROOF_202610.md`, ADR-0001, ADR-0002 |
-| III. Agentic coding | 13; new 16 *How this lab is run*; new 17 *Evidence as a contract* | `course/13`, `AGENTS.md`, `docs/AGENTS_KOKKOS_202609.md`, `.claude/skills/`, `docs/WFIPs/`, `docs/log/`, `bench/results/`, `scripts/results.py` |
+| III. Agentic coding | 13; new 16 *How this lab is run*; new 17 *Evidence as a contract* | `course/13`, `AGENTS.md`, `docs/AGENTS_KOKKOS_202609.md`, `.agents/skills/`, `docs/WFIPs/`, `docs/log/`, `bench/results/`, `scripts/results.py` |
 | IV. Agentic research | new 18 *Plans an agent can be held to* | `docs/W3SDS4_TRITON_PLANO_202610.pt.md`, `docs/W3SDS4_TRITON_202610.md`, WFIP-0001, the `ww4-status` skill, PR #25 and #41 |
 | V. What comes next | 14, 15, the H100 plan as an appendix | `course/14`, `15`, `docs/KOKKOS_H100_PLAN_202609.md` |
 
@@ -284,7 +284,7 @@ None: it does not touch a kernel, a namelist or a measurement.
   (cited in `LEANPUB_202610.md`).
 - This repository at `main@5a4f3bf`: `pubs/README.md`, `pubs/book/defaults.yaml`,
   `scripts/build_pdf.sh`, `scripts/book_prep.py`, `.github/workflows/pubs.yml`, `release.yml`,
-  `weekly-release.yml`, `.claude/skills/release/SKILL.md`, `course/README.md`, `LICENSE`.
+  `weekly-release.yml`, `.agents/skills/release/SKILL.md`, `course/README.md`, `LICENSE`.
 
 ### Not checked
 

@@ -10,6 +10,6 @@
   {"query": "run the evals for eli5 and tune its description", "should_trigger": false},
   {"query": "install the code-review plugin", "should_trigger": false},
   {"query": "write a WFIP for a pt-BR edition of the book", "should_trigger": false},
-  {"query": "explain how the skills in .claude/skills get loaded", "should_trigger": false},
+  {"query": "explain how the skills in .agents/skills get loaded", "should_trigger": false},
   {"query": "add a lesson on the ST6 source-term package sourced from the WW3 manual", "should_trigger": false}
 ]

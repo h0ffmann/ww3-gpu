@@ -92,7 +92,7 @@ result-*
 
 # Spec Kit (github/spec-kit): `just specify init` regenerates these; only specs/ is ours and tracked
 .specify/
-.claude/skills/speckit-*/
+.agents/skills/speckit-*/
 
 # Vale packages, fetched by `vale sync` (scripts/vale.sh)
 .vale/styles/*

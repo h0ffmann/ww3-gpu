@@ -1,4 +1,4 @@
-# ASD-STE100: no phrasal verbs; each has a one-word verb (.claude/skills/ste/words.md).
+# ASD-STE100: no phrasal verbs; each has a one-word verb (.agents/skills/ste/words.md).
 extends: substitution
 message: "STE: use '%s' instead of the phrasal verb '%s'."
 level: warning

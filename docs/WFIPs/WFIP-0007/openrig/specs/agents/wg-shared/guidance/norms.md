@@ -11,7 +11,7 @@ them only through a pull request to piabrota/nix-os.
   `git -C ww3-gpu fetch`; never clone again by hand.
 - Before any change, read `ww3-gpu/.omp/AGENTS.md`, then `ww3-gpu/AGENTS.md`, which it imports.
   They bind you. omp loads `.omp/` only from its own working folder, which is this folder and not
-  the clone, so read them yourself. Read `ww3-gpu/.claude/skills/ww3-port/SKILL.md` and
+  the clone, so read them yourself. Read `ww3-gpu/.agents/skills/ww3-port/SKILL.md` and
   `ww3-gpu/.claude/commands/port-next.md` too: omp does not find them by itself here.
 - `ww3-gpu/WW3/`, `WW3-metocean-7.14/`, `chaceon/`, `WW4/` and `picasso/` are references. Read
   them. Never edit them. Fork work happens in `ww3-gpu/WW3/` on a branch `ww3-gpu/port-<slug>` and

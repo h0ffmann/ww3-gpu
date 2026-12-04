@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# archify — the Archify skill is a pinned submodule (vendor/archify), not a copy; .claude/skills/archify
+# archify — the Archify skill is a pinned submodule (vendor/archify), not a copy; .agents/skills/archify
 # is a symlink into it. Git cannot submodule a subdirectory and sparse-checkout is local state, so a
 # fresh clone runs `init` once (as picasso does, scripts/ww-lab-tool-setup.sh).
 #

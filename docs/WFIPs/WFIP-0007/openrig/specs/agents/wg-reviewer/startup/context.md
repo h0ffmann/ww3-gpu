@@ -4,7 +4,7 @@ Read these before you review anything:
 
 1. The norms in the `AGENTS.md` of your working folder: the box's, then ww3-gpu-port's.
 2. `ww3-gpu/.omp/AGENTS.md`, `ww3-gpu/AGENTS.md` ("Porting", "Bit for bit", "Resident spectrum").
-3. `ww3-gpu/.claude/skills/ww3-port/SKILL.md`.
+3. `ww3-gpu/.agents/skills/ww3-port/SKILL.md`.
 
 ## Limits of this box
 

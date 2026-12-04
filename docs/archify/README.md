@@ -2,7 +2,7 @@
 
 Every diagram of the repository, drawn with the `archify` skill (tt-a1i/archify v3.0.1, MIT); no
 diagram is Mermaid (AGENTS.md, "Figures"). The skill is the submodule `vendor/archify`, pinned and sparse, with
-`.claude/skills/archify` a symlink into it; nothing of it is copied here. Each page is one
+`.agents/skills/archify` a symlink into it; nothing of it is copied here. Each page is one
 standalone file with inline SVG, light and dark themes, and image export.
 
 A drawing is a figure only with its *How to read this figure* card under its picture, which carries the evidence and the `⚠` marks; every node and label traces to a file read, a WW3 fact cites `model/src/<file>.F90:<line>` at the pin, and a speed figure says "regtest pending" until WW3's regtests have run on its commit.

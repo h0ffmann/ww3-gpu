@@ -8,7 +8,7 @@ body:
       value: >-
         A WFIP is warranted for a new data path or forcing, a new program that runs the model, a
         port or a change to how one is validated, a measurement campaign, or a tool the lab will
-        rely on; not for a doc fix or a one-file tweak (`.claude/skills/wfip/SKILL.md`). Once
+        rely on; not for a doc fix or a one-file tweak (`.agents/skills/wfip/SKILL.md`). Once
         accepted here, `just wfip new <slug> --title "..." --deliverable D<n>` writes the WFIP.
   - type: textarea
     id: idea

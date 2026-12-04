@@ -33,6 +33,6 @@ WW3 source is copied into this repository. Their licence is WW3/LICENSE.md (LGPL
 WAVEWATCH III(R) is a trademark of the National Weather Service. This project is independent
 and is not affiliated with, sponsored by or endorsed by NOAA or the NWS.
 
-Other third-party material keeps its own licence: the vendored skills (.claude/skills/skills.lock),
+Other third-party material keeps its own licence: the vendored skills (.agents/skills/skills.lock),
 and the submodules picasso/, WW4/ and vendor/archify. Files of kokkos/tools/libm_bits/ reproduce algorithms of glibc (LGPL-2.1-or-later) and CORE-MATH
 (MIT); they are marked MIT today and that marking is not yet reviewed against those licences.

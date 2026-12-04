@@ -65,5 +65,5 @@ the notices led to, or alone with `Tested: just noaa-notices` when nothing did.
 
 ## Running it on a schedule
 
-The script needs no token, so a weekly Claude routine whose prompt is "/noaa-notices" works where
-the routine's network reaches weather.gov; a quiet week ends at step 1.
+The script needs no token, so a weekly scheduled job (cron or CI workflow) running `/noaa-notices`
+works where the network reaches weather.gov; a quiet week ends at step 1.

@@ -50,6 +50,6 @@ refactor with no behaviour change, or a one-file tweak: do those directly.
 - `just wfip status --since <previous tag>` prints the created and revised WFIPs with their
   status and DoD, the index and the coverage table, as Markdown with absolute links; the
   release skill pastes it into the release notes so the version's notes on GitHub and Zenodo
-  say what moved against the proposal (`.claude/skills/release/SKILL.md`).
+  say what moved against the proposal (`.agents/skills/release/SKILL.md`).
 - Weekly post or a note to a supervisor: the same output, read aloud; the "why" is in each
   WFIP's §2 and §9.

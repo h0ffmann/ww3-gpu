@@ -125,14 +125,14 @@ A mistake in a figure is as welcome as one in the text.
   repository: GitHub turns each one into a backlink on the upstream item. Describe what it contains
   at a fixed point instead: the code at a commit, the merge date, a release, a DOI
   (`AGENTS.md`, "Third-party issues and pull requests").
-- The third-party skills under `.claude/skills/` (`humanizer`, `humanizar`, `ponytail*`, `sharingan`) are pinned
-  in `.claude/skills/skills.lock`, and the audience paragraph each one carries (for `sharingan`,
+- The third-party skills under `.agents/skills/` (`humanizer`, `humanizar`, `ponytail*`, `sharingan`) are pinned
+  in `.agents/skills/skills.lock`, and the audience paragraph each one carries (for `sharingan`,
   also the paths that point at this repository's homes instead of marola's) is the
-  `.claude/skills/<name>.patch` the lock names, re-applied on every update. Edit the patch, not the
+  `.agents/skills/<name>.patch` the lock names, re-applied on every update. Edit the patch, not the
   copy. `sharingan` is the skill that does this for a new pattern: given a URL it fetches the unit
   pinned, reads the licence, maps each upstream concept to a home here and writes the lock entry
   and the patch. `skills-vendor check` (marola-devkit's `scripts/skills_vendor.py`, run as
-  `python3 skills_vendor.py check --lock .claude/skills/skills.lock`) verifies the copies;
+  `python3 skills_vendor.py check --lock .agents/skills/skills.lock`) verifies the copies;
   `.github/workflows/skills.yml` opens a weekly update PR, and `skills-vendor update <name>` does
   the same by hand.
 - A number a table quotes lives as a JSON record in `bench/results/` (machine, toolchain, commit,
@@ -209,7 +209,7 @@ creates one; `just wfip index` regenerates the index, coverage and graph in
 [`docs/WFIPs/README.md`](docs/WFIPs/README.md) from the files; `just wfip check` is the CI gate.
 Implementation is a separate PR that ticks the boxes. `just specify init` sets a clone up for
 GitHub's Spec Kit when a spec (`specs/<NNN-slug>/spec.md`) is worth writing; the
-[`wfip` skill](.claude/skills/wfip/SKILL.md) has the steps, and `just wfip status --since <tag>`
+[`wfip` skill](.agents/skills/wfip/SKILL.md) has the steps, and `just wfip status --since <tag>`
 prints what moved for the release notes.
 
 ## Is WW3 deterministic enough for bit for bit
@@ -283,10 +283,9 @@ from AGENTS.md.
 ## Working with Antigravity
 
 Google's Antigravity (the IDE, Antigravity 2.0 and the `agy` CLI) reads the root `AGENTS.md` as an
-always-on rule and workspace skills from `.agents/skills/<name>/SKILL.md` `(v)` 2026-10-09
+always-on rule and workspace skills directly from `.agents/skills/<name>/SKILL.md` `(v)` 2026-10-09
 ([rules](https://antigravity.google/docs/rules), [skills](https://antigravity.google/docs/skills)).
-`.agents/skills` is a symlink to `.claude/skills`, so both harnesses load the same `SKILL.md`
-files; edit the copy under `.claude/skills/`, never through the link. There is no `GEMINI.md`: it
+`.agents/skills/` is the canonical, vendor-agnostic skills directory. There is no `GEMINI.md`: it
 would take precedence over `AGENTS.md`. Antigravity workflows (`.agents/workflows/`) are not used,
 because Antigravity stops running them on 2026-10-19 in favour of skills `(v)` 2026-10-09
 ([workflows](https://antigravity.google/docs/ide/workflows/)). Gemini CLI stopped serving Google AI
@@ -335,7 +334,7 @@ session.
 | Claude Code input | What `omp` does with it | Source in `omp` |
 |---|---|---|
 | `CLAUDE.md`, `AGENTS.md` | shadowed at the root by [`.omp/AGENTS.md`](.omp/AGENTS.md), the native file (priority 100 against 10), which imports `AGENTS.md` whole with `@../AGENTS.md` and adds what differs in `omp` | `docs/context-files.md`, "Load order and shadowing", "`@` imports" |
-| `.claude/skills/*/SKILL.md` | loads, walking up from the working directory; the `.agents/skills` link resolves to the same files, which `omp` de-duplicates by real path | `src/discovery/claude.ts`, `docs/skills.md`, "Collision and duplicate handling" |
+| `.agents/skills/*/SKILL.md` | loads directly from the canonical vendor-agnostic skills directory | `src/discovery/agents.ts`, `docs/skills.md` |
 | `.claude/commands/*.md` | loads as slash commands, `$ARGUMENTS` included, from the working directory only | `docs/slash-command-internals.md`, "`claude` provider" |
 | `.claude/agents/*.md` | skipped on purpose (Claude's front matter is not `omp`'s); [`scripts/omp_sync.py`](scripts/omp_sync.py) writes `.omp/agents/` from them, without the `model` key | `docs/task-agent-discovery.md`, "Filesystem and plugin discovery" |
 | hooks in `.claude/settings.json` | not executed; [`.omp/extensions/ww3-gpu-hooks.ts`](.omp/extensions/ww3-gpu-hooks.ts) runs the same two scripts, `proposal-review.sh` on a `write` or `edit` result (`tool_result`, its `additionalContext`) and `proposal-review-stop.sh` on `session_stop` (exit 2 becomes `decision: "block"`) | `docs/extensions.md`, "Tool lifecycle", "Prompt and turn lifecycle" |

@@ -160,7 +160,7 @@ def gallery(figs: list[dict]) -> str:
         "illustrates. Each page carries a *How to read this figure* card under the diagram; the PDF",
         "and Word builds use the renders in [`mermaid/`](mermaid/), and",
         "[`mermaid/index.json`](mermaid/index.json) records the source hash and the pinned renderer",
-        "of each one. To add or change a figure, follow `.claude/skills/figure/SKILL.md`; `just figures`",
+        "of each one. To add or change a figure, follow `.agents/skills/figure/SKILL.md`; `just figures`",
         "re-renders and CI fails when a render no longer matches its source.",
         "",
         "Found something wrong in a figure? Each entry has a link that opens an issue for it.",
