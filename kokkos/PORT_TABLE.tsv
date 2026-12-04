@@ -94,7 +94,7 @@ priority	routine	ww3_file	self_pct	profile	state	claim	translated	wired	checkpoi
 86	wmupdtmd:wmupdt	model/src/wmupdtmd.F90	0.00	gfs	todo	—	no	no	—	no	—	—	none: ADR-0010	—
 87	wmupdtmd:wmupdv	model/src/wmupdtmd.F90	0.00	gfs	todo	—	no	no	—	no	—	—	none: ADR-0010	—
 88	wmwavemd:wmprnt	model/src/wmwavemd.F90	0.00	gfs	todo	—	no	no	—	no	—	—	none: ADR-0010	—
-89	wmwavemd:wmwave	model/src/wmwavemd.F90	0.00	gfs	todo	—	no	no	—	no	—	—	none: ADR-0010	—
+89	wmwavemd:wmwave	model/src/wmwavemd.F90:91-1758	0.00	gfs	claimed	goal/42-m7-multi-mpi	no	no	—	no	—	—	none: ADR-0010	—
 90	yowelementpool:belongto	model/src/yowelementpool.F90	0.00	pdlib	todo	—	no	no	—	no	—	—	none: ADR-0010	—
 91	yowexchangemodule:creatempitypes	model/src/yowexchangemodule.F90	0.00	pdlib	todo	—	no	no	—	no	—	—	none: ADR-0010	—
 92	yowexchangemodule:finalizeexchangemodule	model/src/yowexchangemodule.F90	0.00	pdlib	todo	—	no	no	—	no	—	—	none: ADR-0010	—
