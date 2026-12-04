@@ -2831,3 +2831,45 @@ The CUDA build of the MPI propagation shim also needs the pack and unpack
 device lambdas outside the generic host callback. The two kernels still move
 the same `VA(ISPS(J),K)` entries in the same buffer order (v, compared the
 two launch bodies in `prop3_shim.cpp`).
+
+## 41. Multi-GPU MPI rank binding and per-output `VA` sync under `MPI`, `ww3-gpu/m8-resident-mpi-outputs`
+
+Two remaining blockers for a full GPU-resident `DIST MPI` run (unit M8 of the
+[MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), plus the output-step
+whole-`VA` read left in `W3WAVE` under `W3_MPI`):
+
+1. **Node-local rank to GPU binding and per-rank thread budget (M8).** `W3INIT` now starts
+   Kokkos through `W3KOKKOS_INIT_RUNTIME` (`w3initmd.F90:755`, `w3kokkosmd.F90`). Under
+   `W3_MPI` it splits `MPI_COMM_WAVE` with `MPI_COMM_SPLIT_TYPE(..., MPI_COMM_TYPE_SHARED, ...)`,
+   reads the node-local rank and size, frees the temporary communicator, and calls
+   `ww_kokkos_init_rank(comm_f, local_rank, local_size)` (`snl1_shim.cpp`). On GPU backends,
+   `WW_KOKKOS_DEVICE_ID` still wins when set; otherwise `local_rank >= 0` selects
+   `local_rank % n_dev` from `cudaGetDeviceCount` (defaulting to 0). On OpenMP builds, when
+   `local_size > 1` and neither `OMP_NUM_THREADS` nor `KOKKOS_NUM_THREADS` is set, Kokkos
+   receives `max(1, hardware_concurrency / local_size)` threads (`PRODUCTION_READINESS` section 9).
+   `W3KOKKOS_REPORT` logs the selected GPU device id when `ww_kokkos_device_id() >= 0`.
+   `ww_kokkos_init(comm_f)` stays in the ABI and forwards to `ww_kokkos_init_rank(comm_f, -1, 1)`.
+   `ww_kokkos` moves to `0.19.0` and the fork requests `find_package(ww_kokkos 0.19 REQUIRED)`.
+
+2. **No blanket whole-`VA` host read on `W3_MPI` output steps.** `W3WAVE` previously called
+   `W3KOKKOS_VA_HOST_READ` unconditionally at the top of the output block under `W3_MPI`, copying
+   the whole spectrum to the host on every gridded, partition, point, track, or boundary output
+   step. That blanket call is removed (`w3wavemd.F90:2684-2689`), and each MPI output reader
+   syncs only what it needs:
+   - `W3CPRT` (`FLPART`) and `W3IOSF` (`J=6`) copy no `VA` when `KOKKOS_CPRT` is on.
+   - `W3OUTG` (`FLOUTG` / `FLOUTG2`) copies no `VA` when `KOKKOS_OUTG` is on; `IRQGO`/`IRQGO2`
+     send gridded fields, not `VA`.
+   - Point output (`FLOUT(2)`, `IRQPO1` `MPI_STARTALL`) calls `W3KOKKOS_IOPE_READ` when
+     `KOKKOS_IOPE .AND. .NOT. LPDLIB`, syncing only the interpolation corners this rank owns
+     (`w3initmd.F90:5652-5688`).
+   - Boundary output (`FLOUT(5)`, `IRQBP1` `MPI_STARTALL`) calls `W3KOKKOS_IOBC_READ`, whose new
+     `W3_MPI` branch syncs only the `ISBPO` columns this rank owns (`w3initmd.F90:5290-5305`).
+   - Track output (`J=3`, `W3IOTR`) enables `W3KOKKOS_IOTR_READ` under `W3_MPI` too
+     (`w3iotrmd.F90:253`, `:718`), syncing every masked `MAPFS(IY,IX) /= 0` column this rank owns
+     before `W3IOTR` section 4 sends or reads `A(1,1,JSEA)` (`w3iotrmd.F90:790-819`).
+   - Restarts (`FLOUT(4)` / `FLOUT(8)` `IRQRS` and `J=4` `W3IORS`) keep `W3KOKKOS_VA_HOST_READ`.
+
+**A build without `KOKKOS` is unchanged.** Every new line is inside `#ifdef W3_KOKKOS`.
+
+**Not run** ⚠: multi-GPU execution, `DIST MPI` runtime parity replay, `WW_KOKKOS_VA_COUNT=1`
+byte counts before and after, and the WW3 regtest matrix (ADR-0016, ADR-0020).

@@ -74,6 +74,24 @@ enum WwKokkosStatus {
 /// computed to stderr at process exit (one line per process).
 int ww_kokkos_init(int comm_f);
 
+/// MPI-aware runtime startup (unit M8, PATCH.md §41): `local_rank` is this
+/// rank's index within its node-local shared-memory communicator (from
+/// `MPI_COMM_SPLIT_TYPE(..., MPI_COMM_TYPE_SHARED, ...)` in Fortran, or `-1`
+/// when unknown), and `local_size` is the number of ranks on the node (`>= 1`).
+///
+/// Device selection on GPU backends: `WW_KOKKOS_DEVICE_ID` wins when set;
+/// otherwise, when `local_rank >= 0`, the shim queries the device count and
+/// binds `local_rank % num_devices` (falling back to 0). Thread budget on CPU
+/// OpenMP backends: when `local_size > 1` and neither `OMP_NUM_THREADS` nor
+/// `KOKKOS_NUM_THREADS` is set, the shim sets `num_threads = max(1, hw / local_size)`.
+/// Idempotent, and `ww_kokkos_init(comm_f)` forwards to
+/// `ww_kokkos_init_rank(comm_f, -1, 1)` so ABI <= 0.18 callers keep working.
+int ww_kokkos_init_rank(int comm_f, int local_rank, int local_size);
+
+/// Device id selected by `ww_kokkos_init_rank` / `ww_kokkos_init` on a GPU
+/// backend, or `-1` on a host-only build or before initialization.
+int ww_kokkos_device_id(void);
+
 /// Release the shim's device buffers and tables, and shut Kokkos down **only if
 /// ww_kokkos_init() started it**. Safe to call when nothing was initialised, and
 /// safe to call twice. After it returns, ww_snl1() reports

@@ -34,6 +34,7 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -42,7 +43,12 @@
 #include <map>
 #include <new>
 #include <string>
+#include <thread>
 #include <utility>
+
+#if defined(KOKKOS_ENABLE_CUDA)
+#include <cuda_runtime_api.h>
+#endif
 
 #include "ww_kokkos/real.hpp"
 #include "ww_kokkos/snl1_config.hpp"
@@ -90,6 +96,7 @@ std::map<int, Ctx>& contexts() {
 }
 
 std::atomic<int> g_last_error{WW_KOKKOS_OK};
+int g_device_id = -1;              ///< selected GPU device id, or -1 on CPU-only / uninitialised
 bool g_we_started_kokkos = false;  ///< only then may we finalize it
 bool g_runtime_ready = false;      ///< ww_kokkos_init() completed
 bool g_hook_pushed = false;
@@ -126,20 +133,37 @@ bool env_is_one(const char* name) {
 }
 
 #if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
-/// WW_KOKKOS_DEVICE_ID, or 0 if unset or unparsable. See ww_kokkos_c.hpp for why
-/// this is an environment variable and not MPI_Comm_rank(). Only compiled on a
-/// backend that has a device to select; on Serial/OpenMP there is nothing to pick.
-int device_id_from_env() {
+/// Select the GPU device id for this process (MPI plan M8, PATCH.md §41):
+/// `WW_KOKKOS_DEVICE_ID` wins when set and non-empty; otherwise `local_rank >= 0`
+/// wraps across the visible device count (`local_rank % n_dev`), defaulting to 0.
+int select_device_id(int local_rank) {
   const char* v = std::getenv("WW_KOKKOS_DEVICE_ID");
-  if (v == nullptr || *v == '\0') return 0;
-  char* end = nullptr;
-  const long id = std::strtol(v, &end, 10);
-  if (end == v || *end != '\0' || id < 0 || id > 65535) {
-    std::fprintf(stderr, "ww_kokkos: WW_KOKKOS_DEVICE_ID='%s' is not a device id; using 0\n",
-                 v);
-    return 0;
+  if (v != nullptr && *v != '\0') {
+    char* end = nullptr;
+    const long id = std::strtol(v, &end, 10);
+    if (end == v || *end != '\0' || id < 0 || id > 65535) {
+      std::fprintf(stderr, "ww_kokkos: WW_KOKKOS_DEVICE_ID='%s' is not a device id; using 0\n",
+                   v);
+      return 0;
+    }
+    return static_cast<int>(id);
   }
-  return static_cast<int>(id);
+  if (local_rank >= 0) {
+#if defined(KOKKOS_ENABLE_CUDA)
+    int n_dev = 0;
+    if (cudaGetDeviceCount(&n_dev) == cudaSuccess && n_dev > 0) {
+      return local_rank % n_dev;
+    }
+#endif
+  }
+  return 0;
+}
+#endif
+
+#if defined(KOKKOS_ENABLE_OPENMP)
+bool env_nonempty(const char* name) {
+  const char* v = std::getenv(name);
+  return v != nullptr && *v != '\0';
 }
 #endif
 
@@ -194,8 +218,12 @@ bool ww::snl1::grid_state(int igrid, Config& c, Tables& t, RealView1D& sig) {
 extern "C" {
 
 int ww_kokkos_init(int comm_f) {
-  // Phase 1 links no MPI; the communicator is accepted and ignored on purpose,
-  // so that phase 2 can honour it without changing this ABI.
+  return ww_kokkos_init_rank(comm_f, -1, 1);
+}
+
+int ww_kokkos_init_rank(int comm_f, int local_rank, int local_size) {
+  // The Fortran caller splits its communicator with MPI_COMM_SPLIT_TYPE and
+  // passes node-local rank and size here so libww_kokkos stays MPI-free.
   (void)comm_f;
   try {
     if (Kokkos::is_finalized()) {
@@ -205,7 +233,24 @@ int ww_kokkos_init(int comm_f) {
     if (!Kokkos::is_initialized()) {
       Kokkos::InitializationSettings settings;
 #if defined(KOKKOS_ENABLE_CUDA) || defined(KOKKOS_ENABLE_HIP) || defined(KOKKOS_ENABLE_SYCL)
-      settings.set_device_id(device_id_from_env());
+      g_device_id = select_device_id(local_rank);
+      settings.set_device_id(g_device_id);
+#else
+      (void)local_rank;
+      g_device_id = -1;
+#endif
+#if defined(KOKKOS_ENABLE_OPENMP)
+      // PRODUCTION_READINESS §9: divide hardware threads across node-local MPI
+      // ranks when the caller did not pin OMP_NUM_THREADS or KOKKOS_NUM_THREADS.
+      if (local_size > 1 && !env_nonempty("OMP_NUM_THREADS") &&
+          !env_nonempty("KOKKOS_NUM_THREADS")) {
+        const unsigned hw = std::thread::hardware_concurrency();
+        if (hw > 0) {
+          settings.set_num_threads(std::max(1, static_cast<int>(hw) / local_size));
+        }
+      }
+#else
+      (void)local_size;
 #endif
       Kokkos::initialize(settings);
       g_we_started_kokkos = true;
@@ -231,10 +276,12 @@ int ww_kokkos_init(int comm_f) {
     set_error(WW_KOKKOS_ERR_RUNTIME, e.what());
     return WW_KOKKOS_ERR_RUNTIME;
   } catch (...) {
-    set_error(WW_KOKKOS_ERR_RUNTIME, "ww_kokkos_init: unknown exception");
+    set_error(WW_KOKKOS_ERR_RUNTIME, "ww_kokkos_init_rank: unknown exception");
     return WW_KOKKOS_ERR_RUNTIME;
   }
 }
+
+int ww_kokkos_device_id(void) { return g_device_id; }
 
 void ww_kokkos_finalize(void) {
   try {
