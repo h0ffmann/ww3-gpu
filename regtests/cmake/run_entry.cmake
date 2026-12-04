@@ -297,6 +297,49 @@ if(ran STREQUAL "yes")
       endif()
     endif()
   endif()
+  # port_banner: the wiring announces itself on standard output with lines that start
+  # with two spaces and "Kokkos " (the enabled lines of w3initmd.F90:785 ff. and the
+  # parts line of W3KOKKOS_REPORT), so a Fortran/Kokkos pair differs in them by design
+  # while two Fortran runs agree and the ww3_self excuse cannot apply. A fort.* text
+  # unit whose every differing line is such a banner line is the port reporting, not
+  # the model differing: it leaves the test_comp count and is listed in the entry's
+  # .test_comp.banner.log. Nothing else is excused: a model field, a NetCDF or a
+  # restart that differs still fails the entry, and the banner lines themselves are
+  # kept in the pair diff logs. A change to a comparison gate, so human-reviewed
+  # (AGENTS.md, "Bit for bit", "Never cheat a regtest tool").
+  set(banner "")
+  foreach(l IN LISTS port)
+    string(REGEX REPLACE "^Warning: (.*) is different$" "\\1" bf "${l}")
+    if(NOT bf STREQUAL l AND bf MATCHES "^fort\\.[0-9]+$")
+      execute_process(COMMAND diff "${WW3GPU_STAGE}/${TEST}/work_F_${N}/${bf}"
+                               "${WW3GPU_STAGE}/${TEST}/work_K_${N}/${bf}"
+                      OUTPUT_VARIABLE bd ERROR_QUIET
+                      OUTPUT_STRIP_TRAILING_WHITESPACE)
+      string(REGEX REPLACE "\n" ";" bl "${bd}")
+      set(only_banner TRUE)
+      set(nbl 0)
+      foreach(dl IN LISTS bl)
+        if(dl MATCHES "^[<>] ")
+          math(EXPR nbl "${nbl} + 1")
+          string(SUBSTRING "${dl}" 2 -1 txt)
+          if(NOT txt MATCHES "^  Kokkos ")
+            set(only_banner FALSE)
+          endif()
+        elseif(NOT dl MATCHES "^[0-9]+(,[0-9]+)?[acd][0-9]+" AND NOT dl MATCHES "^---$")
+          set(only_banner FALSE)
+        endif()
+      endforeach()
+      if(only_banner AND nbl GREATER 0)
+        list(APPEND banner "${bf}")
+        list(REMOVE_ITEM port "${l}")
+      endif()
+    endif()
+  endforeach()
+  list(LENGTH banner nbanner)
+  file(WRITE "${log}.test_comp.banner.log" "")
+  foreach(bf IN LISTS banner)
+    file(APPEND "${log}.test_comp.banner.log" "${bf}\n")
+  endforeach()
   list(LENGTH port nport)
   set(tc "${nport}/${FK_N}")
   file(WRITE "${log}.test_comp.port.log" "")
@@ -347,7 +390,7 @@ execute_process(COMMAND date +%s OUTPUT_VARIABLE t1 OUTPUT_STRIP_TRAILING_WHITES
 math(EXPR wall "${t1} - ${t0}")
 set(row "${N}\t${TEST}\t${swname}\t${built}\t${ran}\t${klog}\t${tc}\t${nv}\t${judged}\t${wall}\t${spectra}\t${self}\t${OPTS}")
 file(WRITE "${rowf}" "${row}\n")
-message(STATUS "entry ${N} ${TEST} ${swname}: built=${built} ran=${ran} kokkos_log=${klog} test.comp=${tc} nccmp-tol=${nv} kokkos_spectra=${spectra} ww3_self=${self}; logs ${log}.*")
+message(STATUS "entry ${N} ${TEST} ${swname}: built=${built} ran=${ran} kokkos_log=${klog} test.comp=${tc} nccmp-tol=${nv} kokkos_spectra=${spectra} ww3_self=${self} port_banner=${nbanner}; logs ${log}.*")
 ww3gpu_row_verdict(why "${row}" "${WW3GPU_STRICT}")
 if(NOT why STREQUAL "")
   message(FATAL_ERROR "entry ${N} ${TEST} ${swname} fails: ${why}")
