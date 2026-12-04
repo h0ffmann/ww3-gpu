@@ -59,8 +59,9 @@
 # --cpu is the default everywhere. --gpu exists for --ww3-gpu (Kokkos on CUDA) and --chaceon:
 # WW3's Fortran and WW4 have no GPU path here, so --ww3 --gpu and --ww4 --gpu are refused (exit 64).
 # Hard rule (AGENTS.md): --ww3-gpu --gpu runs only under a human's supervision. It asks for a
-# confirmation typed at a terminal and refuses without one (exit 7); --build-only compiles for
-# the GPU without running and needs none. --ww3-gpu --cpu is the agents' regtest: its Kokkos run is
+# confirmation typed at a terminal and refuses without one (exit 7), unless the owner's standing
+# yes, WW3GPU_GPU_CONFIRMED=1, is set (the health job's repository variable, owner 2026-12-04);
+# --build-only compiles for the GPU without running and needs none. --ww3-gpu --cpu is the agents' regtest: its Kokkos run is
 # compared pair to pair with --ww3-noaa, pure NOAA WW3 at the fork's base; --ww3-gpu --gpu runs
 # --ww3-noaa on the CPU too and ends with the three ww3_shel wall times (--ww3-noaa, the Kokkos
 # run, the Fortran run of the same executable) and their ratio, one run each; --repeat N then runs
@@ -471,7 +472,7 @@ if [ "$mode" = self-test ]; then
   if command -v ncgen >/dev/null; then bash "$root/scripts/coast_case.sh" --self-test >/dev/null || exit 1; fi
   # Without a terminal --ww3-gpu --gpu never runs: 7 (no supervisor) or 4 (no driver), before any
   # build; with prebuilt programs (the Docker image, CPU only) it is refused outright, 64.
-  "${BASH_SOURCE[0]}" --ww3-gpu smoke --gpu </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
+  WW3GPU_GPU_CONFIRMED='' "${BASH_SOURCE[0]}" --ww3-gpu smoke --gpu </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
   ok="4|7"; [ -z "${WW3GPU_PREBUILT:-}" ] || ok="64"
   [[ "$rc" =~ ^($ok)$ ]] || { echo "ww3-gpu: --ww3-gpu --gpu without a terminal gave exit $rc" >&2; exit 1; }
   # The six runtimes' flags: --cceon is --chaceon, whose --gpu and triangular grids stop with 5
@@ -695,16 +696,22 @@ elif [ "$mode" = ww4 ] && [ -z "${WW3GPU_IN_SHELL:-}" ] && [ -z "$build_only" ];
 fi
 
 # Hard rule: --ww3-gpu --gpu runs only with a human watching. Asked once, before the toolchain.
+# WW3GPU_GPU_CONFIRMED=1 is the owner's standing yes for the health job on their own runner
+# (the repository variable of .github/workflows/health.yml, the owner 2026-12-04); an agent
+# never sets it (AGENTS.md, "Running on the GPU").
 if [ "$device" = gpu ] && [ -z "$build_only" ] && [ -z "${WW3GPU_IN_SHELL:-}" ]; then
   nvidia-smi -L >/dev/null 2>&1 || { gpu_doctor; exit 4; }
-  if [ ! -t 0 ]; then
+  if [ "${WW3GPU_GPU_CONFIRMED:-}" = 1 ]; then
+    echo "ww3-gpu: --ww3-gpu $case_name --gpu confirmed by WW3GPU_GPU_CONFIRMED=1, the owner's standing yes" >&2
+  elif [ ! -t 0 ]; then
     echo "ww3-gpu: --ww3-gpu --gpu runs only under a human's supervision (AGENTS.md hard rule): run it at a terminal" >&2
     exit 7
+  else
+    printf 'ww3-gpu: --ww3-gpu %s --gpu runs the Kokkos port on %s. Are you supervising this run? Type yes: ' \
+      "$case_name" "${mpi_cuda_devices:-$dev_name}" >&2
+    read -r answer
+    [ "$answer" = yes ] || { echo "ww3-gpu: not confirmed; nothing ran" >&2; exit 7; }
   fi
-  printf 'ww3-gpu: --ww3-gpu %s --gpu runs the Kokkos port on %s. Are you supervising this run? Type yes: ' \
-    "$case_name" "${mpi_cuda_devices:-$dev_name}" >&2
-  read -r answer
-  [ "$answer" = yes ] || { echo "ww3-gpu: not confirmed; nothing ran" >&2; exit 7; }
 fi
 
 # Enter the pinned toolchain once, then continue inside it (not with prebuilt programs).

@@ -1,0 +1,118 @@
+# health-piabrota3 — h2 and h3, the owner's combinations of scripts/ww3-gpu.sh on the owner's
+# host piabrota3 (the owner, 2026-12-04: "--cpu with MPI and ww3-gpu --gpu smoke, running on
+# piabrota3, host linux subscribed via GHA"). h2 is the CUDA smoke, h3 the MPI CPU smoke at two
+# ranks; both compare pair to pair with --ww3-noaa as h1 does. h1 stays in health.yml, on
+# GitHub-hosted runners, on every pull request.
+#
+# Self-hosted, so by hand only, the rule of regtest-selected.yml: this file never gains a push,
+# pull_request, pull_request_target, schedule or workflow_call trigger, its runs-on stays a
+# literal, and scripts/runner.sh check-workflows (ci.yml, lint job) fails when either changes.
+# That check covers this repository's workflows only, not one a fork's pull request adds, so
+# register the runner ephemerally just before a dispatch (on piabrota3:
+# WW3GPU_RUNNER_LABELS=piabrota3 WW3GPU_RUNNER_NAME=ww3-gpu-piabrota3 scripts/runner.sh register),
+# one job, then it unregisters itself; and keep the repository's Actions setting "Approval for
+# running fork pull request workflows" at "Require approval for all external contributors".
+#
+# h2's GPU confirmation is the owner's standing yes (AGENTS.md, "Running on the GPU", the owner
+# 2026-12-04): the repository variable WW3GPU_GPU_CONFIRMED, which only the owner can set.
+# Unset, scripts/ww3-gpu.sh exits 7 before any build and nothing runs.
+name: health-piabrota3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-piabrota3
+  cancel-in-progress: false
+
+jobs:
+  h2:
+    name: h2 (--ww3-gpu --gpu, smoke)
+    # Only by hand, only the owner, only on this repository; github.actor stays the first actor
+    # on a re-run, github.triggering_actor is who pressed the button, so both must be the owner.
+    if: github.repository == 'h0ffmann/ww3-gpu' && github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: [self-hosted, linux, piabrota3]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: The toolchain on the runner's PATH
+        run: |
+          for t in nix git; do command -v "$t" >/dev/null || { echo "::error::$t is not on the runner's PATH"; exit 3; }; done
+          bash scripts/runner.sh check-workflows
+
+      # As health.yml: https, not the ssh URLs of .gitmodules, and the pinned SHA when a topic
+      # branch does not carry it.
+      - name: Fetch the pratico toolchain and the WW3 fork at their pinned commits
+        run: |
+          for sm in picasso WW3; do
+            depth=""; [ "$sm" != picasso ] && depth="--depth 1"
+            # shellcheck disable=SC2086
+            git -c url.https://github.com/.insteadOf=git@github.com: \
+              submodule update --init --no-recommend-shallow $depth "$sm" || {
+              sha=$(git ls-tree HEAD "$sm" | awk '{print $3}')
+              git -C "$sm" -c url.https://github.com/.insteadOf=git@github.com: fetch $depth origin "$sha"
+              git -C "$sm" checkout -q "$sha"
+            }
+          done
+
+      - name: h2 — WW3 with the Kokkos port on CUDA, against the Fortran and --ww3-noaa
+        env:
+          WW3GPU_GPU_CONFIRMED: ${{ vars.WW3GPU_GPU_CONFIRMED }}
+        run: bash scripts/ww3-gpu.sh --ww3-gpu smoke --gpu
+
+      - name: Keep the run logs and the comparison
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: health-h2-${{ github.run_id }}
+          path: build/runs/
+          if-no-files-found: warn
+          retention-days: 30
+
+  h3:
+    name: h3 (--ww3-gpu --cpu, smoke, MPI 2 ranks)
+    if: github.repository == 'h0ffmann/ww3-gpu' && github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: [self-hosted, linux, piabrota3]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: The toolchain on the runner's PATH
+        run: |
+          for t in nix git; do command -v "$t" >/dev/null || { echo "::error::$t is not on the runner's PATH"; exit 3; }; done
+          bash scripts/runner.sh check-workflows
+
+      - name: Fetch the pratico toolchain and the WW3 fork at their pinned commits
+        run: |
+          for sm in picasso WW3; do
+            depth=""; [ "$sm" != picasso ] && depth="--depth 1"
+            # shellcheck disable=SC2086
+            git -c url.https://github.com/.insteadOf=git@github.com: \
+              submodule update --init --no-recommend-shallow $depth "$sm" || {
+              sha=$(git ls-tree HEAD "$sm" | awk '{print $3}')
+              git -C "$sm" -c url.https://github.com/.insteadOf=git@github.com: fetch $depth origin "$sha"
+              git -C "$sm" checkout -q "$sha"
+            }
+          done
+
+      - name: h3 — WW3 with the Kokkos port under MPI on the CPU, against the Fortran and --ww3-noaa
+        run: WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi bash scripts/ww3-gpu.sh --ww3-gpu smoke --cpu
+
+      - name: Keep the run logs and the comparison
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: health-h3-${{ github.run_id }}
+          path: build/runs/
+          if-no-files-found: warn
+          retention-days: 30
