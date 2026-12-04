@@ -18,8 +18,8 @@ if(WW_KOKKOS_BUILD_TESTS)
 else()
   set(ww_languages CXX)
 endif()
-# 0.16 adds the separate ww_srce_ref1 entry point; the existing ww_srce ABI remains intact.
-project(ww3_gpu_kokkos VERSION 0.16.0 LANGUAGES ${ww_languages})
+# 0.17 adds the resident REF1 batch entry point.
+project(ww3_gpu_kokkos VERSION 0.17.0 LANGUAGES ${ww_languages})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

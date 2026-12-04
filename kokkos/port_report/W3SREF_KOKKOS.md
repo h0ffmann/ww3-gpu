@@ -1,9 +1,7 @@
 # W3SREF_KOKKOS
 
-**Status:** translated and wired through the phase-1 per-point `W3SRCE` Kokkos call for non-PDLIB
-`W3_REF1` builds (2026-12-04). The Kokkos and WW3 source compiled; no WW3 run, regtest, parity
-replay or GPU execution was performed. The previously recorded arithmetic comparison remains
-static evidence only.
+**Status:** wired through the resident `W3SRCE` batch for non-PDLIB `W3_REF1` builds.
+Runtime parity and GPU execution are pending ⚠.
 
 Reflection of wave energy by shorelines, unresolved islands and icebergs (switch `REF1`), a
 source term `W3SRCE` calls per sea point (`w3srcemd.F90:2311-2313`, `A = SPEC`, `DT = DTG`,
@@ -16,7 +14,7 @@ source term `W3SRCE` calls per sea point (`w3srcemd.F90:2311-2313`, `A = SPEC`, 
 | WW3 routine | `W3SREF`, `model/src/w3ref1md.F90:111-670` at NOAA-EMC/WW3 `03adda91`, as `switches/switch_lab_shrd` with `REF0` replaced by `REF1` compiles it; the `IG1` pass is not compiled there and not ported |
 | Kokkos code | [`../src/ww_kokkos/srce_ref1.hpp`](../src/ww_kokkos/srce_ref1.hpp), the device function `w3sref_point` |
 | C shim | `ww_srce_ref1_init` caches `SIG(0:NK+1)` and grid parameters; `ww_srce_ref1` receives point inputs |
-| Fortran hook | `W3KOKKOS_SRCE` in `w3kokkosmd.F90`, called from `w3wavemd.F90`; REF1 switches use the per-point path, with the resident batch excluded |
+| Fortran hook | `W3KOKKOS_SRCE` in `w3kokkosmd.F90`, called from `w3wavemd.F90`; the resident batch calls `ww_srce_batch_ref1_va` |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch A, issue #42 |
 
 ## Arithmetic
@@ -61,6 +59,16 @@ physics source files were not edited.
 
 `W3_PDLIB` and `W3_IG1` remain unsupported. ⚠ A successful compile does not establish runtime
 parity; the WW3 regtests, CPU replay and CUDA run remain pending.
+
+## Resident MPI batch
+
+(v) `W3KOKKOS_SRCE_BATCH` packs REF1 inputs in local `JSEA` order, using
+`INIT_GET_ISEA` for the grid arrays. The launch updates the same resident `VA`
+columns as the other source terms. W3SREF uses `CLATS(MAPFS(IY,IX))` for the
+regular grid and `SI(IX)` for non-PDLIB unstructured grids
+(`model/src/w3ref1md.F90:271-293`). The reflection code and its order in
+`W3SRCE` are the same for the point and batch calls. See
+[the fork patch record](../src/fortran_iface/PATCH.md#38-ref1-in-the-resident-source-batch).
 
 ## Benchmarks
 

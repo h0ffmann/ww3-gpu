@@ -118,9 +118,9 @@ struct State {
   int done;
 };
 
-/// Reals of per-point work (no allocation in a kernel): 20 arrays of NSPEC
+/// Reals of per-point work (no allocation in a kernel): 18 arrays of NSPEC
 /// (DAM, WN2, VSLN, VSIN, VDIN, VSNL, VDNL, VSDS, VDDS, VSBT, VDBT, VS, VD,
-/// VSDB, VDDB, SPECINIT, SPEC2, BRLAMBDA), DIRF(NTH), WNF(NK), CBETA(NK), and
+/// VSDB, VDDB, SPECINIT, SPEC2, BRLAMBDA), VREF(NSPEC) under REF1, DIRF(NTH), WNF(NK), CBETA(NK), and
 /// the largest of the ST4 routines' work (and W3FLD2's, with FLD2).
 inline int srce_work_reals(const Params& p, const st4::Params& q) {
   int st4w = st4::sds4_work_reals(q);
@@ -129,7 +129,7 @@ inline int srce_work_reals(const Params& p, const st4::Params& q) {
   // W3FLD2 runs after the last ST4 call of the point, in the same slice.
   if (p.fld2 && ww::fld2::work_reals(p.nth, p.nktmax) > st4w)
     st4w = ww::fld2::work_reals(p.nth, p.nktmax);
-  return 20 * p.nspec + p.nth + 2 * p.nk + st4w;
+  return (18 + p.ref1) * p.nspec + p.nth + 2 * p.nk + st4w;
 }
 /// Ints: LLWS(NSPEC) and the largest of the ST4 routines' int work.
 inline int srce_work_ints(const Params& p, const st4::Params& q) {
@@ -197,7 +197,7 @@ struct SrcePoint {
     spec2 = specinit + nspec;
     brlambda = spec2 + nspec;
     vref = brlambda + nspec;
-    dirf = vref + nspec;
+    dirf = vref + (p.ref1 ? nspec : 0);
     wnf = dirf + nth;
     cbeta = wnf + nk;
     st4w = cbeta + nk;
