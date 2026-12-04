@@ -380,7 +380,7 @@ if [ "$mode" = ww3-gpu ] && [ -n "${KOKKOS_NUM_THREADS:-}" ]; then
   echo "ww3-gpu: KOKKOS_NUM_THREADS acts on the Kokkos run only; unset it (OMP_NUM_THREADS sets both)" >&2; exit 64
 fi
 if [ "$mode" = self-test ]; then
-  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH CUDA_VISIBLE_DEVICES # the cases below set their own
+  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH WW3GPU_MPI_PREFIX CUDA_VISIBLE_DEVICES # the cases below set their own
   out="$("${BASH_SOURCE[0]}" --help 2>&1 || true)"
   if ! grep -q -- "--ww3" <<<"$out" || ! grep -q -- "--ww3-gpu" <<<"$out" || ! grep -q -- "--ww4" <<<"$out"; then echo "ww3-gpu: help text lost" >&2; exit 1; fi
   if "${BASH_SOURCE[0]}" --bogus >/dev/null 2>&1; then echo "ww3-gpu: accepted a bad argument" >&2; exit 1; fi
@@ -630,6 +630,19 @@ if grep -qw OMPG "$switch_path"; then
 else
   base_desc="CPU, one thread"
 fi
+mpi_prefix="${WW3GPU_MPI_PREFIX:-}"
+mpi_run=mpirun
+if [ -n "$mpi_prefix" ]; then
+  if [ -n "$pre" ] || ! grep -qw MPI "$switch_path" ||
+     [ ! -x "$mpi_prefix/bin/mpirun" ] || [ ! -x "$mpi_prefix/bin/mpicc" ] ||
+     [ ! -x "$mpi_prefix/bin/mpifort" ]; then
+    echo "ww3-gpu: WW3GPU_MPI_PREFIX needs an MPI source build and an installation with mpirun, mpicc and mpifort" >&2
+    exit 64
+  fi
+  mpi_prefix="$(cd "$mpi_prefix" && pwd -P)"
+  export WW3GPU_MPI_PREFIX="$mpi_prefix"
+  mpi_run="$mpi_prefix/bin/mpirun"
+fi
 launch=()
 mpi_cuda_devices=""
 if [ -n "${WW3GPU_MPI_RANKS:-}" ]; then
@@ -639,7 +652,7 @@ if [ -n "${WW3GPU_MPI_RANKS:-}" ]; then
     || { echo "ww3-gpu: WW3GPU_MPI_RANKS needs an MPI switch, and $lab_switch has none" >&2; exit 64; }
   [ "$mode" != ww4 ] && [ "$mode" != chaceon ] && [ -z "$pre" ] \
     || { echo "ww3-gpu: WW3GPU_MPI_RANKS needs --ww3, --ww3-noaa or --ww3-gpu from source" >&2; exit 64; }
-  launch=(mpirun -n "$WW3GPU_MPI_RANKS" --bind-to none)
+  launch=("$mpi_run" -n "$WW3GPU_MPI_RANKS" --bind-to none)
   if [ "$device" = gpu ]; then
     # Validate before supervision or toolchain setup. CUDA can silently truncate an invalid list.
     # Build-only does not need any visible devices.
@@ -818,7 +831,7 @@ else
   # a newer NOAA commit, with WW3_BASE left behind, would compare two versions of WW3's physics.
   # Plus every wiring unit's own module (model/src/w3kokkos_<unit>md.F90, matched below) and the
   # fork files a unit's parent hook edits (its FILE lines in parts.d).
-  kokkos_patch=(model/src/CMakeLists.txt model/src/cmake/switches.json model/src/w3initmd.F90
+  kokkos_patch=(model/src/CMakeLists.txt model/src/w3kokkos_cuda_mpi.c model/src/cmake/switches.json model/src/w3initmd.F90
                 model/src/w3kokkosmd.F90 model/src/w3srcemd.F90 model/src/w3wavemd.F90
                 "${unit_files[@]}")
   if [ "$mode" = ww3-noaa ] && [ -f "$fork/model/src/w3kokkosmd.F90" ]; then
@@ -855,12 +868,13 @@ else
   # cache links the new libraries against the old glibc. Each build directory keeps the toolchain
   # it was configured with and is rebuilt from scratch when that changes.
   toolchain="$(readlink -f "$(command -v gfortran)") $(readlink -f "$(command -v c++)") ${CMAKE_PREFIX_PATH:-}"
-  fresh_for_toolchain() { # <dir under build/ or kokkos/build/>
-    if [ -d "$1" ] && [ "$(cat "$1/toolchain" 2>/dev/null)" != "$toolchain" ]; then
+  fresh_for_toolchain() { # <dir under build/ or kokkos/build/> [MPI prefix]
+    local key="$toolchain${2:+ MPI=$2}"
+    if [ -d "$1" ] && [ "$(cat "$1/toolchain" 2>/dev/null)" != "$key" ]; then
       [[ "$1" == "$root/build/"* || "$1" == "$root/kokkos/build/"* ]] && rm -rf -- "$1"
     fi
     mkdir -p "$1"
-    printf '%s\n' "$toolchain" > "$1/toolchain"
+    printf '%s\n' "$key" > "$1/toolchain"
   }
 
   # --- the Kokkos package (--ww3-gpu), and nccmp-tol, which every --ww3-gpu verdict needs ----------
@@ -888,7 +902,7 @@ else
     ww3-noaa) bdir="$root/build/ww3-noaa" ;;
     *) bdir="$root/build/ww3-gpu-$backend" ;;
   esac
-  fresh_for_toolchain "$bdir"
+  fresh_for_toolchain "$bdir" "$mpi_prefix"
   switch_file="$bdir/switch"
   # build/ww3 was built from WW3-noaa/ before --ww3 moved to MetOcean's WW3: a new source needs a fresh configure.
   if [ "$(cat "$bdir/source" 2>/dev/null)" != "$ww3" ]; then
@@ -913,6 +927,9 @@ else
       args+=(-DWW_KOKKOS=ON -DCMAKE_PREFIX_PATH="$kprefix;${CMAKE_PREFIX_PATH:-}")
       # Kokkos' CUDA package wants the compiler it was built with.
       [ "$backend" = cuda ] && args+=(-DCMAKE_CXX_COMPILER=nvcc_wrapper)
+    fi
+    if [ -n "$mpi_prefix" ]; then
+      args+=("-DMPI_C_COMPILER=$mpi_prefix/bin/mpicc" "-DMPI_Fortran_COMPILER=$mpi_prefix/bin/mpifort")
     fi
     # chaceon's reference is built with contraction off (chaceon/docker/Dockerfile.reference).
     [ -z "$chaceon_ref" ] || args+=(-DCMAKE_Fortran_FLAGS=-ffp-contract=off)
@@ -1297,7 +1314,7 @@ else
       printf 'cpu\t%s\nthreads\t%s\ngpu\t%s\ndriver\t%s\n' "$cpu_name" "$(nproc)" "$gpu_model" "$driver"
       printf 'toolchain\t%s\nkokkos\t%s\n' "$tool" "$kver"
       printf 'commit\t%s\nww3_commit\t%s\ndirty\t%s\ndate\t%s\n' "$c_gpu" "$c_ww3" "$dirty" "$(date -u +%F)"
-      printf 'command\t%s\n' "${mpi_cuda_devices:+CUDA_VISIBLE_DEVICES=$mpi_cuda_devices }${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
+      printf 'command\t%s\n' "${WW_KOKKOS_XYP3_DEVICE_MPI:+WW_KOKKOS_XYP3_DEVICE_MPI=$WW_KOKKOS_XYP3_DEVICE_MPI }${mpi_cuda_devices:+CUDA_VISIBLE_DEVICES=$mpi_cuda_devices }${mpi_prefix:+WW3GPU_MPI_PREFIX=$mpi_prefix }${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
     } > "$perf"
     echo ">> perf summary: $perf (python3 scripts/results.py record $perf writes the bench/results/ record)"
   fi

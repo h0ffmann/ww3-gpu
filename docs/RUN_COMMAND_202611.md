@@ -257,6 +257,19 @@ judged". The x86_64 differences above are therefore not a finding against chaceo
 - `docs/ww3-manual/` still cites `model/src` lines at NOAA's `03adda91`, the fork's base. Those
   lines describe the fork and `--ww3-noaa`; they are not re-read at `92e2cf66` ⚠.
 
+## CUDA-aware XYP3 exchange
+
+Set `WW_KOKKOS_XYP3_DEVICE_MPI=1` on every rank to pass the structured
+XYP3 exchange buffers directly to CUDA-aware Open MPI. The run requires
+a CUDA-enabled Open MPI installation. The pinned shell reports CUDA
+support disabled (v, `ompi_info --parsable --all`). Set
+`WW3GPU_MPI_PREFIX` to a CUDA-aware Open MPI installation with
+`bin/mpirun`, `bin/mpicc` and `bin/mpifort`. The runner uses those
+wrappers to link and that launcher to run. Use wrappers compatible
+with the pinned C and Fortran compilers. The comparison command uses
+direct device exchange on its CUDA run only. ⚠ Direct device exchange
+has yet to be checked in a supervised WW3 run.
+
 ## Compare Kokkos CPU and CUDA
 
 `just compare-ww3-gpu` runs the smoke case on both backends with the same
