@@ -19,7 +19,7 @@ else()
   set(ww_languages CXX)
 endif()
 # 0.15 extends ww_outg_va with the W3_DIST rank map; the 0.14 packet remains accepted.
-project(ww3_gpu_kokkos VERSION 0.15.0 LANGUAGES ${ww_languages})
+project(ww3_gpu_kokkos VERSION 0.16.0 LANGUAGES ${ww_languages})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

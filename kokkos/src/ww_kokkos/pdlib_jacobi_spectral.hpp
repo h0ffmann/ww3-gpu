@@ -59,9 +59,11 @@ struct JacSpecConfig {
 template <class MemSpace>
 struct JacSpecArrays {
   using memory_space = MemSpace;
-  using W2 = Kokkos::View<Real**, Kokkos::LayoutLeft, MemSpace>;
+  using W2 = Kokkos::View<Real**, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
   /// PDLIB_I_DIAG(npa) (yownodepool.F90:85): 1-based CSR position of row IP's diagonal.
-  Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace> i_diag;
+  Kokkos::View<const int*, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> i_diag;
   /// ASPAR_JAC(NSPEC, PDLIB_NNZ), REAL (w3profsmd_pdlib.F90:114, :7589).
   W2 aspar_jac;
   /// CAS_SIG(NSPEC, NSEAL) (:115, :7600): allocated and written only for FreqShiftMethod 1.
@@ -78,16 +80,12 @@ struct JacSpecArrays {
 template <class MemSpace>
 struct JacSpecWork {
   using memory_space = MemSpace;
-  using W2 = Kokkos::View<Real**, Kokkos::LayoutLeft, MemSpace>;
+  // Unmanaged so the shim can hand one column range of its buffers to one chunk of nodes
+  // (pdlib_shim.cpp); the buffers outlive every call. No arithmetic changes.
+  using W2 = Kokkos::View<Real**, Kokkos::LayoutLeft, MemSpace,
+                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
   W2 dmm;      ///< DMM(0:NK2) of node IP: dmm(k, ip-1) = DMM(k), (NK2+1, np)
   W2 dwni_m2;  ///< DWNI_M2(NK) of node IP: (NK, np)
-
-  static JacSpecWork allocate(int nk, int nk2, int np) {
-    JacSpecWork w;
-    w.dmm = W2("jspec_dmm", nk2 + 1, np);
-    w.dwni_m2 = W2("jspec_dwni_m2", nk, np);
-    return w;
-  }
 };
 
 /// CALCARRAY_JACOBI_SPECTRAL_1(DTG), :4413-4557, one thread per node: each writes only its

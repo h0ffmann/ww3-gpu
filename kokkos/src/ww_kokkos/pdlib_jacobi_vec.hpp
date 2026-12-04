@@ -35,10 +35,12 @@ template <class MemSpace>
 struct JacobiVecMesh {
   using memory_space = MemSpace;
   /// PDLIB_TRIA03(ne) (yownodepool.F90:80): one third of each element's area.
-  Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace> tria03;
+  Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> tria03;
   /// PDLIB_POSI(3,COUNT_MAX) (yownodepool.F90:85): CSR positions K (1-based) in row IP of
   /// the node and of the next and previous corner of its J-th element. posi(k-1, J-1).
-  Kokkos::View<const int**, Kokkos::LayoutLeft, MemSpace> posi;
+  Kokkos::View<const int**, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> posi;
 };
 
 /// Per-call input (W3ADATMD, W3WDATMD, W3IDATMD, module flags, dummy args).
@@ -52,12 +54,16 @@ struct JacobiVecIn {
   Real facx = 0;        ///< FACX
   Real facy = 0;        ///< FACY
   /// CG(0:NK+1,0:NSEA), REAL (w3adatmd.F90:1325): cg(IK, IP_glob), bases kept.
-  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace> cg;
+  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> cg;
   /// CX(0:NSEA), CY(0:NSEA), REAL (w3adatmd.F90:1008): cx(IP_glob).
-  Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace> cx;
-  Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace> cy;
+  Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> cx;
+  Kokkos::View<const Real*, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> cy;
   /// VA(NSPEC,0:NSEALM) (w3wdatmd.F90:491): va(ISP-1, IP), IP the local node 1..np.
-  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace> va;
+  Kokkos::View<const Real**, Kokkos::LayoutLeft, MemSpace,
+               Kokkos::MemoryTraits<Kokkos::Unmanaged>> va;
 };
 
 /// CXY(2,NPA), KP(3,NE), DELTAL(3,NE) (:3646-3654) with a third extent, the ISP per pass

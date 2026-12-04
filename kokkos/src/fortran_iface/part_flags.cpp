@@ -90,7 +90,7 @@ void print_fallbacks() {
 constexpr const char* kOptInOnly[] = {"WW_KOKKOS_XYP1", "WW_KOKKOS_KTP1", "WW_KOKKOS_XYP2",
                                       "WW_KOKKOS_KTP2", "WW_KOKKOS_XYPUG", "WW_KOKKOS_XYP3",
                                       "WW_KOKKOS_KTP3", "WW_KOKKOS_OUTG", "WW_KOKKOS_IOPE",
-                                      "WW_KOKKOS_UPDV", "WW_KOKKOS_CPRT",
+                                      "WW_KOKKOS_UPDV", "WW_KOKKOS_CPRT", "WW_KOKKOS_PDLIB",
                                       "WW_KOKKOS_ST4_TABLES"};
 }  // namespace
 
