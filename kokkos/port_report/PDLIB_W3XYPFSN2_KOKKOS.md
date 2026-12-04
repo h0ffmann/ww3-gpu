@@ -1,8 +1,13 @@
 # PDLIB_W3XYPFSN2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim, the MPI callables
-and the `PDLIB_W3XYPUG` hunk first.
+**Status:** ported, wired (unit M6b of
+[docs/plans/2026-11-01-002-mpi-kokkos-plan.md](../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md)).
+WW3 at the fork branch `ww3-gpu/m6b-pdlib-rest` calls it behind `WW_KOKKOS_PDLIB`
+(opt-in, [PATCH.md section 40](../src/fortran_iface/PATCH.md)); the build gates ran, no model
+run and no regtest (ADR-0016).
+Call site: reached through `ww_pdlib_xypug`, called at `w3wavemd.F90:2014` at fork
+`4fbe32fe` (`model/src/w3kokkos_pdlibmd.F90:591-602`).
+
 
 Explicit advection of one spectral component on the unstructured grid by the N scheme
 (fluctuation splitting), with its CFL sub-stepping, called through `PDLIB_W3XYPUG` under `PDLIB`.
@@ -13,7 +18,7 @@ Explicit advection of one spectral component on the unstructured grid by the N s
 |---|---|
 | WW3 routine | `PDLIB_W3XYPFSN2`, `model/src/w3profsmd_pdlib.F90:868-1200` at NOAA-EMC/WW3 `03adda91`, as `WW3/regtests/ww3_tp2.17/input/switch_PDLIB` compiles it |
 | Kokkos code | [`../src/ww_kokkos/pdlib_fsn2.hpp`](../src/ww_kokkos/pdlib_fsn2.hpp) (stages and the driver `w3xypfsn2`) and the shared mesh struct [`../src/ww_kokkos/pdlib_params.hpp`](../src/ww_kokkos/pdlib_params.hpp) |
-| C shim | none yet; the driver takes the MPI `ALLREDUCE(MIN)` (`:1063`, only with `LCALC`) and `PDLIB_exchange1DREAL` (`:1188`, after each sub-step) as host callables, outside every kernel |
+| C shim | run through `ww_pdlib_xypug` (`kokkos/src/fortran_iface/pdlib_shim.cpp`, unit M6b); the driver takes the MPI `ALLREDUCE(MIN)` (`:1063`, only with `LCALC`) and `PDLIB_exchange1DREAL` (`:1188`, after each sub-step) as host callables, outside every kernel |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch A, issue #42 |
 
 ## Arithmetic
@@ -53,7 +58,8 @@ GIMPLE and assembly by the translator and by a fresh reviewer, 2026-10-16.
   `ww3_tp2.17/input_deep/switch_PDLIB`, and by a second fresh review. `IOBPDR` is filled but never
   read, so it is not translated. With `kRef1 = false` the kernels are the reviewed ones, token for
   token (the diff re-indents them inside `if constexpr`).
-- ⚠ That the shim passes `REFPARS(3)` of the right grid is not checked (no shim yet).
+- (v) The shim passes `REFPARS(3)` of the bound grid: `RPAR(1)` of the M6b setup packet
+  is filled from `REFPARS(3)` in `PDLIB_EXPL_BIND` (w3kokkos_pdlibmd.F90).
 
 ## Benchmarks
 
@@ -61,5 +67,9 @@ None. No timing without parity (`AGENTS.md`).
 
 ## How it was regtested
 
-Not yet, and nothing was run. The explicit scheme does not run on `ww3_tp2.17` grid c, the
-profiled case (implicit), so its share of NOAA's run time is not measured ⚠.
+Wired 2026-12-04 (unit M6b): `just kokkos-test serial-debug` and `openmp-release` build the
+shim; the fork built with `WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full
+--cpu --build-only`. No model run, no regtest (ADR-0016).
+
+The explicit scheme does not run on `ww3_tp2.17` grid c, the profiled case (implicit), so its
+share of NOAA's run time is not measured ⚠.

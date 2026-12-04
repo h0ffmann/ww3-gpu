@@ -1,7 +1,11 @@
 # WAVNU3_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status:** ported, wired (unit M6b of
+[docs/plans/2026-11-01-002-mpi-kokkos-plan.md](../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md)).
+Called out of line by `pdlib_explicit_block` in `kokkos/src/fortran_iface/pdlib_shim.cpp`
+behind `WW_KOKKOS_PDLIB` (opt-in, PATCH.md section 40, fork branch `ww3-gpu/m6b-pdlib-rest`);
+reached at `w3wavemd.F90:2057` -> `W3KOKKOS_PDLIB_EXPL` (`model/src/w3kokkos_pdlibmd.F90:607-629`)
+at fork `4fbe32fe`; no model run and no regtest (ADR-0016).
 
 Wavenumber and group velocity from frequency and depth by an explicit approximation, the one
 `PDLIB` builds use in place of `WAVNU1`.
@@ -12,7 +16,7 @@ Wavenumber and group velocity from frequency and depth by an explicit approximat
 |---|---|
 | WW3 routine | `WAVNU3`, `model/src/w3dispmd.F90:348-454` at NOAA-EMC/WW3 `03adda91`; no `#ifdef` inside. Called only under `W3_PDLIB`: `W3INIT` (`w3initmd.F90:1415,1429`), `W3ULEV` (`w3updtmd.F90:2361,2378`), `PDLIB_EXPLICIT_BLOCK` (`w3profsmd_pdlib.F90:6513`); its call in `W3SNL3` (`w3snl3md.F90:398`) needs `NL3` with `PDLIB`, in no switch file |
 | Kokkos code | [`../src/ww_kokkos/disp_wavnu3.hpp`](../src/ww_kokkos/disp_wavnu3.hpp), `wavnu3(si, h, k, cg)`, on `disp_distab.hpp`'s constants and `tanhf`/`sinhf` wrappers |
-| C shim | none yet |
+| C shim | called in the M6b shim (`pdlib_explicit_block.hpp:157`, the :6513 site) |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch B, issue #42 |
 
 ## Arithmetic
@@ -34,4 +38,5 @@ None. No timing without parity (`AGENTS.md`).
 
 ## How it was regtested
 
-Not yet, and nothing was run.
+Wired 2026-12-04 (unit M6b): the build gates compiled it, no model run, no regtest
+(ADR-0016).

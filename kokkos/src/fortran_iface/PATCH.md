@@ -2806,3 +2806,74 @@ statement of any Fortran routine changed).
 
 **Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
 CUDA build or run.
+
+## 40. The PDLIB explicit paths on Kokkos behind `WW_KOKKOS_PDLIB`, `ww3-gpu/m6b-pdlib-rest`
+
+Unit M6b of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md), two commits on
+`713ce210` (the merged unit M6 at the section-39 pin): the wiring `af6c8669` and the compile
+fix `4fbe32fe`; the `WW3/` pin moves to `4fbe32fe` on `ww3-gpu/m6b-pdlib-rest`. The two explicit propagation branches of
+`W3WAVE` on the unstructured grid now run their translations
+(`kokkos/src/ww_kokkos/pdlib_w3xypug.hpp`, `pdlib_explicit_block.hpp`) when
+`WW_KOKKOS_PDLIB=1`:
+
+- the per-component branch (`w3wavemd.F90:2012-2020`, `FLCX .or. FLCY` with neither
+  `FSTOTALIMP` nor `FSTOTALEXP`) loops `ISPEC` in `W3WAVE` as the Fortran does and calls
+  `W3KOKKOS_PDLIB_XYPUG` per component, which hands `PDLIB_W3XYPUG` (`w3profsmd_pdlib.F90:626-866`)
+  to `ww_pdlib_xypug`. The `FSN`/`FSPSI` schemes run their translations (`pdlib_fsn2.hpp`,
+  `pdlib_fspsi2.hpp`); the driver's `DSEC21` pair (:807-809), the schemes'
+  `MPI_ALLREDUCE(..., MPI_MIN, ...)` (:1062-1064, :1385-1386) and `PDLIB_exchange1DREAL(AC)`
+  (:1188, :1488) run as `bind(C)` hooks of `model/src/w3kokkos_pdlibmd.F90`, in the Fortran's
+  order, on the module buffer `KK_AC` that the kernels alias (no copy).
+- the block-explicit branch (`w3wavemd.F90:2049-2062`, `FSTOTALEXP`) calls
+  `W3KOKKOS_PDLIB_EXPL`, which computes the `RD1`/`RD2` dummies as
+  `PDLIB_W3XYPUG_BLOCK_EXPLICIT` does (:2873-2879) and hands `PDLIB_EXPLICIT_BLOCK`
+  (:6408-6685) to `ww_pdlib_expl_block`; its `MPI_ALLREDUCE` MIN (:6598-6600, `LCALC` only) and
+  both `PDLIB_exchange2DREAL(U)` (:6626, :6670) run as hooks, `U` on the module buffer `KK_U`.
+  `WAVNU3` (:6513) runs the translation `disp_wavnu3.hpp` out of line. The module arrays
+  `FLALL1-3`, `KELEM1-3`, `NM`, `DTSI` (:119-122) and `ITER` (:123) are aliased in place (they
+  gained the declaration-only `TARGET`, as the section-39 arrays did); `ITER(NK,NTH)` and
+  `CFLXYMAX` alias the W3ADATMD pointers.
+
+A new `ww_pdlib_explicit_setup` binds one grid's mesh and these arrays once, at the first
+explicit solver call; the per-`PDLIB_W3XYPUG`-call automatic arrays of the Fortran become
+per-grid persistent shim storage with the same explicit re-zeroing the translations do.
+`W3KOKKOS_PDLIB_SETUP`'s support check now decides per branch: the section-39 checks on the
+implicit branch; the block-explicit branch is supported on a `W3_PDLIB` build with `W3_MPI`
+without `WEIGHTS`, `NOCGTABLE` or `W3_MGP`; the per-component branch additionally requires
+`FSN` or `FSPSI` and refuses `FSFCT` (the translation bounds the `WII` loop to `min(NE,npa)`,
+a departure awaiting the owner, `port_report/PDLIB_W3XYPFSFCT2_KOKKOS.md`) and `FSNIMP` (the
+Fortran `STOP` at :837, which the Fortran still reaches). ⚠ With `LCALC` false the Fortran of
+`PDLIB_EXPLICIT_BLOCK` converts with stale heap `CGSIG` bytes and reads an undefined `DTMAXGL`
+and `REF1` `UOLD`, which no C++ reproduces (the port report); wired as translated, the kernel
+keeps its own last `LCALC` values. `FLSOU` with `B_JGS_LIMITER` (the refused `W3SPR4` per node
+under the block solver, section 39) stays refused: `W3SPR4` under `PDLIB` needs
+`srce_shim.cpp`/`srce_kernel.hpp`, owned by a concurrent session. The default stays the
+Fortran, `WW_KOKKOS_ALL` does not turn the part on (`parts.d/pdlib.txt`).
+
+**ABI.** `ww_kokkos` moves to `0.18.0` for the three entry points `ww_pdlib_explicit_setup`
+(`ipar` 14, `rpar` 1, the argument table in `pdlib_shim.cpp`), `ww_pdlib_xypug` (three Fortran
+callbacks) and `ww_pdlib_expl_block` (two); the fork asks `find_package(ww_kokkos 0.18)`.
+Entry points are only added, so every older fork branch still configures against the install.
+
+**Static parity** (ADR-0016, ⚠ no regtest yet): the arithmetic is the reviewed translations
+(`PDLIB_W3XYPUG_KOKKOS.md`, `PDLIB_EXPLICIT_BLOCK_KOKKOS.md`, `PDLIB_W3XYPFSN2_KOKKOS.md`,
+`PDLIB_W3XYPFSPSI2_KOKKOS.md`, `WAVNU3_KOKKOS.md`, the `-O3` GIMPLE/object comparisons of
+2026-10-16 under `switch_PDLIB` with and without `REF1`); the wiring adds none. The hooks run
+the Fortran's own statements (`PDLIB_exchange1DREAL`, `PDLIB_exchange2DREAL`,
+`MPI_ALLREDUCE` with `rtype`, `DSEC21`) verbatim in the call order of the translations; the
+`-O3` objects of `w3kokkos_pdlibmd.F90` under `switch_lab_pdlib` (GNU Fortran 16.2.0, the
+`--build-only` gate) show the `HK_*` bodies as direct calls into the same module procedures,
+with no new floating-point operation. The `regtested` column of every row this unit touches
+stays "no: postponed (ADR-0016)".
+
+**Built (v, 2026-12-04, this machine)**: `just kokkos-test serial-debug` and `just kokkos-test
+openmp-release` (11/11 each, `pdlib_shim.cpp.o` in both builds); `bash scripts/ww3-gpu.sh
+--ww3-gpu full --cpu --build-only` with `WW3GPU_SWITCH=switch_lab_pdlib`,
+`WW3GPU_SWITCH=switch_lab_mpi` and the default switch, each exit 0 with `w3kokkos_pdlibmd.F90`
+compiled and `ww3_shel` linked. `switches/switch_lab_pdlib` is committed in this unit, so
+the first gate is reproducible; section 39 ran it from an untracked file. The first
+`switch_lab_pdlib` run failed on two errors in `PDLIB_EXPL_BIND` (a missing `NSEALM` import,
+`C_ASSOCIATED` on `W3ADATMD` pointers); `4fbe32fe` fixes them and the gate passed after it.
+
+**Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
+CUDA build or run.
