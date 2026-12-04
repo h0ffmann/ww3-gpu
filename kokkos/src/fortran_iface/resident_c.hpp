@@ -38,6 +38,17 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+#include <cstdint>
+
+// W3KOKKOSMD's BIND(C) packet. The reserved word makes all bytes explicit
+// for the resident input shadow. Direction masks are a separate NTH x NPTS array.
+struct ww_srce_ref1_point {
+  double si;
+  float reflc[4], clats, hpfac, hqfac, trnx, trny, berg;
+  int refld[6], iobp, reserved;
+};
+static_assert(sizeof(ww_srce_ref1_point) == 80);
+
 extern "C" {
 
 /// Before a host read of VA: DEVICE -> one device-to-host copy, state BOTH; else no copy.
@@ -99,5 +110,13 @@ void ww_srce_batch_va(int igrid, int it, int inflags24, int flogrd57, int flogrd
                       float* va, int nspec, int nsealm, int npts, const int* jsea,
                       const float* wn1, const float* cg1, const float* pin, float* psc,
                       float* whitecap, float* taubbl, float* tauice, int* shave);
+
+// REF1 variant of the resident batch; one point packet and one direction column
+// per packed JSEA. The legacy batch entry point retains its argument list.
+void ww_srce_batch_ref1_va(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float dtg,
+                      float* va, int nspec, int nsealm, int npts, const int* jsea,
+                      const float* wn1, const float* cg1, const float* pin, float* psc,
+                      float* whitecap, float* taubbl, float* tauice, int* shave,
+                           const ww_srce_ref1_point* ref1, const std::int8_t* iobpd);
 
 }  // extern "C"

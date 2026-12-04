@@ -2806,3 +2806,28 @@ statement of any Fortran routine changed).
 
 **Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay, and any
 CUDA build or run.
+
+## 40. REF1 in the resident source batch
+
+(v) The non-PDLIB REF1 path joins the resident source step in
+`model/src/w3wavemd.F90:2411-2424`. In the fork's `W3KOKKOS_SRCE_BATCH`,
+`INIT_GET_ISEA` selects global inputs and `JSEA` identifies the local
+spectrum column. The new `ww_srce_batch_ref1_va` entry point in ABI 0.18
+takes the reflection inputs in this packing order. Each chunk stages its
+point packets and masks and updates the rank's resident spectra in place.
+REF1 still runs after FLD2 and before the initialization restore and clipping
+(`model/src/w3srcemd.F90:2765-2797`).
+
+(v) Both source wrappers use the same reflection input packing. It reads
+`SI(IX)` and `CLATS(MAPFS(IY,IX))` as in `model/src/w3ref1md.F90:271-293`
+and applies the iceberg factor as in `model/src/w3wavemd.F90:2454-2458`.
+The original point interface declares the scalar C arguments with `VALUE`.
+Only REF1 contexts reserve the extra spectrum workspace for `VREF`.
+
+The `switch_lab_mpi_ref1` file selects the MPI lab physics with REF1.
+⚠ Runtime parity and GPU execution remain pending.
+
+The CUDA build of the MPI propagation shim also needs the pack and unpack
+device lambdas outside the generic host callback. The two kernels still move
+the same `VA(ISPS(J),K)` entries in the same buffer order (v, compared the
+two launch bodies in `prop3_shim.cpp`).

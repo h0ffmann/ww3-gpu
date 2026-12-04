@@ -60,9 +60,9 @@ using DevInt8_1D = Kokkos::View<std::int8_t*, DeviceSpace>;
 
 /// The per-step inputs of ww_srce_batch_va, in the order run_batch stages them (WFIP-0005
 /// unit 4). PSC, WC, TB, TI are inout: the kernel writes them, and they are copied back.
-enum BatchIn { kInJsea, kInWn1, kInCg1, kInPin, kInPsc, kInWc, kInTb, kInTi, kNumIn };
+enum BatchIn { kInJsea, kInWn1, kInCg1, kInPin, kInPsc, kInWc, kInTb, kInTi, kInRef1, kInIobpd, kNumIn };
 constexpr const char* kInName[kNumIn] = {"BJSEA", "BWN1", "BCG1", "BPIN",
-                                         "BPSC",  "BWC",  "BTB",  "BTI"};
+                                         "BPSC",  "BWC",  "BTB",  "BTI", "BREF1", "BIOBPD"};
 
 /// The bits of one input as its device buffer holds them: what was last copied in, or for an
 /// inout input what was last copied back.
@@ -88,6 +88,8 @@ struct GridCtx {
   int batch_cap = 0, spec_cap = 0;
   DevReal1D b_spec, b_wn1, b_cg1, b_pin, b_psc, b_whitecap, b_taubbl, b_tauice, b_rw;
   DevInt1D b_shave, b_iw, b_jsea;
+  Kokkos::View<ww_srce_ref1_point*, DeviceSpace> b_ref1;
+  DevInt8_1D b_iobpd;
   DevDouble1D b_dw;
   Kokkos::View<PointScalars*, DeviceSpace> b_scal;
   Kokkos::View<State*, DeviceSpace> b_state;
@@ -230,7 +232,8 @@ long long batch_bytes_per_point(const GridCtx& g, bool spec) {
   const long long ints = (spec ? 1LL : 2LL) + g.work_ints;
   return reals * static_cast<long long>(sizeof(Real)) + ints * static_cast<long long>(sizeof(int)) +
          static_cast<long long>(srce_work_doubles(p)) * static_cast<long long>(sizeof(double)) +
-         static_cast<long long>(sizeof(PointScalars) + sizeof(State));
+         static_cast<long long>(sizeof(PointScalars) + sizeof(State)) +
+         (p.ref1 ? static_cast<long long>(sizeof(ww_srce_ref1_point)) + p.nth : 0LL);
 }
 
 /// Grow the batch buffers of `g` to `n` points (b_spec only when `spec`); they never shrink.
@@ -257,6 +260,10 @@ void batch_reserve(GridCtx& g, int n, bool spec) {
   g.b_dw = DevDouble1D("ww_srce.b_dw", m * srce_work_doubles(p));
   g.b_scal = Kokkos::View<PointScalars*, DeviceSpace>("ww_srce.b_scal", m);
   g.b_state = Kokkos::View<State*, DeviceSpace>("ww_srce.b_state", m);
+  if (p.ref1) {
+    g.b_ref1 = decltype(g.b_ref1)("ww_srce.b_ref1", m);
+    g.b_iobpd = DevInt8_1D("ww_srce.b_iobpd", m * p.nth);
+  }
   g.batch_cap = n;
 }
 
@@ -426,7 +433,8 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
                int n0, int n, float* spec, const float* wn1, const float* cg1,
                const float* pin, float* psc, float* whitecap, float* taubbl, float* tauice,
                int* shave, const ww::resident::DevVa* va = nullptr, const int* jsea = nullptr,
-               bool whole = false) {
+               bool whole = false, const ww_srce_ref1_point* ref1 = nullptr,
+               const std::int8_t* iobpd = nullptr) {
   const ExecSpace ex;
   const Params p = g.p;
   const size_t o0 = static_cast<size_t>(n0), m = static_cast<size_t>(n);
@@ -447,6 +455,9 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
   Real *ps_p = g.b_psc.data(), *wc_p = g.b_whitecap.data(), *tb_p = g.b_taubbl.data(),
        *ti_p = g.b_tauice.data();
   int* sh_p = g.b_shave.data();
+  const ww_srce_ref1_point* ref1_p = nullptr;
+  const std::int8_t* iobpd_p = nullptr;
+  const size_t nth = static_cast<size_t>(p.nth);
   if (resident) {
     js_p = stage_in(ex, g, st, kInJsea, jsea + o0, g.b_jsea.data(), m);
     w1_p = stage_in(ex, g, st, kInWn1, wn1 + o0 * nk, g.b_wn1.data(), m * nk);
@@ -456,6 +467,10 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
     wc_p = stage_in(ex, g, st, kInWc, whitecap + o0 * 4, g.b_whitecap.data(), m * 4);
     tb_p = stage_in(ex, g, st, kInTb, taubbl + o0 * 2, g.b_taubbl.data(), m * 2);
     ti_p = stage_in(ex, g, st, kInTi, tauice + o0 * 2, g.b_tauice.data(), m * 2);
+    if (ref1) {
+      ref1_p = stage_in(ex, g, st, kInRef1, ref1 + o0, g.b_ref1.data(), m);
+      iobpd_p = stage_in(ex, g, st, kInIobpd, iobpd + o0 * nth, g.b_iobpd.data(), m * nth);
+    }
     if (st.in_place) sh_p = shave + o0;
   } else {
     for (Shadow& x : g.shadow) x.valid = false;
@@ -512,7 +527,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
   // either launch below.
   const auto point_in = KOKKOS_LAMBDA(const size_t ii) {
     const Real* x = PI.data() + ii * WW_SRCE_NPIN;
-    return PointIn{c.it,
+    PointIn in{c.it,
                      c.inflags24,
                      c.flogrd57,
                      c.flogrd58,
@@ -523,7 +538,23 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
                      x[WW_SRCE_IN_ICE],
                      c.dtg,
                      x[WW_SRCE_IN_DAIR],
-                     x[WW_SRCE_IN_COEF]};;
+                     x[WW_SRCE_IN_COEF]};
+    if (ref1_p) {
+      const auto& r = ref1_p[ii];
+      in.use_ref1 = 1;
+      in.clats = r.clats;
+      in.hpfac = r.hpfac;
+      in.hqfac = r.hqfac;
+      in.si = r.si;
+      in.iobp = r.iobp;
+      in.iobpd = iobpd_p + ii * nth;
+      in.trnx = r.trnx;
+      in.trny = r.trny;
+      in.berg = r.berg;
+      for (int j = 0; j < 4; ++j) in.reflc[j] = r.reflc[j];
+      for (int j = 0; j < 6; ++j) in.refld[j] = r.refld[j];
+    }
+    return in;
   };
   const auto load_scalars = KOKKOS_LAMBDA(const int i) {
     const Real* y = PS.data() + static_cast<size_t>(i) * WW_SRCE_NPSC;
@@ -786,8 +817,15 @@ int ww_srce_ref1_init(int igrid, const float* rpar, int nrpar, const int* ipar, 
       return WW_KOKKOS_ERR_BAD_SHAPE;
     }
     g.ref1 = p;
-    g.p.ref1 = 1;
     g.sig_ref1 = to_device<DevReal1D>("ww_srce.sig_ref1", sig, p.nk + 2);
+    // VREF is present only for REF1. Reserve again if a caller had already
+    // used the source context before registering the reflection packet.
+    if (!g.p.ref1) {
+      g.p.ref1 = 1;
+      g.work_reals += g.p.nspec;
+      g.batch_cap = 0;
+      g.rw = DevReal1D("ww_srce.rw", g.work_reals);
+    }
     ok();
     return WW_KOKKOS_OK;
   } catch (const std::exception& e) {
@@ -1030,10 +1068,11 @@ void ww_srce_batch(int igrid, int it, int inflags24, int flogrd57, int flogrd58,
 // and no writer of them in WW3 has to be listed for the device copy to stay current. PSC, WC,
 // TB, TI and SHAVE still come back at every call: W3KOKKOS_SRCE_BATCH unpacks them into
 // W3ADATMD, which the output and the next step read on the host.
-void ww_srce_batch_va(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float dtg,
+void ww_srce_batch_ref1_va(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float dtg,
                       float* va, int nspec, int nsealm, int npts, const int* jsea,
                       const float* wn1, const float* cg1, const float* pin, float* psc,
-                      float* whitecap, float* taubbl, float* tauice, int* shave) {
+                      float* whitecap, float* taubbl, float* tauice, int* shave,
+                           const ww_srce_ref1_point* ref1, const std::int8_t* iobpd) {
   try {
     const auto it_g = grids().find(igrid);
     if (it_g == grids().end() || !Kokkos::is_initialized()) {
@@ -1048,6 +1087,10 @@ void ww_srce_batch_va(int igrid, int it, int inflags24, int flogrd57, int flogrd
       return;
     }
     GridCtx& g = it_g->second;
+    if (npts > 0 && ((g.p.ref1 && (!ref1 || !iobpd)) || (!g.p.ref1 && (ref1 || iobpd)))) {
+      set_error(WW_KOKKOS_ERR_BAD_SHAPE, "ww_srce_batch_ref1_va: inconsistent REF1 inputs");
+      return;
+    }
     if (nspec != g.p.nspec || npts > nsealm) {
       set_error(WW_KOKKOS_ERR_BAD_SHAPE, "ww_srce_batch_va: SIZE(VA,1) != NSPEC or NPTS > NSEALM");
       return;
@@ -1100,12 +1143,12 @@ void ww_srce_batch_va(int igrid, int it, int inflags24, int flogrd57, int flogrd
 #if defined(WW_SRCE_SERIAL_NESTED)
       if (nested_in_openmp())
         run_batch<Kokkos::Serial>(g, q, f, nc, nt, nsig, c, n0, n, nullptr, wn1, cg1, pin, psc,
-                                  whitecap, taubbl, tauice, shave, &dva, jsea);
+                                  whitecap, taubbl, tauice, shave, &dva, jsea, false, ref1, iobpd);
       else
 #endif
         run_batch<Kokkos::DefaultExecutionSpace>(g, q, f, nc, nt, nsig, c, n0, n, nullptr, wn1,
                                                  cg1, pin, psc, whitecap, taubbl, tauice, shave,
-                                                 &dva, jsea, n0 == 0 && n == npts);
+                                                 &dva, jsea, n0 == 0 && n == npts, ref1, iobpd);
       g_batch_launches.fetch_add(1, std::memory_order_relaxed);
     }
     ww::resident::device_written(igrid);
@@ -1119,6 +1162,15 @@ void ww_srce_batch_va(int igrid, int it, int inflags24, int flogrd57, int flogrd
   } catch (...) {
     set_error(WW_KOKKOS_ERR_KERNEL, "ww_srce_batch_va: unknown exception");
   }
+}
+
+void ww_srce_batch_va(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float dtg,
+                      float* va, int nspec, int nsealm, int npts, const int* jsea,
+                      const float* wn1, const float* cg1, const float* pin, float* psc,
+                      float* whitecap, float* taubbl, float* tauice, int* shave) {
+  ww_srce_batch_ref1_va(igrid, it, inflags24, flogrd57, flogrd58, dtg, va, nspec, nsealm,
+                       npts, jsea, wn1, cg1, pin, psc, whitecap, taubbl, tauice, shave,
+                       nullptr, nullptr);
 }
 
 int ww_srce_enabled(void) { return flags().srce ? 1 : 0; }

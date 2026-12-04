@@ -884,6 +884,34 @@ int ktp3_entry(const ResidentVa* res, const float* rpar, int nrpar, const int* i
   return run("ktp3.call", [&](const auto& e, bool fence) { return ktp3_batch(e, fence, args); });
 }
 
+// nvcc requires the Kokkos device lambdas to be outside the generic run_va callback.
+template <class E>
+int xyp3_mpi_move_on(const E& e, bool unpack, float* dva, int ns, int nm,
+                    const int* isps, int nisp, float* buf, size_t n) {
+  if (n == 0) return int{WW_KOKKOS_OK};
+  const int* const li = stage(e, 30, isps, static_cast<size_t>(nisp));
+  float* const b = unpack ? stage(e, 31, buf, n) : stage_out(e, 31, buf, n);
+  if (unpack)
+    Kokkos::parallel_for(
+        "ww_xyp3_mpi_unpack", Kokkos::RangePolicy<E>(e, 0, static_cast<long long>(n)),
+        KOKKOS_LAMBDA(const long long q) {
+          const long long j = q / nm, k = q % nm + 1;
+          dva[static_cast<size_t>(k) * ns + li[j] - 1] = b[q];
+        });
+  else
+    Kokkos::parallel_for(
+        "ww_xyp3_mpi_pack", Kokkos::RangePolicy<E>(e, 0, static_cast<long long>(n)),
+        KOKKOS_LAMBDA(const long long q) {
+          const long long j = q / nm, k = q % nm + 1;
+          b[q] = dva[static_cast<size_t>(k) * ns + li[j] - 1];
+        });
+  if (!unpack) unstage(e, buf, static_cast<const float*>(b), n);
+  e.fence("ww_xyp3_mpi_move");
+  const double nb = static_cast<double>(n * sizeof(float));
+  ww::resident::exchange_moved(unpack ? 0.0 : nb, unpack ? nb : 0.0);
+  return int{WW_KOKKOS_OK};
+}
+
 // ww_xyp3_mpi_pack (unpack false) and ww_xyp3_mpi_unpack (unpack true): buf[J*NSEALM + K-1]
 // and VA(ISPS(J+1), K), J = 0 .. nisp-1, K = 1 .. NSEALM, in one direction or the other.
 int xyp3_mpi_move(bool unpack, int igrid, float* va, int nspec, int nsealm, const int* isps,
@@ -897,32 +925,8 @@ int xyp3_mpi_move(bool unpack, int igrid, float* va, int nspec, int nsealm, cons
   const size_t n = static_cast<size_t>(nisp) * static_cast<size_t>(nsealm);
   return run_va(
       unpack ? "xyp3.unpack" : "xyp3.pack", NROUTINES, igrid, va, nspec, nsealm,
-      [&](const auto& e, bool fence, float* dva) {
-        using E = std::decay_t<decltype(e)>;
-        (void)fence;
-        if (n == 0) return int{WW_KOKKOS_OK};
-        const int* const li = stage(e, 30, isps, static_cast<size_t>(nisp));
-        float* const b = unpack ? stage(e, 31, buf, n) : stage_out(e, 31, buf, n);
-        const int ns = nspec, nm = nsealm;
-        if (unpack)
-          Kokkos::parallel_for(
-              "ww_xyp3_mpi_unpack", Kokkos::RangePolicy<E>(e, 0, static_cast<long long>(n)),
-              KOKKOS_LAMBDA(const long long q) {
-                const long long j = q / nm, k = q % nm + 1;
-                dva[static_cast<size_t>(k) * ns + li[j] - 1] = b[q];
-              });
-        else
-          Kokkos::parallel_for(
-              "ww_xyp3_mpi_pack", Kokkos::RangePolicy<E>(e, 0, static_cast<long long>(n)),
-              KOKKOS_LAMBDA(const long long q) {
-                const long long j = q / nm, k = q % nm + 1;
-                b[q] = dva[static_cast<size_t>(k) * ns + li[j] - 1];
-              });
-        if (!unpack) unstage(e, buf, static_cast<const float*>(b), n);
-        e.fence("ww_xyp3_mpi_move");
-        const double nb = static_cast<double>(n * sizeof(float));
-        ww::resident::exchange_moved(unpack ? 0.0 : nb, unpack ? nb : 0.0);
-        return int{WW_KOKKOS_OK};
+      [&](const auto& e, bool, float* dva) {
+        return xyp3_mpi_move_on(e, unpack, dva, nspec, nsealm, isps, nisp, buf, n);
       },
       unpack);
 }
