@@ -297,3 +297,17 @@ The default parts preset is `resident`. Set `WW3GPU_COMPARE_PARTS` to use
 the same alternative on both backends. Put any local forcing files in the
 case directory before calling the command. The CUDA run requires terminal
 confirmation. ⚠ Runtime comparison on CUDA is pending.
+
+## MPI CPU and CUDA readiness
+
+[![MPI + OpenMP and MPI + CUDA readiness](archify/ww3-mpi-cpu-cuda-readiness.png)](https://h0ffmann.github.io/ww3-gpu/figures/ww3-mpi-cpu-cuda-readiness/)
+
+**How to read this figure.** Both paths use MPI ranks. MPI + OpenMP runs
+Kokkos on CPUs, and MPI + CUDA runs Kokkos on NVIDIA GPUs. The boxes on
+the right describe the recorded build and validation evidence, not a
+percentage of all WW3 configurations. The MPI CPU matrix entries need
+further validation (v, [CPU validation](log/2026-12-04-cpu-validation-phase.md)).
+The MPI CUDA build has linked (v, [CUDA build sweep](log/2026-12-04-cuda-build-sweep.md));
+runtime parity for the later MPI ports is pending ⚠ (v,
+[M8 log](log/2026-12-04-m8-local-rank.md)). The diagram does not show
+the different sets of physics selected by each switch.

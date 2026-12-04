@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "WW3 MPI + OpenMP and MPI + CUDA readiness",
+    "output": "docs/archify/ww3-mpi-cpu-cuda-readiness.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/h0ffmann/ww3-gpu.git",
+      "link_mode": "local-only",
+      "revision": "db505d38f78dddf77967d02f62c6c25c9338a080"
+    }
+  },
+  "components": [
+    {
+      "id": "inputs",
+      "type": "external",
+      "label": "WW3 case",
+      "sublabel": "Same switch and inputs",
+      "pos": [
+        40,
+        170
+      ],
+      "size": [
+        160,
+        70
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu-compare.sh",
+          "line": 42,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "cpu",
+      "type": "backend",
+      "label": "MPI + OpenMP",
+      "sublabel": "OpenMP Kokkos + Fortran",
+      "pos": [
+        330,
+        55
+      ],
+      "size": [
+        205,
+        78
+      ],
+      "sources": [
+        {
+          "path": "docs/log/2026-12-04-m8-local-rank.md",
+          "line": 38,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "cuda",
+      "type": "backend",
+      "label": "MPI + CUDA",
+      "sublabel": "Resident Kokkos + Fortran",
+      "pos": [
+        330,
+        275
+      ],
+      "size": [
+        205,
+        78
+      ],
+      "sources": [
+        {
+          "path": "docs/log/2026-12-04-m8-local-rank.md",
+          "line": 55,
+          "end_line": 61
+        }
+      ]
+    },
+    {
+      "id": "cpucheck",
+      "type": "backend",
+      "label": "CPU evidence",
+      "sublabel": "MPI replay pending",
+      "pos": [
+        680,
+        55
+      ],
+      "size": [
+        205,
+        78
+      ],
+      "sources": [
+        {
+          "path": "docs/log/2026-12-04-cpu-validation-phase.md",
+          "line": 25,
+          "end_line": 25
+        }
+      ]
+    },
+    {
+      "id": "gpucheck",
+      "type": "backend",
+      "label": "CUDA evidence",
+      "sublabel": "Builds; parity pending",
+      "pos": [
+        680,
+        275
+      ],
+      "size": [
+        205,
+        78
+      ],
+      "sources": [
+        {
+          "path": "docs/log/2026-12-04-cuda-build-sweep.md",
+          "line": 30,
+          "end_line": 36
+        },
+        {
+          "path": "docs/log/2026-12-04-m8-local-rank.md",
+          "line": 55,
+          "end_line": 61
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "input-cpu",
+      "from": "inputs",
+      "to": "cpu",
+      "label": "CPU run"
+    },
+    {
+      "id": "input-cuda",
+      "from": "inputs",
+      "to": "cuda",
+      "label": "CUDA run"
+    },
+    {
+      "id": "cpu-check",
+      "from": "cpu",
+      "to": "cpucheck",
+      "label": "MPI path"
+    },
+    {
+      "id": "cuda-check",
+      "from": "cuda",
+      "to": "gpucheck",
+      "label": "GPU path"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Scope",
+      "items": [
+        "Readiness depends on the WW3 switch and exercised routines.",
+        "The comparison runs both backends with the same inputs."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Validation",
+      "items": [
+        "MPI CPU matrix entries need further validation.",
+        "CUDA MPI runtime parity remains pending for these ports."
+      ]
+    }
+  ]
+}

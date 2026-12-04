@@ -111,3 +111,6 @@ Every drawing below also has its dark `<slug>.png` here and its page at
 | [triton-g-doze-semanas.json](triton-g-doze-semanas.json) | [PDF](triton-g-doze-semanas.pdf), [PNG](triton-g-doze-semanas.png), [page](https://h0ffmann.github.io/ww3-gpu/figures/triton-g-doze-semanas/) | architecture | Em que ordem o braço Triton G acontece em três meses, e onde ficam os portões? | [W3SDS4_TRITON_PLANO_202610.pt.md](../W3SDS4_TRITON_PLANO_202610.pt.md) |
 | [kokkos-one-source-backends.json](kokkos-one-source-backends.json) | [PDF](kokkos-one-source-backends.pdf), [PNG](kokkos-one-source-backends.png), [page](https://h0ffmann.github.io/ww3-gpu/figures/kokkos-one-source-backends/) | architecture | How does one Kokkos source reach the CPU and the GPU of the lab's workstation? | [kokkos/README.md](../../kokkos/README.md) |
 | [kokkos-interop-one-binary.json](kokkos-interop-one-binary.json) | [PDF](kokkos-interop-one-binary.pdf), [PNG](kokkos-interop-one-binary.png), [page](https://h0ffmann.github.io/ww3-gpu/figures/kokkos-interop-one-binary/) | architecture | How do the original Fortran routine and its Kokkos kernel coexist in one WW3 binary? | [kokkos/README.md](../../kokkos/README.md#the-bindc-boundary) |
+
+- [MPI + OpenMP and MPI + CUDA readiness](ww3-mpi-cpu-cuda-readiness.json) shows the
+  recorded build and validation state for the two backends.

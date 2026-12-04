@@ -10,10 +10,10 @@ name: Pages
 
 on:
   pull_request:
-    paths: ['pubs/site/**', 'pubs/relatorio-gta/**', 'scripts/build_relatorio.sh', 'scripts/build_html.sh', 'docs/ADRs.md', 'DESIGN.md', 'scripts/adrs.py', '.github/workflows/pages.yml']
+    paths: ['pubs/site/**', 'pubs/relatorio-gta/**', 'scripts/build_relatorio.sh', 'scripts/build_html.sh', 'docs/archify/**', 'scripts/archify*.py', 'scripts/archify.sh', 'vendor/archify', 'docs/ADRs.md', 'DESIGN.md', 'scripts/adrs.py', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['pubs/site/**', 'pubs/relatorio-gta/**', 'scripts/build_relatorio.sh', 'scripts/build_html.sh', 'docs/ADRs.md', 'DESIGN.md', 'scripts/adrs.py', '.github/workflows/pages.yml']
+    paths: ['pubs/site/**', 'pubs/relatorio-gta/**', 'scripts/build_relatorio.sh', 'scripts/build_html.sh', 'docs/archify/**', 'scripts/archify*.py', 'scripts/archify.sh', 'vendor/archify', 'docs/ADRs.md', 'DESIGN.md', 'scripts/adrs.py', '.github/workflows/pages.yml']
   release:
     types: [published]
   # pubs.yml commits the rebuilt PDF with [skip ci], which starts no push run; redeploy after it.
