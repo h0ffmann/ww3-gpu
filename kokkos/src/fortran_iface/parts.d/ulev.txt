@@ -1,0 +1,4 @@
+# W3ULEV on the resident VA, PATCH.md section 46 (ulev_shim.cpp); opt-in, not under WW_KOKKOS_ALL
+# Read by scripts/ww3-gpu.sh: PART <name> (WW_KOKKOS_<name>), COUNT <variable>, FILE <fork path>; PATCH.md section 9.
+PART ULEV
+COUNT WW_KOKKOS_ULEV_COUNT
