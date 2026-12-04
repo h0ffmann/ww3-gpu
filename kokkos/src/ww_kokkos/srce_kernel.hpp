@@ -40,6 +40,7 @@
 #include "snl1_team.hpp"
 #include "srce_ref1.hpp"
 #include "srce_ic4.hpp"
+#include "srce_tr1.hpp"
 #include "srce_bt1.hpp"
 #include "srce_calc_fpi.hpp"
 #include "srce_db1.hpp"
@@ -134,7 +135,8 @@ inline int srce_work_reals(const Params& p, const st4::Params& q) {
   // W3FLD2 runs after the last ST4 call of the point, in the same slice.
   if (p.fld2 && ww::fld2::work_reals(p.nth, p.nktmax) > st4w)
     st4w = ww::fld2::work_reals(p.nth, p.nktmax);
-  return (18 + p.ref1 + 2 * p.ic4) * p.nspec + p.nth + (2 + p.ic4) * p.nk + st4w;
+  return (18 + p.ref1 + 2 * p.ic4 + 2 * p.tr1) * p.nspec + p.nth +
+         (2 + p.ic4) * p.nk + p.tr1 * (2 * p.nk + kTr1SaCols * p.nth) + st4w;
 }
 /// Ints: LLWS(NSPEC) and the largest of the ST4 routines' int work.
 inline int srce_work_ints(const Params& p, const st4::Params& q) {
@@ -172,6 +174,7 @@ struct SrcePoint {
   Real *dam, *wn2, *vsln, *vsin, *vdin, *vsnl, *vdnl, *vsds, *vdds, *vsbt, *vdbt, *vs, *vd,
       *vsdb, *vddb, *specinit, *spec2, *brlambda, *vref, *dirf, *wnf, *cbeta, *st4w;
   Real *vsic, *vdic, *ic4_work;
+  Real *vstr, *vdtr, *tr1_e, *tr1_eb, *tr1_sa;
   int *llws, *st4iw;
   double* eb;
   Real sintail4;
@@ -209,7 +212,12 @@ struct SrcePoint {
     vsic = cbeta + nk;
     vdic = vsic + (p.ic4 ? nspec : 0);
     ic4_work = vdic + (p.ic4 ? nspec : 0);
-    st4w = ic4_work + (p.ic4 ? nk : 0);
+    vstr = ic4_work + p.ic4 * nk;
+    vdtr = vstr + p.tr1 * nspec;
+    tr1_e = vdtr + p.tr1 * nspec;
+    tr1_eb = tr1_e + p.tr1 * nk;
+    tr1_sa = tr1_eb + p.tr1 * nk;
+    st4w = tr1_sa + p.tr1 * kTr1SaCols * nth;
     llws = iw;
     st4iw = iw + nspec;
     eb = dw;
@@ -235,6 +243,7 @@ struct SrcePoint {
     using srce_detail::mxi;
     for (int is = 0; is < nspec; ++is) {  // :877-905
       vd[is] = 0;
+      if (p.tr1) vstr[is] = vdtr[is] = 0;
       vs[is] = 0;
       vsbt[is] = 0;
       vdbt[is] = 0;
@@ -349,6 +358,12 @@ struct SrcePoint {
     sin4();  // :2007
     step_c_end();
   }
+  KOKKOS_INLINE_FUNCTION void triads() const {
+    if (p.tr1)
+      w3str1_point(p, g.sig, g.dden, q.fte, q.ftf, spec, cg1, wn1, st.depth,
+                   vstr, vdtr, tr1_e, tr1_eb, tr1_sa);
+  }
+
   KOKKOS_INLINE_FUNCTION void sds4() const {
     st4::w3sds4_point(q, f, spec, wn1, cg1, o.ustar, o.ustdir, st.depth, in.dair,
                       st.dlwmean, in.flogrd57, in.flogrd58, vsds, vdds, brlambda, whitecap,
@@ -362,6 +377,7 @@ struct SrcePoint {
   KOKKOS_INLINE_FUNCTION st4::Sds4Work sds4_work() const { return st4::sds4_layout(q, st4w, st4iw); }
   /// The step after the DIA, W3SDS4 (:1303) and then step_c_after_sds4.
   KOKKOS_INLINE_FUNCTION void step_c_main() const {
+    triads();
     sds4();
     step_c_after_sds4();
   }
@@ -414,6 +430,10 @@ struct SrcePoint {
     for (int is = 0; is < nspech; ++is) {  // :1484-1533
       vs[is] = (((vsln[is] + vsin[is]) + vsnl[is]) + vsds[is]) + vsbt[is];
       vd[is] = ((vdin[is] + vdnl[is]) + vdds[is]) + vdbt[is];
+      if (p.tr1) {
+        vs[is] = vs[is] + vstr[is];
+        vd[is] = vd[is] + vdtr[is];
+      }
       if (ice_step) {
         vs[is] = vs[is] + vsic[is];
         vd[is] = vd[is] + vdic[is];
@@ -452,6 +472,14 @@ struct SrcePoint {
     for (int is = 0; is < nspech; ++is) {
       const Real einc1 = (dt * vsdb[is]) / mx(static_cast<Real>(1.) - hdt * vddb[is], 1);
       spec[is] = mx(spec[is] + einc1, static_cast<Real>(0.));
+    }
+
+    // W3SRCEMD:2126-2131, after the DB1 increment in the direct source step.
+    if (p.tr1) {
+      for (int is = 0; is < nspech; ++is) {
+        const Real einc1 = (vstr[is] * dt) / mx(static_cast<Real>(1.) - hdt * vdtr[is], 1);
+        spec[is] = mx(spec[is] + einc1, static_cast<Real>(0.));
+      }
     }
 
     whitecap[2] = 0;  // :1815
@@ -765,6 +793,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_lanes(const TeamMember& team, const snl1::Con
       team.team_barrier();
     }
     Kokkos::single(Kokkos::PerTeam(team), [&]() {
+      for (int j = 0; j < non; ++j) x[on[j]].triads();
       sds4_lanes(on, non);  // :1303
       for (int j = 0; j < non; ++j) x[on[j]].step_c_after_sds4();
       sin4_lanes(on, non);  // :2007

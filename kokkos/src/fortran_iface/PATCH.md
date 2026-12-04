@@ -3053,3 +3053,21 @@ ABI 0.23 adds the IC4 setup and resident batch entry points.
 Liu dispersion, PDLIB and other unsupported source switches retain
 their existing Fortran dispatch. ⚠ Runtime parity, GPU execution
 and timing are pending.
+
+## 47. TR1 in the resident W3SRCE batch
+
+(v) A supported non-PDLIB TR1 build can select `SRCE`. The kernel calls
+the translated `W3STR1` after the nonlinear interaction and before ST4
+dissipation (`model/src/w3srcemd.F90:1574-1576,1626-1632`). It adds
+`VSTR` and `VDTR` to the source and diagonal before the timestep
+selection (`:1830-1867`) and applies the separate triad increment
+after DB1 (`:2118-2131`). The source integration preserves both
+applications. It initializes the triad arrays once, as Fortran does at
+`:956-959`, because `W3STR1` can return without writing them.
+
+TR1 uses the existing per-grid frequency arrays and the ST4 tail
+factors. Its additional scratch counts toward the batch memory
+limit. The ABI 0.24 setup call checks the Fortran frequency indices
+and the 100 columns of `SA` with the active execution backend.
+The spectrum stays in the resident batch. PDLIB retains its separate
+source and Jacobian path. ⚠ Runtime parity and CUDA execution are pending.
