@@ -24,6 +24,10 @@ enum WwCprtIpar {
   WW_CPRT_DIMP,    ///< DIMP of W3ODATMD, 15
   WW_CPRT_NAR1D,   ///< NAR1D and N1MAX of W3DISPMD
   WW_CPRT_N1MAX,
+  WW_CPRT_IAPROC,  ///< IAPROC and NAPROC of W3ODATMD (0.14, the MPI path): the W3CPRT map
+                   ///  ISEA = IAPROC + (JSEA-1)*NAPROC (w3parall.F90:1487). A call with
+                   ///  nipar WW_CPRT_N1MAX + 1, from before 0.14, is the W3_SHRD map.
+  WW_CPRT_NAPROC,
   WW_CPRT_NIPAR
 };
 
@@ -50,7 +54,9 @@ enum WwCprtRpar {
 /// met PTMEAN's IFPMAX = 0 (a NaN spectrum, part_ptmean.hpp), where the Fortran reads out of
 /// bounds: the caller then discards this result, reads VA to the host and calls the Fortran
 /// W3CPRT. The caller has stopped already on a NaN depth (:270-274). va is VA(1,0), nspec =
-/// SIZE(VA,1), nsealm = UBOUND(VA,2); mapsf (NSEA,3), mapsta (NY,NX), u10, u10d (NSEA), asf
+/// SIZE(VA,1), nsealm = UBOUND(VA,2); under W3_MPI nseal < nsea and the loop index jsea is the
+/// local VA column, read at the global isea given by the two IPAR keys; under W3_SHRD nseal =
+/// nsea and the map is the identity. mapsf (NSEA,3), mapsta (NY,NX), u10, u10d (NSEA), asf
 /// (NASF), dw (0:NSEA), cg, wn (0:NK+1,0:NSEA), sig, dsip (0:NK+1), dsii (NK), th, ecos, esin (NTH),
 /// ewn1, ecg1 (0:NAR1D). Returns a WwKokkosStatus.
 int ww_cprt_va(int igrid, const int* ipar, int nipar, const float* rpar, int nrpar, float* va,
