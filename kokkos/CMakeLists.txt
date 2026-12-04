@@ -18,6 +18,8 @@ if(WW_KOKKOS_BUILD_TESTS)
 else()
   set(ww_languages CXX)
 endif()
+# 0.26 adds BT4, IC1, and IS1 in the resident W3SRCE batch (ww_srce_bt4_init,
+# ww_srce_ic1_init, ww_srce_is1_init, ww_srce_batch_ext_va, PATCH.md §49, additions only);
 # 0.25 adds ww_ulev_va (W3ULEV on the resident VA, PATCH.md §48, additions only);
 # 0.24 added TR1 in the resident W3SRCE batch (PATCH.md §47);
 # 0.23 added IC4 in the resident W3SRCE batch (PATCH.md §46);
@@ -30,7 +32,7 @@ endif()
 # 0.18 adds the resident REF1 batch entry point (PATCH.md §40);
 # 0.17 added the PDLIB block solver (ww_pdlib_jgs_setup, ww_pdlib_jgs_solve, PATCH.md §39);
 # 0.16 added the separate ww_srce_ref1 entry point (PATCH.md §37).
-project(ww3_gpu_kokkos VERSION 0.25.0 LANGUAGES ${ww_languages})
+project(ww3_gpu_kokkos VERSION 0.26.0 LANGUAGES ${ww_languages})
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

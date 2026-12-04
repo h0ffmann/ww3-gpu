@@ -75,9 +75,17 @@ toolchain-smoke:
 run *args:
     @bash scripts/ww3-gpu.sh "$@"
 
-# Compare Kokkos CPU and CUDA on one case. The CUDA run requires supervision.
+# Compare CPU (OpenMP/MPI) and CUDA on one case. The CUDA run requires supervision.
 compare-ww3-gpu *args:
     @bash scripts/ww3-gpu-compare.sh "$@"
+
+# Compare OpenMP CPU (switch_lab_ompg) against CUDA on one case (CUDA requires supervision).
+compare-ww3-gpu-omp *args:
+    @WW3GPU_CPU_SWITCH="${WW3GPU_CPU_SWITCH:-switch_lab_ompg}" WW3GPU_GPU_SWITCH="${WW3GPU_GPU_SWITCH:-switch_lab_ompg}" bash scripts/ww3-gpu-compare.sh "$@"
+
+# Compare MPI CPU (4 ranks by default, switch_lab_mpi) against CUDA on one case (CUDA requires supervision).
+compare-ww3-gpu-mpi *args:
+    @WW3GPU_CPU_SWITCH="${WW3GPU_CPU_SWITCH:-switch_lab_mpi}" WW3GPU_GPU_SWITCH="${WW3GPU_GPU_SWITCH:-switch_lab_mpi}" WW3GPU_CPU_MPI_RANKS="${WW3GPU_CPU_MPI_RANKS:-4}" WW3GPU_GPU_MPI_RANKS="${WW3GPU_GPU_MPI_RANKS:-1}" bash scripts/ww3-gpu-compare.sh "$@"
 
 # Both smoke tests: MetOcean's WW3 as written, then WW3 with the Kokkos port (ww3_ts1, seconds on a CPU).
 smoke: smoke-ww3 smoke-ww3-gpu
