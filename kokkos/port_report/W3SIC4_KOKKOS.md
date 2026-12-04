@@ -1,8 +1,6 @@
 # W3SIC4_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim and the `W3SRCE`
-hunk first.
+**Status:** wired in phase 1. Runtime parity and GPU execution are pending ⚠.
 
 Damping of waves by sea ice with empirical, frequency-dependent attenuation (switch `IC4`), a
 source term `W3SRCE` calls per sea point (`w3srcemd.F90:1381` and `:2164`, with `SPEC` and
@@ -14,7 +12,7 @@ source term `W3SRCE` calls per sea point (`w3srcemd.F90:1381` and `:2164`, with 
 |---|---|
 | WW3 routine | `W3SIC4`, `model/src/w3sic4md.F90:121-803` at NOAA-EMC/WW3 `03adda91`, every method of `IC4METHOD` (1 to 10 and the default), as `switches/switch_lab_shrd` with `IC0` replaced by `IC4` compiles it |
 | Kokkos code | [`../src/ww_kokkos/srce_ic4.hpp`](../src/ww_kokkos/srce_ic4.hpp), the device function `w3sic4_point`; it returns 201 where the Fortran stops in `EXTCDE(201)` (methods 5 and 6), and the shim must stop the run |
-| C shim | none yet |
+| C shim | `ww_ic4_point` in `ic4_shim.cpp` |
 | Plan | [`NOAA_OPS_KOKKOS_PLAN_202610.md`](../../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), batch A, issue #42 |
 
 ## Arithmetic
