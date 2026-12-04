@@ -723,6 +723,14 @@ int ww_flx_enabled(int which);
 int ww_flx_last_error(void);
 
 // ---------------------------------------------------------------------------
+// W3SIC4: KI and FC have 16 entries, CN five, icecoef seven and inflags five.
+// SIG begins at bin 0 and has NK+2 entries. The outputs each have NSPEC entries.
+int ww_ic4_point(int nk, int nth, int nspec, int method,
+                 const float* ki, const float* fc, const float* cn, float fmin,
+                 float kibk, const float* icecoef, const int* inflags,
+                 const float* sig, const float* dden, const int* mapwn,
+                 const float* a, const float* cg, float* s, float* d);
+
 // SWL (w3swldmd.F90 at NOAA-EMC/WW3 03adda91): W3SWL6. swl_shim.cpp implements it.
 // W3SWL4 has no caller in WW3 and has no entry point.
 //
