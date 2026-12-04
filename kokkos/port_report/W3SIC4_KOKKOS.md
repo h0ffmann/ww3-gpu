@@ -50,3 +50,11 @@ None. No timing without parity (`AGENTS.md`).
 Not yet, and nothing was run. What was done, 2026-10-16 (v): a translator and a fresh reviewer
 each compared the C++ object (`openmp-release` flags) with the Fortran object; the reviewer found
 no defect.
+
+## Source integration
+
+(v) Both IC4 calls in `W3SRCE` use the point ABI when
+`WW_KOKKOS_IC4=1`. The Fortran caller retains source integration and
+selects the forcing fields by `INFLAGS2` as before. The lab MPI build
+selects IC4 with `switch_lab_mpi_ic4`.
+⚠ Whole model parity and CUDA execution are pending.

@@ -2984,3 +2984,21 @@ with `--ww3-noaa`) is the CPU build and parity proof of this pin; the CUDA compi
 
 **Not run** ⚠: any run of the model, the WW3 regtest matrix, a CPU parity replay on this
 machine, and any CUDA build or run.
+
+## 44. W3SIC4 ice attenuation from both source branches
+
+(v) When the build selects IC4, the `W3SRCE` calls in
+`model/src/w3srcemd.F90:1725,2624` resolve to `W3KOKKOS_SIC4`.
+Set `WW_KOKKOS_IC4=1` to run the point translation. The wrapper
+reads optional forcing at `(IX,IY)` only when the corresponding
+`INFLAGS2` entry is set, as in `model/src/w3sic4md.F90:511-527`.
+It supplies `SIG(0:NK+1)`, preserving the two endpoint bins.
+
+The point ABI returns `VSIC` and `VDIC` to the existing source
+integration. Methods 5 and 6 retain the Fortran diagnostic and
+exit when required parameters are missing. Mud conflicts, trace
+and diagnostic switches retain the Fortran path. ABI 0.22 adds
+`ww_ic4_point`. `WW_KOKKOS_IC4_COUNT=1` reports successful calls.
+
+⚠ This hook transfers one spectrum per device call. Runtime
+parity, CUDA execution and resident source batching are pending.
