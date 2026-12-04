@@ -2577,3 +2577,35 @@ branch.
 **Not run** ⚠: any MPI run of these three parts, the WW3 regtest matrix (ADR-0016, ADR-0020
 decision 5), any device, and the `mww3_test_08` difference's re-check (M7). The workstation list
 of the MPI plan runs them with the owner.
+
+## 35. `OUTG` uses `INIT_GET_ISEA` under `MPI`, `ww3-gpu/mpi-m4-outg`
+
+Unit M4 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md): translate the
+existing `W3OUTG` arithmetic for the distributed sea-point ownership map. The source of the
+arithmetic remains `WW3/model/src/w3iogomd.F90:1201-2380` at the pinned WW3 base; this change only
+supplies the rank map to the existing translation. The separate partition output and global I/O
+gather remain the Fortran paths already used by `W3WAVE` and `W3IOGO`.
+
+**The map.** `W3OUTG` loops local `JSEA=1..NSEAL`, calls `INIT_GET_ISEA`, and reads global `CG`,
+`WN`, `DW`, `MAPSF` and `MAPSTA` at `ISEA`; its `VA` and result fields are local. Under `W3_DIST`,
+`INIT_GET_ISEA` is `IAPROC+(JSEA-1)*NAPROC` (`w3parall.F90:1483-1488` at the pin). The kernel now
+uses this expression for the global maps in the regular and partition points and for `CG` in the
+skewness calculation. The local `VA` and output field indices remain `JSEA`, as in Fortran.
+`W3_SHRD` packs `(1,1)`, preserving its previous identity map. `W3_PDLIB`, `IG1`, `O8`, `O9` and
+`T` remain disabled.
+
+**Integration.** The fork shim accepts only `W3_SHRD` or `W3_MPI` with `W3_DIST`, passes
+`IAPROC,NAPROC` in integer slots 26 and 27, and keeps the old 25-integer packet as identity-map
+compatibility. It leaves the existing `W3OUTG` fallback conditions unchanged. `ww_kokkos` moves
+from 0.14.0 to 0.15.0 for the extended packet; WW3 still finds it under the existing 0.x package
+compatibility rule.
+
+**Built (v, 2026-12-04, this machine)**: `just kokkos-test serial-debug` (11/11); the
+`openmp-release` Kokkos package built and installed; and `WW3` configured and built with
+`switch_lab_mpi` plus `KOKKOS`, using GNU Fortran 16.2.0 and Open MPI 5.0.11. The WW3 build compiled
+`w3kokkos_outgmd.F90` and linked `ww3_shel`.
+
+**Not run** ⚠: `just kokkos-test openmp-release` on this clean checkout, a WW3 MPI run or regtest,
+the WW3 CPU parity replay, and any CUDA build or run. The last two Kokkos-test commands had passed
+in the preceding workspace before this checkout was prepared, but are not claimed as validation of
+this branch here.

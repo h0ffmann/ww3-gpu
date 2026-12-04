@@ -9,7 +9,8 @@
 
 extern "C" {
 
-/// The packed integers of ww_outg_va, in this order (1-based in the Fortran).
+/// The packed integers of ww_outg_va, in this order (1-based in the Fortran). The 25-key packet
+/// remains valid with the identity map; keys 26-27 carry IAPROC,NAPROC for W3_DIST.
 enum WwOutgIpar {
   WW_OUTG_NK = 0,
   WW_OUTG_NTH,
@@ -28,7 +29,9 @@ enum WwOutgIpar {
   WW_OUTG_P2MSF3,
   WW_OUTG_E3DF2,    ///< E3DF(2,1:5), five entries
   WW_OUTG_E3DF3 = WW_OUTG_E3DF2 + 5,  ///< E3DF(3,1:5), five entries
-  WW_OUTG_NIPAR = WW_OUTG_E3DF3 + 5
+  WW_OUTG_IAPROC = WW_OUTG_E3DF3 + 5,
+  WW_OUTG_NAPROC,
+  WW_OUTG_NIPAR
 };
 
 /// The packed reals of ww_outg_va, in this order.

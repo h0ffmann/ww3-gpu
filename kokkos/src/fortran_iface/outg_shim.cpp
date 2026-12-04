@@ -240,15 +240,18 @@ bool nested_in_openmp() {
 #endif
 }
 
-int run(int igrid, const int* ipar, const float* rpar, const int* flogrd, const int* flogr2,
+int run(int igrid, const int* ipar, int nipar, const float* rpar, const int* flogrd, const int* flogr2,
         const int* flogrr, float* va, int nspec, int nsealm, const float* cg, const float* wn,
         const float* dw, const float* sig, const float* dden, const float* dsii, const float* ecos,
         const float* esin, const float* ec2, const float* es2, const float* esc, const int* mapsf,
         const int* mapsta, float* const* fields) {
   const int nk = ipar[WW_OUTG_NK], nth = ipar[WW_OUTG_NTH], nseal = ipar[WW_OUTG_NSEAL];
   const int nsea = ipar[WW_OUTG_NSEA], nx = ipar[WW_OUTG_NX], ny = ipar[WW_OUTG_NY];
+  const int iaproc = nipar > WW_OUTG_IAPROC ? ipar[WW_OUTG_IAPROC] : 1;
+  const int naproc = nipar > WW_OUTG_NAPROC ? ipar[WW_OUTG_NAPROC] : 1;
   const int nfld = ipar[WW_OUTG_NFLD], nogrp = ipar[WW_OUTG_NOGRP], ngrpp = ipar[WW_OUTG_NGRPP];
   if (nk < 1 || nth < 1 || nspec != nk * nth || nseal < 0 || nseal > nsealm || nsea < nseal ||
+      iaproc < 1 || naproc < 1 || (nseal > 0 && iaproc + (nseal - 1) * naproc > nsea) ||
       nx < 1 || ny < 1 || nfld < nseal || nogrp < 10 || ngrpp < 1)
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ww_outg_va: bad sizes");
   for (int k = 0; k < WW_OUTG_N1D; ++k)
@@ -258,6 +261,8 @@ int run(int igrid, const int* ipar, const float* rpar, const int* flogrd, const 
   s.nk = nk;
   s.nth = nth;
   s.nseal = nseal;
+  s.iaproc = iaproc;
+  s.naproc = naproc;
   s.noswll = 0;
   s.dth = rpar[WW_OUTG_DTH];
   s.xfr = rpar[WW_OUTG_XFR];
@@ -521,7 +526,8 @@ extern "C" int ww_outg_va(int igrid, const int* ipar, int nipar, const float* rp
                           const float* ec2, const float* es2, const float* esc, const int* mapsf,
                           const int* mapsta, float* const* fields, int nfields) {
   using namespace ww::outgshim;
-  if (ipar == nullptr || rpar == nullptr || nipar != WW_OUTG_NIPAR || nrpar != WW_OUTG_NRPAR ||
+  if (ipar == nullptr || rpar == nullptr || (nipar != WW_OUTG_NIPAR && nipar != WW_OUTG_IAPROC) ||
+      nrpar != WW_OUTG_NRPAR ||
       nfields != WW_OUTG_NFIELD || fields == nullptr)
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ww_outg_va: bad packet");
   if (flogrd == nullptr || flogr2 == nullptr || flogrr == nullptr || va == nullptr || cg == nullptr ||
@@ -532,7 +538,7 @@ extern "C" int ww_outg_va(int igrid, const int* ipar, int nipar, const float* rp
   try {
     if (!Kokkos::is_initialized()) return fail(WW_KOKKOS_ERR_NOT_INITIALISED, "before ww_kokkos_init");
     if (nested_in_openmp()) return fail(WW_KOKKOS_ERR_UNSUPPORTED, "inside an OpenMP region");
-    const int st = run(igrid, ipar, rpar, flogrd, flogr2, flogrr, va, nspec, nsealm, cg, wn, dw, sig,
+    const int st = run(igrid, ipar, nipar, rpar, flogrd, flogr2, flogrr, va, nspec, nsealm, cg, wn, dw, sig,
                        dden, dsii, ecos, esin, ec2, es2, esc, mapsf, mapsta, fields);
     // W3OUTG reads A and never writes it: d_va keeps the state device_va left (BOTH or DEVICE).
     return st;
