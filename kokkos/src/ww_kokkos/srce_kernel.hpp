@@ -39,6 +39,7 @@
 #include "snl1_tables.hpp"
 #include "snl1_team.hpp"
 #include "srce_ref1.hpp"
+#include "srce_ic4.hpp"
 #include "srce_bt1.hpp"
 #include "srce_calc_fpi.hpp"
 #include "srce_db1.hpp"
@@ -83,12 +84,15 @@ struct Grid {
   const int* mapwn;
   const Real* sig_ref1;
   Ref1Params ref1;
+  Ic4Params ic4;
+  Real sig0, sig_nkp1;
 };
 
 /// Per-point inputs W3SRCE reads (by value) and the flags of the call.
 struct PointIn {
   int it, inflags24, flogrd57, flogrd58;
   Real d_inp, u10abs, u10dir, as, ice, dtg, dair, coef;
+  Ic4Point ice_inputs{};
   int use_ref1 = 0, iobp = 1;
   Real clats = 0, hpfac = 0, hqfac = 0, trnx = 0, trny = 0, berg = 0;
   double si = 0;
@@ -106,6 +110,7 @@ struct PointScalars {
   Real fpi;
   /// ww::fld2::Fld2Status bits of the W3FLD2 call (0 when none or none set).
   int fld2_status;
+  int ic4_status = 0;
 };
 
 /// W3SRCE's local scalars that live across the barriers of the team.
@@ -129,7 +134,7 @@ inline int srce_work_reals(const Params& p, const st4::Params& q) {
   // W3FLD2 runs after the last ST4 call of the point, in the same slice.
   if (p.fld2 && ww::fld2::work_reals(p.nth, p.nktmax) > st4w)
     st4w = ww::fld2::work_reals(p.nth, p.nktmax);
-  return (18 + p.ref1) * p.nspec + p.nth + 2 * p.nk + st4w;
+  return (18 + p.ref1 + 2 * p.ic4) * p.nspec + p.nth + (2 + p.ic4) * p.nk + st4w;
 }
 /// Ints: LLWS(NSPEC) and the largest of the ST4 routines' int work.
 inline int srce_work_ints(const Params& p, const st4::Params& q) {
@@ -166,6 +171,7 @@ struct SrcePoint {
   int nk, nth, nspec;
   Real *dam, *wn2, *vsln, *vsin, *vdin, *vsnl, *vdnl, *vsds, *vdds, *vsbt, *vdbt, *vs, *vd,
       *vsdb, *vddb, *specinit, *spec2, *brlambda, *vref, *dirf, *wnf, *cbeta, *st4w;
+  Real *vsic, *vdic, *ic4_work;
   int *llws, *st4iw;
   double* eb;
   Real sintail4;
@@ -200,7 +206,10 @@ struct SrcePoint {
     dirf = vref + (p.ref1 ? nspec : 0);
     wnf = dirf + nth;
     cbeta = wnf + nk;
-    st4w = cbeta + nk;
+    vsic = cbeta + nk;
+    vdic = vsic + (p.ic4 ? nspec : 0);
+    ic4_work = vdic + (p.ic4 ? nspec : 0);
+    st4w = ic4_work + (p.ic4 ? nk : 0);
     llws = iw;
     st4iw = iw + nspec;
     eb = dw;
@@ -356,6 +365,16 @@ struct SrcePoint {
     sds4();
     step_c_after_sds4();
   }
+  KOKKOS_INLINE_FUNCTION void ice_source() const {
+    o.ic4_status = w3sic4_point(p, g.ic4, in.ice_inputs, g.sig, g.sig0, g.sig_nkp1,
+                               g.dden, g.mapwn, spec, cg1, vsic, vdic, ic4_work);
+    if (o.ic4_status == 0) {
+      o.ic4_status = 1;  // This point exercised IC4.
+    } else {
+      for (int is = 0; is < nspec; ++is) vsic[is] = vdic[is] = 0;
+    }
+  }
+
   KOKKOS_INLINE_FUNCTION void step_c_after_sds4() const {
     using srce_detail::mn;
     using srce_detail::mni;
@@ -365,6 +384,9 @@ struct SrcePoint {
     w3sdb1_point(p, g.sig, g.dden, spec, st.depth, st.emean, st.fmean, o.wnmean, cg1,
                  lbreak, vsdb, vddb, eb);  // :1321; LBREAK is not read by W3SRCE
     w3sbt1_point(p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, vsbt, vdbt, cbeta);  // :1339
+
+    const bool ice_step = p.ic4 && p.ic_numerics && in.ice > 0;
+    if (ice_step && o.ic4_status != 201) ice_source();
 
     // :1427-1437
     st.nkh = mni(nk, st4::fint(p.facti1 * dm::logf(mx(static_cast<Real>(1.E-7), st.fhigh)) +
@@ -383,9 +405,19 @@ struct SrcePoint {
       for (int is = 0; is < nspech; ++is) vsds[is] = st.icescaleds * vsds[is];
       for (int is = 0; is < nspech; ++is) vdds[is] = st.icescaleds * vdds[is];
     }
+    if (in.inflags24 && ice_step) {
+      for (int is = 0; is < nspech; ++is) {
+        vsic[is] = in.ice * vsic[is];
+        vdic[is] = in.ice * vdic[is];
+      }
+    }
     for (int is = 0; is < nspech; ++is) {  // :1484-1533
       vs[is] = (((vsln[is] + vsin[is]) + vsnl[is]) + vsds[is]) + vsbt[is];
       vd[is] = ((vdin[is] + vdnl[is]) + vdds[is]) + vdbt[is];
+      if (ice_step) {
+        vs[is] = vs[is] + vsic[is];
+        vd[is] = vd[is] + vdic[is];
+      }
       const Real damax = mn(mx(p.xrel * specinit[is], afilt), dam[is]);  // :1523, as minps
       const Real afac =
           static_cast<Real>(1.) / mx(Kokkos::abs(vs[is] / damax), static_cast<Real>(1.E-10));
@@ -432,6 +464,13 @@ struct SrcePoint {
                   o.phiaw;
         o.phibbl = o.phibbl -
                    ((vsbt[is] * dt) * factor) / mx(static_cast<Real>(1.) - vdbt[is] * dt, 1);
+        if (ice_step) {
+          const Real factor2 = ((factor * kGrav) * wn1[ik]) / g.sig[ik];
+          const Real denom = mx(static_cast<Real>(1.) - hdt * vdic[is], 1);
+          o.phice = o.phice + ((vsic[is] * dt) * factor) / denom;
+          tauice[0] = tauice[0] - (((factor2 * g.ecos[is]) * vsic[is]) * dt) / denom;
+          tauice[1] = tauice[1] - (((factor2 * g.esin[is]) * vsic[is]) * dt) / denom;
+        }
         if (vsin[is] > static_cast<Real>(0.)) whitecap[2] = whitecap[2] + spec[is] * factor;
         hstot = hstot + spec[is] * factor;  // :1843
       }
@@ -521,6 +560,12 @@ struct SrcePoint {
     const Real dtg = in.dtg;
     o.tauox = ((o.tauwix + mwxfinish * kGrav) - taubbl[0]) / dtg;  // :2085
     o.tauoy = ((o.tauwiy + mwyfinish * kGrav) - taubbl[1]) / dtg;
+    if (p.ic4 && p.ic_numerics) {
+      tauice[0] = tauice[0] / dtg;
+      tauice[1] = tauice[1] / dtg;
+      o.tauox = o.tauox - tauice[0];
+      o.tauoy = o.tauoy - tauice[1];
+    }
     o.tauwix = o.tauwix / dtg;  // :2094-2098
     o.tauwiy = o.tauwiy / dtg;
     o.tauwnx = o.tauwnx / dtg;
@@ -538,16 +583,21 @@ struct SrcePoint {
     o.phiaw = (o.phiaw * dg) / dtg;                           // :2105
     o.phibbl = (o.phibbl * dg) / dtg;                         // :2107
 
+    if (p.ic4 && p.ic_numerics)
+      o.phice = (((static_cast<Real>(-1.) * kDwat) * kGrav) * o.phice) / dtg;
+
     // :2124-2259, the ice block without Liu's dispersion (the caller leaves
     // IICEDISP to the Fortran): ATT = 1., so SPEC is unchanged and the sums
     // below are of zeros; kept for their signed zeros.
     if (in.inflags24 && in.ice > static_cast<Real>(0.) && !p.ic_numerics) {
+      if (p.ic4) ice_source();
       for (int is = 0; is < nspec; ++is) spec2[is] = spec[is];
       tauice[0] = 0;
       tauice[1] = 0;
       o.phice = 0;
       for (int ik = 0; ik < nk; ++ik) {
-        const double att = 1.;
+        // The exponent is REAL; Fortran promotes its result to DOUBLE PRECISION ATT.
+        const double att = p.ic4 ? dm::expf((in.ice * vdic[ik * nth]) * dtg) : 1.;
         for (int ith = 0; ith < nth; ++ith)
           spec[ith + ik * nth] = static_cast<Real>(att * static_cast<double>(spec2[ith + ik * nth]));
         const Real factor = g.dden[ik] / cg1[ik];

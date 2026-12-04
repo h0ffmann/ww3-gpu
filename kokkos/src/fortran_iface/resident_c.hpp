@@ -119,4 +119,14 @@ void ww_srce_batch_ref1_va(int igrid, int it, int inflags24, int flogrd57, int f
                       float* whitecap, float* taubbl, float* tauice, int* shave,
                            const ww_srce_ref1_point* ref1, const std::int8_t* iobpd);
 
+// IC4 grid settings and point coefficients for the resident W3SRCE batch.
+int ww_srce_ic4_init(int igrid, int method, const float* ki, const float* fc,
+                      const float* cn, float fmin, float kibk, float sig0, float sig_nkp1);
+void ww_srce_batch_ice_va(int igrid, int it, int inflags24, int flogrd57, int flogrd58, float dtg,
+                      float* va, int nspec, int nsealm, int npts, const int* jsea,
+                      const float* wn1, const float* cg1, const float* pin, float* psc,
+                      float* whitecap, float* taubbl, float* tauice, int* shave,
+                           const ww_srce_ref1_point* ref1, const std::int8_t* iobpd,
+                          const float* ic4, int ice_flags);
+
 }  // extern "C"
