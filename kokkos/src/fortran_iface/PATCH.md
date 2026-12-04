@@ -2635,14 +2635,44 @@ the WW3 CPU parity replay, and any CUDA build or run. The last two Kokkos-test c
 in the preceding workspace before this checkout was prepared, but are not claimed as validation of
 this branch here.
 
-## 37. `WMWAVE`'s point-output read is by column under `MPI`, `ww3-gpu/m7-multi-mpi`
+## 37. `W3SREF` is wired to the per-point `W3SRCE` call, `ww3-gpu/ref1-srce-kokkos`
 
-Unit M7 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md). One fork
-commit `9c2a5060` on the pin `35f5dbf9`. It touches `model/src/w3kokkos_pntmd.F90` and
-`model/src/wmwavemd.F90`; the repository side is `resident_shim.cpp` (the column-list cache).
-**No ABI change**: no entry point is added, removed or changed, and no packet grows. The fork
-keeps `find_package(ww_kokkos 0.14)`; the repository installs `0.15.0`, which satisfies it
-(SameMajorVersion).
+The translated `w3sref_point` in `kokkos/src/ww_kokkos/srce_ref1.hpp` now runs from the Kokkos
+`W3SRCE` finalization when the WW3 build has `W3_REF1`. At the WW3 source, `W3SREF` follows FLD2
+and precedes the `IT=0` spectrum restore and final clipping (`WW3/model/src/w3srcemd.F90:2765-2787`;
+the `W3SRCE` call is selected from `WW3/model/src/w3wavemd.F90:2500-2502`). `finish()` preserves
+that order. The resident batch entry is bypassed for REF1 because its packet does not yet carry
+the per-point reflection data; the existing per-point `W3SRCE` path is used instead.
+
+**Inputs.** `W3KOKKOS_SRCE_SETUP` sends `SIG(0:NK+1)` (needed for the post-loop `SIG(NK+1)` read),
+the REF1 grid scalars and flags. Each sea-point call passes `REFLC`, `REFLD`, `CLATS`, `HPFAC`,
+`HQFAC`, `SI`, `TRNX`, `TRNY` and `BERG`, plus `IOBP`/`IOBPD` for the unstructured branch. The
+caller has already applied `REFLC(4)=BERG(ISEA)*REFLC(4)` (`WW3/model/src/w3wavemd.F90:2456`),
+and the hook preserves that value and the original `BERG` argument. Structured, curvilinear, SMC
+and non-PDLIB unstructured paths are admitted; PDLIB and IG1 remain on Fortran.
+
+**ABI.** `ww_srce_init` and `ww_srce` keep their existing signatures. New symbols
+`ww_srce_ref1_init` and `ww_srce_ref1` carry the additional REF1 fields; the Fortran calls these
+only under `W3_REF1`. `ww_kokkos` advances to 0.16.0 and the WW3 fork requests that version.
+
+**Built (v, 2026-12-04, this machine).** The OpenMP/Serial `ww_kokkos` package was built and
+installed. A WW3 build with a temporary switch based on `switch_lab_shrd`, `REF0` replaced by
+`REF1`, and `KOKKOS` added compiled the changed `w3kokkosmd.F90` and `w3wavemd.F90` and linked
+WW3 targets with GNU Fortran 16.2.0. The temporary switch was kept in `/tmp`; WW3 physics sources
+were not edited.
+
+**Not run** ⚠: no WW3 model execution, REF1 regtest, Fortran/Kokkos runtime parity replay, CUDA
+build, GPU execution or timing. The CPU source build establishes interface and compile coverage
+only; it does not validate results.
+
+## 38. `WMWAVE`'s point-output read is by column under `MPI`, `ww3-gpu/m7-multi-mpi`
+
+Unit M7 of the [MPI plan](../../../docs/plans/2026-11-01-002-mpi-kokkos-plan.md). Fork commit
+`9c2a5060` on `35f5dbf9`, merged with `43a85b08` (`ww3-gpu/ref1-srce-kokkos`). It touches
+`model/src/w3kokkos_pntmd.F90` and `model/src/wmwavemd.F90`; the repository side is
+`resident_shim.cpp` (the column-list cache). **No ABI change**: no entry point is added, removed
+or changed, and no packet grows. The fork keeps `find_package(ww_kokkos 0.16)` (from section 37);
+the repository installs `0.16.0`, which satisfies it (SameMajorVersion).
 
 **What the pin already gives `ww3_multi` under `DIST MPI`.** Section 26's column syncs are in
 `wminiomd.F90` at the pin (`w3kokkos_residentmd.F90` entry points called at `wminiomd.F90:382`,

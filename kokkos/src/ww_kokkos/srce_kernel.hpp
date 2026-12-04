@@ -38,6 +38,7 @@
 #include "snl1_config.hpp"
 #include "snl1_tables.hpp"
 #include "snl1_team.hpp"
+#include "srce_ref1.hpp"
 #include "srce_bt1.hpp"
 #include "srce_calc_fpi.hpp"
 #include "srce_db1.hpp"
@@ -80,12 +81,20 @@ struct Grid {
   const Real* ecos;
   const Real* esin;
   const int* mapwn;
+  const Real* sig_ref1;
+  Ref1Params ref1;
 };
 
 /// Per-point inputs W3SRCE reads (by value) and the flags of the call.
 struct PointIn {
   int it, inflags24, flogrd57, flogrd58;
   Real d_inp, u10abs, u10dir, as, ice, dtg, dair, coef;
+  int use_ref1 = 0, iobp = 1;
+  Real clats = 0, hpfac = 0, hqfac = 0, trnx = 0, trny = 0, berg = 0;
+  double si = 0;
+  Real reflc[4]{};
+  int refld[6]{};
+  const std::int8_t* iobpd = nullptr;
 };
 
 /// Per-point INOUT and OUT scalars, W3SRCE's dummy names in lower case.
@@ -109,7 +118,7 @@ struct State {
   int done;
 };
 
-/// Reals of per-point work (no allocation in a kernel): 18 arrays of NSPEC
+/// Reals of per-point work (no allocation in a kernel): 20 arrays of NSPEC
 /// (DAM, WN2, VSLN, VSIN, VDIN, VSNL, VDNL, VSDS, VDDS, VSBT, VDBT, VS, VD,
 /// VSDB, VDDB, SPECINIT, SPEC2, BRLAMBDA), DIRF(NTH), WNF(NK), CBETA(NK), and
 /// the largest of the ST4 routines' work (and W3FLD2's, with FLD2).
@@ -120,7 +129,7 @@ inline int srce_work_reals(const Params& p, const st4::Params& q) {
   // W3FLD2 runs after the last ST4 call of the point, in the same slice.
   if (p.fld2 && ww::fld2::work_reals(p.nth, p.nktmax) > st4w)
     st4w = ww::fld2::work_reals(p.nth, p.nktmax);
-  return 18 * p.nspec + p.nth + 2 * p.nk + st4w;
+  return 20 * p.nspec + p.nth + 2 * p.nk + st4w;
 }
 /// Ints: LLWS(NSPEC) and the largest of the ST4 routines' int work.
 inline int srce_work_ints(const Params& p, const st4::Params& q) {
@@ -156,7 +165,7 @@ struct SrcePoint {
   State& st;
   int nk, nth, nspec;
   Real *dam, *wn2, *vsln, *vsin, *vdin, *vsnl, *vdnl, *vsds, *vdds, *vsbt, *vdbt, *vs, *vd,
-      *vsdb, *vddb, *specinit, *spec2, *brlambda, *dirf, *wnf, *cbeta, *st4w;
+      *vsdb, *vddb, *specinit, *spec2, *brlambda, *vref, *dirf, *wnf, *cbeta, *st4w;
   int *llws, *st4iw;
   double* eb;
   Real sintail4;
@@ -187,7 +196,8 @@ struct SrcePoint {
     specinit = vddb + nspec;
     spec2 = specinit + nspec;
     brlambda = spec2 + nspec;
-    dirf = brlambda + nspec;
+    vref = brlambda + nspec;
+    dirf = vref + nspec;
     wnf = dirf + nth;
     cbeta = wnf + nk;
     st4w = cbeta + nk;
@@ -570,6 +580,24 @@ struct SrcePoint {
                                          o.ustdir, o.charn, st4w, p.nktmax);
       } else {
         o.charn = p.fldalpha;
+      }
+    }
+    // W3SRCE section 12 (w3srcemd.F90:2767-2787): W3SREF follows FLD2 and
+    // precedes IT=0 initialization and the final nonnegative clipping.
+    if (in.use_ref1 && (in.reflc[0] > 0 || in.reflc[1] > 0 ||
+                        (in.reflc[3] > 0 && in.berg > 0))) {
+      const Ref1Params& rp = g.ref1;
+      w3sref_point(rp, g.sig_ref1, g.dden, g.ecos, g.esin, in.iobpd,
+                   in.clats, in.hpfac, in.hqfac, in.si, spec, cg1,
+                   in.reflc, in.refld, in.trnx, in.trny, in.berg, in.dtg, vref);
+      if (rp.gtype == kUngType && rp.refpars[2] < static_cast<Real>(0.5) && in.iobp == 0) {
+        for (int ik = 0; ik < nk; ++ik)
+          for (int ith = 0; ith < nth; ++ith) {
+            const int is = ith + ik * nth;
+            if (in.iobpd[ith] == 0) spec[is] = in.dtg * vref[is];
+          }
+      } else {
+        for (int is = 0; is < nspec; ++is) spec[is] = spec[is] + in.dtg * vref[is];
       }
     }
     if (in.it == 0)  // :2348

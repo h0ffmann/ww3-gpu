@@ -68,7 +68,7 @@ std::map<int, Ctx>& grids() {
 // neighbouring grid and direction, read and written at each exchange. Sixteen covers a
 // DIST MPI `ww3_multi` run of up to four grids without eviction: under MPI a grid exchanges
 // with every other grid in four phases (WMIOBS, WMIOHS, WMIOHG, WMIOES, one list each, plus the
-// WMIOEG union and the WMWAVE point-output list, PATCH.md section 37), four lists per
+// WMIOEG union and the WMWAVE point-output list, PATCH.md section 38), four lists per
 // neighbour plus two. Eviction past this cap only re-allocates the buffers of the dropped
 // list (the LRU of col_set); no bit depends on the cache.
 constexpr size_t kMaxColSets = 16;
