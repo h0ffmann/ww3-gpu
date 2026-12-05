@@ -11,5 +11,4 @@ limita o ciclo. O sistema também planeja forçar o modelo de ondas com mais de 
 o IFS do ECMWF, o GFS do NCEP e o WeatherNext do Google ⚠. Cada modelo de vento acrescenta uma
 execução completa do WW3, e por isso um conjunto de modelos de vento multiplica o custo do ciclo.
 Um WW3 mais rápido em GPU, com os mesmos bits, torna essas execuções viáveis sem mudança na
-previsão. O ww3-gpu e o chaceon trabalham para chegar a esse WW3, e este texto não afirma ganho de
-velocidade.
+previsão. O ww3-gpu e o chaceon trabalham para chegar a esse WW3. O caso medido está descrito na @sec:limits.

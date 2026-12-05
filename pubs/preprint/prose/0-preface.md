@@ -11,4 +11,4 @@ cycle. The system also plans to force the wave model with more than one wind mod
 ECMWF, the GFS of NCEP and Google's WeatherNext ⚠. Each wind model adds one full WW3 run, so an
 ensemble of wind models multiplies the cost of the cycle. A WW3 that runs faster on GPUs and gives
 the same bits makes these runs affordable without a change to the forecast. ww3-gpu and chaceon
-work toward that WW3, and this note claims no speed-up.
+work toward that WW3. The measured test case is described in @sec:limits.

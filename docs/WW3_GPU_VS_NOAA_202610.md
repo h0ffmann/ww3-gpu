@@ -8,8 +8,9 @@ routine passes through on its way to Kokkos, and how the GPU can return the CPU'
 is `--ww3-noaa` since 11 November 2026, when `--ww3` became MetOcean's WW3
 ([`RUN_COMMAND_202611.md`](RUN_COMMAND_202611.md)): the figures and their reading cards use the
 new name, and the line numbers and the `--ww3` of the evidence lists are those of `b38b5fc8`.
-No speed figure appears: none has passed WW3's regtests yet, and those
-are postponed to a validation phase ([ADR-0016](ADRs.md#adr-0016)).
+The figures below document the October port. The
+[December full-model timing record](WW3_FULL_MODEL_TIMING_202612.md) gives the CPU and GPU
+medians for NOAA and MetOcean WW3 7.14 and documents the output checks.
 
 Each figure is an Archify drawing in the dark look of [`DESIGN.md`](../DESIGN.md), "Pictures",
 with its reading card under it. Its source is in [`docs/archify/`](archify/README.md); `just archify

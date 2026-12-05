@@ -11,8 +11,8 @@ author:
   - name: Pedro Cruz, D.Sc.
     orcid: 0000-0002-2019-133X
     affiliation: Orientador do primeiro autor. Universidade Federal do Rio de Janeiro, Brasil
-date: "2026-11-11"
-version: "v0 (preprint, sem revisão por pares)"
+date: "2026-12-05"
+version: "revisão em preparação (preprint, sem revisão por pares)"
 lang: pt-BR
 babel: brazilian
 abstract-title: Resumo
@@ -31,9 +31,10 @@ abstract: |
   idêntica byte a byte em cada uma das 125. Nenhuma entrada MPI rodou. A DIA
   ocupa 48,4 % do tempo próprio em uma thread, num caso de 9.520 pontos. O chaceon roda
   `ww3_grid`, `ww3_strt`, `ww3_prep` e `ww3_shel` sem Fortran, e 96 arquivos de saída são
-  idênticos byte a byte à referência. Nenhum dos dois portes rodou o modelo inteiro numa GPU real,
-  e este texto não afirma ganho de velocidade. O texto compara como cada projeto define e confere
-  a própria evidência.
+  idênticos byte a byte à referência. Em um caso completo numa RTX 4090, o ww3-gpu produziu
+  saídas de grade idênticas byte a byte às do caminho Fortran. A mediana do tempo de execução
+  foi de 2,29 s, ante 58,32 s do MetOcean WW3 7.14 com 24 processos MPI. A matriz estrita de
+  testes de regressão está pendente na revisão usada para medir os tempos.
 keywords:
   - WAVEWATCH III
   - reprodutibilidade bit a bit

@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "What runs on the CPU and GPU in the full case?",
+    "quality_profile": "showcase",
+    "output": "docs/archify/ww3-full-case-cpu-gpu.html",
+    "repository": {
+      "url": "https://github.com/h0ffmann/ww3-gpu.git",
+      "revision": "be2ead53bbc0553fa6ac8d408bf3c269c210d1be"
+    }
+  },
+  "components": [
+    {
+      "id": "driver",
+      "type": "external",
+      "label": "WW3 Fortran driver",
+      "sublabel": "CPU: time loop, forcing and file output",
+      "pos": [
+        250,
+        32
+      ],
+      "size": [
+        260,
+        72
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu.sh",
+          "line": 1330,
+          "end_line": 1430
+        }
+      ]
+    },
+    {
+      "id": "openmp",
+      "type": "backend",
+      "label": "Kokkos OpenMP",
+      "sublabel": "CPU: source terms and propagation",
+      "pos": [
+        35,
+        206
+      ],
+      "size": [
+        270,
+        72
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu.sh",
+          "line": 144,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "cuda",
+      "type": "backend",
+      "label": "Kokkos CUDA",
+      "sublabel": "GPU: source terms and propagation",
+      "pos": [
+        455,
+        206
+      ],
+      "size": [
+        270,
+        72
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu.sh",
+          "line": 144,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "host-spectrum",
+      "type": "database",
+      "label": "Host spectrum",
+      "sublabel": "OpenMP kernels reuse VA in CPU memory",
+      "pos": [
+        35,
+        378
+      ],
+      "size": [
+        270,
+        72
+      ],
+      "sources": [
+        {
+          "path": "kokkos/src/fortran_iface/resident_shim.cpp",
+          "line": 485,
+          "end_line": 510
+        }
+      ]
+    },
+    {
+      "id": "spectrum",
+      "type": "database",
+      "label": "Device spectrum",
+      "sublabel": "CUDA kernels share the resident VA",
+      "pos": [
+        455,
+        378
+      ],
+      "size": [
+        270,
+        72
+      ],
+      "sources": [
+        {
+          "path": "kokkos/src/fortran_iface/resident_shim.cpp",
+          "line": 485,
+          "end_line": 510
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "driver-to-openmp",
+      "from": "driver",
+      "to": "openmp",
+      "label": "CPU build"
+    },
+    {
+      "id": "driver-to-cuda",
+      "from": "driver",
+      "to": "cuda",
+      "label": "GPU build"
+    },
+    {
+      "id": "openmp-to-host-spectrum",
+      "from": "openmp",
+      "to": "host-spectrum",
+      "label": "Reuse between steps"
+    },
+    {
+      "id": "cuda-to-spectrum",
+      "from": "cuda",
+      "to": "spectrum",
+      "label": "Reuse between steps"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Shared Fortran driver",
+      "items": [
+        "Both builds keep the Fortran driver on the CPU.",
+        "The CUDA path prepares significant wave height on the GPU and sends the field back for output."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Resident data",
+      "items": [
+        "CUDA batches source terms and both forms of propagation over the resident spectrum.",
+        "The run enables additional output and update paths. The full case does not exercise all enabled paths."
+      ]
+    }
+  ]
+}

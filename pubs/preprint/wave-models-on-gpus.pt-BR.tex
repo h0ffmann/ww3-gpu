@@ -135,7 +135,8 @@ bit, Kokkos, Rust, porte para GPU, agentes de programação},
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \fancyfoot[L]{\footnotesize\color{gray}Modelos de ondas em
-GPUs \textperiodcentered{} v0 (preprint, sem revisão por pares)}
+GPUs \textperiodcentered{} revisão em preparação (preprint, sem revisão
+por pares)}
 \fancyfoot[R]{\footnotesize\color{gray}rev.~\revision{} \textperiodcentered{} \thepage}
 
 \begin{document}
@@ -159,7 +160,8 @@ D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}
 {\small\itshape Orientador do primeiro autor. Universidade Federal do
 Rio de Janeiro, Brasil}\par\vspace{4pt}
 \vspace{6pt}
-{\small 2026-11-11 \textperiodcentered{} v0 (preprint, sem revisão por
+{\small 2026-12-05 \textperiodcentered{} revisão em preparação
+(preprint, sem revisão por
 pares) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
@@ -182,9 +184,11 @@ byte a byte em cada uma das 125. Nenhuma entrada MPI rodou. A DIA ocupa
 48,4 \% do tempo próprio em uma thread, num caso de 9.520 pontos. O
 chaceon roda \texttt{ww3\_grid}, \texttt{ww3\_strt}, \texttt{ww3\_prep}
 e \texttt{ww3\_shel} sem Fortran, e 96 arquivos de saída são idênticos
-byte a byte à referência. Nenhum dos dois portes rodou o modelo inteiro
-numa GPU real, e este texto não afirma ganho de velocidade. O texto
-compara como cada projeto define e confere a própria evidência.
+byte a byte à referência. Em um caso completo numa RTX 4090, o ww3-gpu
+produziu saídas de grade idênticas byte a byte às do caminho Fortran. A
+mediana do tempo de execução foi de 2,29 s, ante 58,32 s do MetOcean WW3
+7.14 com 24 processos MPI. A matriz estrita de testes de regressão está
+pendente na revisão usada para medir os tempos.
 
 \textbf{Palavras-chave:} WAVEWATCH III; reprodutibilidade bit a
 bit; Kokkos; Rust; porte para GPU; agentes de programação.
@@ -210,8 +214,8 @@ do NCEP e o WeatherNext do Google ⚠. Cada modelo de vento acrescenta uma
 execução completa do WW3, e por isso um conjunto de modelos de vento
 multiplica o custo do ciclo. Um WW3 mais rápido em GPU, com os mesmos
 bits, torna essas execuções viáveis sem mudança na previsão. O ww3-gpu e
-o chaceon trabalham para chegar a esse WW3, e este texto não afirma
-ganho de velocidade.
+o chaceon trabalham para chegar a esse WW3. O caso medido está descrito
+na Seção~\ref{sec:limits}.
 
 \setcounter{section}{-1}
 
@@ -733,31 +737,33 @@ proteção e adia a matriz completa para uma fase de validação. Até essa
 fase, um argumento estático sustenta a paridade de bits: o GIMPLE em
 \texttt{-O3} ou a desmontagem dos dois compiladores.
 
-\section{O que este texto não afirma}\label{sec:limits}
+\section{Execução do caso completo em CUDA e limites}\label{sec:limits}
 
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Nenhum dos dois projetos rodou o modelo inteiro numa GPU real. O PTX
-  do chaceon nunca rodou. O ww3-gpu rodou um kernel de benchmark da DIA
-  numa RTX 4090 (\citeproc{ref-diagpuv2}{Hoffmann 2026d}).
-\item
-  Este texto não afirma ganho de velocidade. As regras do ww3-gpu marcam
-  os tempos registrados (\citeproc{ref-noaarecord}{Hoffmann 2026e}) como
-  ``regtest pending'', e o chaceon não tem tempos medidos.
-\item
-  Numa GPU, a identidade de bits também exige que o \texttt{expf} e o
-  \texttt{logf} do dispositivo devolvam os bits da glibc. O ww3-gpu
-  manda os kernels para cópias de dispositivo das funções da glibc 2.44.
-  Essas cópias são iguais às funções do host em toda entrada conferida.
-  Nenhuma execução em dispositivo comparou as cópias ainda. Até uma
-  execução comparar, uma tolerância fixa julga uma execução em GPU.
-\item
-  As duas referências são linhas diferentes do WW3 (NOAA-EMC e
-  MetOcean). Por isso, a comparação entre os dois portes é por nome de
-  rotina, e não por texto-fonte. Os dois registros contêm 85 rotinas.
-\end{enumerate}
+Em 5 de dezembro de 2026, o ww3-gpu na revisão \texttt{be2ead5} rodou o
+caso \texttt{full} em um Intel Core i9-14900 e uma NVIDIA GeForce RTX
+4090 (v). O programa principal em Fortran rodou na CPU. O Kokkos CUDA
+integrou os termos fonte e calculou a propagação em lotes, com o
+espectro residente na GPU. Também calculou na GPU a altura significativa
+de onda. Medimos o tempo de execução do \texttt{ww3\_shel} e tomamos a
+mediana de três execuções por versão
+(\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
+
+O CUDA residente levou 2,29 s, e o Kokkos OpenMP levou 13,89 s na
+estação de trabalho compartilhada. O Fortran do MetOcean WW3 7.14, com
+24 processos MPI, levou 58,32 s na comparação com CUDA. A razão entre os
+tempos foi de 25,47 (v). Esse valor vale para as versões, o equipamento
+e o caso testados. O Fortran do NOAA WW3 7.14 com OpenMP levou 27,75 s.
+A razão entre esse tempo e o do CUDA foi de 12,12 (v). Faltam medir a
+aceleração na previsão operacional e a contribuição de cada otimização ⚠
+(\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
+
+A saída de grade e o arquivo NetCDF foram idênticos byte a byte à saída
+Fortran do mesmo executável em todas as repetições com CUDA (v). A
+matriz estrita de testes de regressão está pendente na revisão usada
+para medir os tempos ⚠ (\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
+O chaceon ainda não tem execução medida em GPU. Sua referência é a linha
+MetOcean do WW3, enquanto o caminho Fortran do ww3-gpu vem da NOAA-EMC.
+A comparação dos dois portes associa as rotinas pelo nome.
 
 \section{Próximos passos}\label{sec:next}
 
@@ -866,6 +872,10 @@ commit 58167d7.
 25 byte-identical, with nesting allowed''}. ww3-gpu,
 \texttt{docs/log/2026-10-15-hoff-matrix-omp.md}, commit 58167d7.
 \url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/log/2026-10-15-hoff-matrix-omp.md}.
+
+\bibitem[\citeproctext]{ref-fullmodeltiming}
+---------. 2026j. {``{WAVEWATCH III} 7.14 Full-Model Timing''}.
+\url{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/WW3_FULL_MODEL_TIMING_202612.md}.
 
 \bibitem[\citeproctext]{ref-koldunov2026}
 Koldunov, Nikolay V., Suvarchal K. Cheedela, Sergey Danilov, Dmitry

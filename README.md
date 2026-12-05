@@ -67,7 +67,7 @@ grid on one CPU core.
 | connected: WW3 calls the C++ version when its switch is on | 91 | 99.3 % |
 | checked against WW3's own test suite | 14 | 48.6 % |
 
-What has been shown, and what has not:
+Earlier results:
 
 - **Shown:** the routine that used the most time (`W3SNL1`, the energy exchange between waves)
   gives byte-identical output to the Fortran on all 100 single-core test cases of WW3's own test
@@ -78,24 +78,25 @@ What has been shown, and what has not:
   ([benchmark record](bench/results/snl1-i9-14900-rtx4090-2026-09-15.json)). Calling it one point
   at a time from CPU `W3SRCE` costs 1.7 million GPU round-trips (`132.32 s` vs `24.10 s` Fortran),
   so the resident path keeps the wave spectrum on the card across the whole time step.
-- **Early (CPU):** with the whole time step in C++ on a CPU, the 9 520-point case ran in 17.98 s
-  against 41.92 s for the Fortran (2.33 times faster), with identical output. This is a single run
-  on a busy machine, not yet a proper benchmark
-  ([log entry](docs/log/2026-10-17-resident-timing-cpu-gpu.md)).
-- **Shown (GPU, full resident path):** on an NVIDIA RTX 4090, the resident GPU path
-  (`--ww3-gpu full --gpu --kokkos resident`, 9 204 sea points, 12 h, 7 of 23 parts on Kokkos)
-  runs end to end with **byte-identical output** to both the same-executable Fortran and pure NOAA
-  WW3 (`out_grd.ww3` and `ww3.field.nc`, `hs` `max|d| = 0.000e+00`, `rms = 0.000e+00`, v). A
-  single supervised run completed `ww3_shel` in `3.87 s` against `26.48 s` for 32-thread CPU
-  OpenMP `--ww3-noaa` (`6.84x` faster) and `27.25 s` for same-executable Fortran (down from
-  `15.85 s` before team-parallel `W3SRCE`); clean three-run timings against MetOcean's WW3 7.14
-  are pending ⚠.
-- **Not yet:** most connected routines have not yet passed WW3's own test suite; that check is
-  planned for a later validation phase ([decision record](docs/ADRs.md#adr-0016)). Clean GPU
-  benchmark records have not been added to `bench/results/` yet ⚠.
 
 Throughout the repository, `(v)` marks a claim that was checked against a source and `⚠` marks
 one that was not.
+
+## full-model CPU and GPU timings
+
+(v) On an Intel Core i9-14900 and NVIDIA RTX 4090, the `full` case took **2.29 s on
+CUDA** and **13.89 s with Kokkos OpenMP**, versus **27.75 s with NOAA WW3 7.14
+Fortran**. That is **12.12×** and **2.00×** relative to the pinned NOAA OpenMP build.
+CUDA also ran **6.07×** as fast as Kokkos OpenMP. The separate MetOcean WW3 7.14
+Fortran build took **58.32 s** with 24 MPI ranks, or **25.47×** the CUDA time.
+
+[![Median model time for NOAA and MetOcean WW3 7.14 and the Kokkos CPU and GPU builds](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
+
+Each bar shows the median `ww3_shel` wall time from three runs. Shorter bars indicate faster
+runs. Strict regtest pending ⚠ at the timing revision. [Commands, revisions, and output checks](docs/WW3_FULL_MODEL_TIMING_202612.md).
+
+<a href="docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device"><img width="48%" src="docs/archify/ww3-full-case-cpu-gpu.png" alt="What runs on the CPU and GPU" /></a>
+<a href="docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from"><img width="48%" src="docs/archify/ww3-full-case-25x.png" alt="Where the 25.47× ratio comes from" /></a>
 
 ## publications
 

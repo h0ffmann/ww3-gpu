@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "How the measured full case reached 25×",
+    "quality_profile": "showcase",
+    "output": "docs/archify/ww3-full-case-25x.html",
+    "repository": {
+      "url": "https://github.com/h0ffmann/ww3-gpu.git",
+      "revision": "be2ead53bbc0553fa6ac8d408bf3c269c210d1be"
+    }
+  },
+  "components": [
+    {
+      "id": "case",
+      "type": "external",
+      "label": "Same full test case",
+      "sublabel": "Median ww3_shel wall time, three runs",
+      "pos": [
+        251,
+        32
+      ],
+      "size": [
+        270,
+        72
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu.sh",
+          "line": 1489,
+          "end_line": 1526
+        }
+      ]
+    },
+    {
+      "id": "mpi",
+      "type": "external",
+      "label": "58.32 s on the CPU",
+      "sublabel": "MetOcean WW3 7.14, Fortran, 24 MPI ranks",
+      "pos": [
+        30,
+        195
+      ],
+      "size": [
+        290,
+        72
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu.sh",
+          "line": 1489,
+          "end_line": 1526
+        }
+      ]
+    },
+    {
+      "id": "gpu",
+      "type": "backend",
+      "label": "2.29 s on the GPU",
+      "sublabel": "ww3-gpu, RTX 4090, resident Kokkos CUDA",
+      "pos": [
+        452,
+        195
+      ],
+      "size": [
+        290,
+        72
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu.sh",
+          "line": 144,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "id": "ratio",
+      "type": "security",
+      "label": "58.32 ÷ 2.29 = 25.47×",
+      "sublabel": "MetOcean MPI baseline • Regtest pending ⚠",
+      "pos": [
+        233,
+        369
+      ],
+      "size": [
+        306,
+        72
+      ],
+      "sources": [
+        {
+          "path": "scripts/ww3-gpu.sh",
+          "line": 1489,
+          "end_line": 1526
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "case-to-mpi",
+      "from": "case",
+      "to": "mpi",
+      "label": "Fortran reference"
+    },
+    {
+      "id": "case-to-gpu",
+      "from": "case",
+      "to": "gpu",
+      "label": "Resident build"
+    },
+    {
+      "id": "mpi-to-ratio",
+      "from": "mpi",
+      "to": "ratio",
+      "label": "Reference time",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "route": "orthogonal-v"
+    },
+    {
+      "id": "gpu-to-ratio",
+      "from": "gpu",
+      "to": "ratio",
+      "label": "CUDA time",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "route": "orthogonal-v"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "What ran",
+      "items": [
+        "The GPU batches source terms and propagation, keeps the spectrum in device memory, and computes significant wave height on the device."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "What the ratio measures",
+      "items": [
+        "The two medians differ in source pin and parallel configuration. The ratio reports the complete model run for these builds.",
+        "Each design change needs a controlled comparison to measure its share of the speedup."
+      ]
+    }
+  ]
+}
