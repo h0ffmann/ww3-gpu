@@ -99,3 +99,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Static verification of `ww3gpu_lab_switch` overlays on parallel and grid keys](2026-12-04-verify-lab-switch-overlays.md) | #302 |
 | 2026-12-04 | [MPI-07 audit: forcing and propagation writes to the resident spectrum](2026-12-04-mpi-audit-spectrum-writes.md) | #279, MPI plan |
 | 2026-12-04 | [MPI regtest cases mapped to Kokkos parts (configure and list only)](2026-12-04-mpi-cases-kokkos-parts.md) | #281, #42 |
+| 2026-12-04 | [Detecting a Kokkos path that never ran in the regtest matrix](2026-12-04-detect-kokkos-never-ran.md) | #295, #286 |
