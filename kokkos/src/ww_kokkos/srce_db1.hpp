@@ -148,4 +148,67 @@ KOKKOS_INLINE_FUNCTION void w3sdb1_point(const Params& p, const Real* sig, const
   lbreak = (cbj > 0.);
 }
 
+/// Team-parallel W3SDB1 for CUDA: computes scalar cbj/dval on one thread (skipping the dead
+/// EB/ETOT/FMEAN2 locals under IWB == 1, which -O3 drops too) and writes d/s coalesced across
+/// NSPEC. Preserves the early return when EMEAN < TINY(1.d0) and the -0.0f sign of -cbj.
+template <class TeamMember>
+KOKKOS_INLINE_FUNCTION void w3sdb1_team(const TeamMember& team, const Params& p, const Real* a,
+                                        Real depth, Real emean, Real fmean, Real wnmean,
+                                        Real* s, Real* d, Real* sh_sc) {
+  const int nspec = p.nspec;
+  if (static_cast<double>(emean) < kTinyD) return;
+
+  Kokkos::single(Kokkos::PerTeam(team), [&]() {
+    const double thr = static_cast<double>(kThr);
+    double hm;
+    if (p.fdonly != 0) {
+      hm = static_cast<double>(p.sdbc2) * static_cast<double>(depth);
+    } else {
+      const Real dpos = (depth > static_cast<Real>(0.)) ? depth : static_cast<Real>(0.);
+      const double wnm = static_cast<double>(wnmean);
+      hm = static_cast<double>(p.sdbc2) / wnm * dm::tanh(wnm * static_cast<double>(dpos));
+    }
+    const double hrms = Kokkos::sqrt(8. * static_cast<double>(emean));
+    double bb = 0.;
+    double b = 0.;
+    if (hm > thr) {
+      bb = hrms * hrms / (hm * hm);
+      b = Kokkos::sqrt(bb);
+    }
+    double q0 = 0.;
+    if (b <= 0.5) {
+      q0 = 0.;
+    } else if (b <= 1.) {
+      const double t = 2. * b - 1.;
+      q0 = t * t;
+    }
+    double qb;
+    if (b <= 0.2) {
+      qb = 0.;
+    } else if (b < 1.) {
+      const double arg = dm::exp((q0 - 1.) / bb);
+      qb = q0 - bb * (q0 - arg) / (bb - arg);
+      for (int is = 1; is <= 3; ++is) qb = dm::exp((qb - 1.) / bb);
+    } else {
+      qb = static_cast<double>(static_cast<Real>(1.0) - kThr);
+    }
+    double cbj = 0.;
+    if (b != 1. && (bb > thr) && (Kokkos::fabs(bb - qb) > thr)) {
+      if (bb < 1.0)
+        cbj = 2. * static_cast<double>(p.sdbc1) * qb * static_cast<double>(fmean) / bb;
+      else
+        cbj = 2. * static_cast<double>(p.sdbc1) * static_cast<double>(fmean) * bb;
+    }
+    sh_sc[0] = static_cast<Real>(-cbj);
+  });
+  team.team_barrier();
+
+  const Real dval = sh_sc[0];
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
+    d[is] = dval;
+    s[is] = dval * a[is];
+  });
+  team.team_barrier();
+}
+
 }  // namespace ww::srce

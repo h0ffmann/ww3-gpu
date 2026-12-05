@@ -98,4 +98,66 @@ KOKKOS_INLINE_FUNCTION void w3sln1_point(const Params& p, const Real* sig, const
   }
 }
 
+/// Team-parallel W3SLN1 for CUDA: same arithmetic per bin, using team scratch sh_dirf (NTH),
+/// sh_wnf (NK), and sh_sc (4 scalars).
+template <class TeamMember>
+KOKKOS_INLINE_FUNCTION void w3sln1_team(const TeamMember& team, const Params& p, const Real* sig,
+                                        const Real* ecos, const Real* esin, const Real* k,
+                                        Real fhigh, Real ustar, Real usdir, Real* s,
+                                        Real* sh_dirf, Real* sh_wnf, Real* sh_sc) {
+  using ln1_detail::fmax2;
+  using ln1_detail::fmin2;
+  const int nk = p.nk;
+  const int nth = p.nth;
+  const int nspec = p.nspec;
+
+  Kokkos::single(Kokkos::PerTeam(team), [&]() {
+    Real cosu = 0;
+    Real sinu = 0;
+#if defined(__GLIBC__)
+    KOKKOS_IF_ON_HOST((::sincosf(usdir, &sinu, &cosu);))
+    KOKKOS_IF_ON_DEVICE((dm::dev::sincosf(usdir, &sinu, &cosu);))
+#else
+    cosu = Kokkos::cos(usdir);
+    sinu = Kokkos::sin(usdir);
+#endif
+    const Real u2 = ustar * ustar;
+    const Real fac = p.slnc1 * (u2 * u2);
+    const Real ff1 = p.fspm * kGrav / (static_cast<Real>(28.) * ustar);
+    const Real ff2 = p.fshf * fmin2(sig[nk - 1], fhigh);
+    const Real ffilt = fmin2(static_cast<Real>(2.) * sig[nk - 1], fmax2(ff2, ff1));
+    sh_sc[0] = cosu;
+    sh_sc[1] = sinu;
+    sh_sc[2] = fac;
+    sh_sc[3] = ffilt;
+  });
+  team.team_barrier();
+
+  const Real cosu = sh_sc[0];
+  const Real sinu = sh_sc[1];
+  const Real fac = sh_sc[2];
+  const Real ffilt = sh_sc[3];
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith0) {
+    const Real m = fmax2(static_cast<Real>(0.), ecos[ith0] * cosu + esin[ith0] * sinu);
+    const Real m2 = m * m;
+    sh_dirf[ith0] = m2 * m2;
+  });
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int ik0) {
+    const Real rfr = sig[ik0] / ffilt;
+    if (rfr < static_cast<Real>(0.5)) {
+      sh_wnf[ik0] = 0;
+    } else {
+      const Real r2 = rfr * rfr;
+      const Real rm4 = static_cast<Real>(1.) / (r2 * r2);
+      sh_wnf[ik0] = fac / k[ik0] * dm::expf(-rm4);
+    }
+  });
+  team.team_barrier();
+
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
+    s[is] = sh_wnf[is / nth] * sh_dirf[is % nth];
+  });
+  team.team_barrier();
+}
+
 }  // namespace ww::srce
