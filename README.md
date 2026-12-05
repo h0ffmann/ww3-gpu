@@ -64,26 +64,35 @@ grid on one CPU core.
 | Stage | Routines of WW3 | Share of run time they cover |
 |---|---|---|
 | rewritten: a C++ version exists | 344 of 1 023 | 99.3 % |
-| connected: WW3 calls the C++ version when its switch is on | 72 | 99.3 % |
+| connected: WW3 calls the C++ version when its switch is on | 91 | 99.3 % |
 | checked against WW3's own test suite | 14 | 48.6 % |
 
 What has been shown, and what has not:
 
 - **Shown:** the routine that used the most time (`W3SNL1`, the energy exchange between waves)
   gives byte-identical output to the Fortran on all 100 single-core test cases of WW3's own test
-  suite that use it, on a CPU.
+  suite that use it, on a CPU, and on the 9 204-point case (`full`) on an NVIDIA RTX 4090
+  (`out_grd.ww3` and `ww3.field.nc`, `max|d| = 0.000e+00`, v).
 - **Shown:** on one graphics card (NVIDIA RTX 4090), that routine took 0.047 ms for 1 000 grid
   points, against 24.96 ms on one CPU core
-  ([benchmark record](bench/results/snl1-i9-14900-rtx4090-2026-09-15.json)). That is the
-  calculation alone: with the copies of the data to the card and back, one call took 0.75 ms,
-  so the project is moving to code that keeps the data on the card for the whole run.
-- **Early:** with the whole time step in C++ on a CPU, the 9 520-point case ran in 17.98 s
+  ([benchmark record](bench/results/snl1-i9-14900-rtx4090-2026-09-15.json)). Calling it one point
+  at a time from CPU `W3SRCE` costs 1.7 million GPU round-trips (`132.32 s` vs `24.10 s` Fortran),
+  so the resident path keeps the wave spectrum on the card across the whole time step.
+- **Early (CPU):** with the whole time step in C++ on a CPU, the 9 520-point case ran in 17.98 s
   against 41.92 s for the Fortran (2.33 times faster), with identical output. This is a single run
   on a busy machine, not yet a proper benchmark
   ([log entry](docs/log/2026-10-17-resident-timing-cpu-gpu.md)).
-- **Not yet:** the full model has not run on a GPU. Most connected routines have not yet passed
-  WW3's own test suite; that check is planned for a later validation phase
-  ([decision record](docs/ADRs.md#adr-0016)).
+- **Shown (GPU, full resident path):** on an NVIDIA RTX 4090, the resident GPU path
+  (`--ww3-gpu full --gpu --kokkos resident`, 9 204 sea points, 12 h, 7 of 23 parts on Kokkos)
+  runs end to end with **byte-identical output** to both the same-executable Fortran and pure NOAA
+  WW3 (`out_grd.ww3` and `ww3.field.nc`, `hs` `max|d| = 0.000e+00`, `rms = 0.000e+00`, v). A
+  single supervised run completed `ww3_shel` in `3.87 s` against `26.48 s` for 32-thread CPU
+  OpenMP `--ww3-noaa` (`6.84x` faster) and `27.25 s` for same-executable Fortran (down from
+  `15.85 s` before team-parallel `W3SRCE`); clean three-run timings against MetOcean's WW3 7.14
+  are pending ⚠.
+- **Not yet:** most connected routines have not yet passed WW3's own test suite; that check is
+  planned for a later validation phase ([decision record](docs/ADRs.md#adr-0016)). Clean GPU
+  benchmark records have not been added to `bench/results/` yet ⚠.
 
 Throughout the repository, `(v)` marks a claim that was checked against a source and `⚠` marks
 one that was not.
