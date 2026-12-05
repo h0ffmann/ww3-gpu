@@ -380,6 +380,12 @@ fi
 if [ "$mode" = ww3-gpu ] && [ -n "${KOKKOS_NUM_THREADS:-}" ]; then
   echo "ww3-gpu: KOKKOS_NUM_THREADS acts on the Kokkos run only; unset it (OMP_NUM_THREADS sets both)" >&2; exit 64
 fi
+# The fork reads this as a one-character exact opt-in. Reject typos here instead of silently
+# letting Fortran truncate them to the host-staged default.
+if [ -n "${WW_KOKKOS_XYP3_DEVICE_MPI:-}" ] &&
+   [ "$WW_KOKKOS_XYP3_DEVICE_MPI" != 0 ] && [ "$WW_KOKKOS_XYP3_DEVICE_MPI" != 1 ]; then
+  echo "ww3-gpu: WW_KOKKOS_XYP3_DEVICE_MPI must be 0 or 1" >&2; exit 64
+fi
 mpi_release() {
   sed -nE 's/.*Open MPI[^0-9]*([0-9]+([.][0-9]+)*).*/\1/p' <<<"$1" | head -1
 }
@@ -387,7 +393,7 @@ mpi_path_release() {
   sed -nE 's#.*openmpi[-_]([0-9]+([.][0-9]+)*).*#\1#p' <<<"$1" | head -1
 }
 if [ "$mode" = self-test ]; then
-  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH WW3GPU_MPI_PREFIX CUDA_VISIBLE_DEVICES # the cases below set their own
+  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH WW3GPU_MPI_PREFIX CUDA_VISIBLE_DEVICES WW_KOKKOS_XYP3_DEVICE_MPI # the cases below set their own
   out="$("${BASH_SOURCE[0]}" --help 2>&1 || true)"
   if ! grep -q -- "--ww3" <<<"$out" || ! grep -q -- "--ww3-gpu" <<<"$out" || ! grep -q -- "--ww4" <<<"$out"; then echo "ww3-gpu: help text lost" >&2; exit 1; fi
   if "${BASH_SOURCE[0]}" --bogus >/dev/null 2>&1; then echo "ww3-gpu: accepted a bad argument" >&2; exit 1; fi
@@ -398,6 +404,10 @@ if [ "$mode" = self-test ]; then
   done
   KOKKOS_NUM_THREADS=16 "${BASH_SOURCE[0]}" --ww3-gpu smoke </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
   [ "$rc" = 64 ] || { echo "ww3-gpu: KOKKOS_NUM_THREADS=16 gave exit $rc, not 64" >&2; exit 1; }
+  for bad in true yes 2 10; do
+    WW_KOKKOS_XYP3_DEVICE_MPI="$bad" "${BASH_SOURCE[0]}" --ww3-gpu smoke </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
+    [ "$rc" = 64 ] || { echo "ww3-gpu: accepted WW_KOKKOS_XYP3_DEVICE_MPI=$bad (exit $rc)" >&2; exit 1; }
+  done
   WW3GPU_CASE_HOOK=/nonexistent/hook.sh "${BASH_SOURCE[0]}" --ww3-gpu smoke </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
   [ "$rc" = 64 ] || { echo "ww3-gpu: a missing WW3GPU_CASE_HOOK gave exit $rc, not 64" >&2; exit 1; }
   WW3GPU_ROUTINES=SDS4,BOGUS "${BASH_SOURCE[0]}" --ww3-gpu smoke </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
@@ -462,6 +472,25 @@ SH
   # shellcheck disable=SC2016
   grep -qF '"${flags[@]}" "${launch[@]}" "$bin/ww3_shel"' "${BASH_SOURCE[0]}" \
     || { echo "ww3-gpu: run_model lost the mpirun launcher" >&2; exit 1; }
+  # shellcheck disable=SC2016 # Search the literal source text, not expanded shell variables.
+  grep -qF 'env "${unset[@]}" OMP_PROC_BIND=' "${BASH_SOURCE[0]}" \
+    || { echo "ww3-gpu: run_model launch no longer inherits transport settings" >&2; exit 1; }
+  # Synthetic two-rank launcher: prove the opt-in is inherited by every child rank without MPI/GPU.
+  transport_test="$(mktemp -d)"
+  cat > "$transport_test/mpirun" <<'SH'
+#!/bin/sh
+shift 4
+for rank in 0 1; do OMPI_COMM_WORLD_RANK="$rank" "$@"; done
+SH
+  cat > "$transport_test/rank" <<'SH'
+#!/bin/sh
+printf '%s:%s\n' "$OMPI_COMM_WORLD_RANK" "$WW_KOKKOS_XYP3_DEVICE_MPI"
+SH
+  chmod +x "$transport_test/mpirun" "$transport_test/rank"
+  transport_out="$(WW_KOKKOS_XYP3_DEVICE_MPI=1 "$transport_test/mpirun" -n 2 --bind-to none "$transport_test/rank")"
+  [ "$transport_out" = $'0:1\n1:1' ] \
+    || { rm -rf -- "$transport_test"; echo "ww3-gpu: transport setting did not reach both synthetic ranks: $transport_out" >&2; exit 1; }
+  rm -rf -- "$transport_test"
   for p in SNL1 SRCE GATH DISTAB FLX_TABLES; do
     [[ " ${all_parts[*]} " == *" $p "* ]] || { echo "ww3-gpu: parts.d lost part $p" >&2; exit 1; }
   done
