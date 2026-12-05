@@ -78,6 +78,114 @@ initialization; give each rank a `CUDA_VISIBLE_DEVICES` entry or a
 OpenMP pool of each rank is capped at the hardware threads divided by the
 node-local rank count; set `OMP_NUM_THREADS` to choose the count yourself.
 
+## MPI validation handoff (2026-12-05)
+
+The owner validation session starts from one recorded root commit and WW3
+gitlink. At pickup, record them with `git rev-parse HEAD` and
+`git ls-tree HEAD WW3`; the pins checked for this handoff were
+`f5bcf364b8ea5100d692df98c0684f3524c9dd53` and
+`30cd099928291f671ce137b561971e7768ce763a` (v, 2026-12-05). The sequence
+and evidence links are in the [dated handoff log](log/2026-12-05-mpi-validation-handoff.md).
+
+Run these stages in order. The first three are build or static-evidence checks;
+they do not run WW3 (v, the listed commands; 2026-12-05). The model runs and
+matrix replay remain pending until the owner opens the validation phase
+(ADR-0016) ⚠.
+
+1. **Build the CPU and CUDA MPI variants.** Run
+   `bash scripts/mpi-build-sweep.sh --backend cpu` and
+   `bash scripts/mpi-build-sweep.sh --backend cuda`. Each sweep builds the
+   seven listed switch variants with one MPI rank and `--build-only` (v,
+   `scripts/mpi-build-sweep.sh`, read 2026-12-05); the
+   combined run recorded in the [MPI build-only sweep report](log/2026-12-04-mpi-build-only-sweep.md)
+   completed all 14 builds (v, that report). The CUDA link record includes a
+   libcuda stub caveat, so it is build evidence only (v, that report). Read the
+   [CPU MPI toolchain provenance](log/2026-12-05-cpu-mpi-toolchain-provenance.md),
+   [installed Kokkos MPI check](log/2026-12-05-installed-kokkos-mpi-check.md),
+   and [PDLIB callback build](log/2026-12-04-pdlib-mpi-cuda-build.md). These
+   records are on `main` after PRs #343 to #346 merged (v, main history checked
+   2026-12-05).
+2. **Review case selection before launching.** Use the merged
+   [MPI case-to-part map](log/2026-12-04-mpi-cases-kokkos-parts.md) and
+   [launch-flag map](log/2026-12-04-map-mpi-part-flags.md). The generated
+   coverage manifest (`scripts/mpi_case_coverage.py` and
+   `docs/log/2026-12-05-mpi-coverage-manifest.md`) is in
+   [draft PR #351](https://github.com/h0ffmann/ww3-gpu/pull/351), pending
+   integration ⚠. It reports 342 MPI command templates, including 181 with
+   unknown guards (v, `python3 scripts/mpi_case_coverage.py`, report at the
+   PR's commit); these are source-template inventory rows, not runtime matrix
+   selections. Per-part execution evidence is in
+   [PR #349](https://github.com/h0ffmann/ww3-gpu/pull/349), with its report at
+   `docs/log/2026-12-05-mpi-part-execution-evidence.md` (v, draft PR checked
+   2026-12-05). Until those changes
+   are integrated, treat the static map as a candidate list, not proof that a
+   part ran.
+3. **Read the memory and transport checks.** The
+   [spectrum-write audit](log/2026-12-04-mpi-audit-spectrum-writes.md) and
+   [spectrum-read audit](log/2026-12-04-mpi-audit-spectrum-reads.md) identify
+   the sync points and expected counters. The
+   [CUDA-aware flag audit](log/2026-12-04-check-cuda-aware-flag.md) and
+   [node-local rank record](log/2026-12-04-m8-local-rank.md) describe how the
+   optional device transport is selected and how each local rank gets a
+   device (v, the linked records). These are static/build checks; device
+   transport and transfer counters still need an owner-supervised run ⚠.
+4. **Run CPU MPI first, at one rank and then two.** Use the same switch,
+   case, and Kokkos parts for both runs. For example:
+
+   ```bash
+   WW_KOKKOS_VA_COUNT=1 WW3GPU_SWITCH=switch_lab_mpi WW3GPU_MPI_RANKS=1 \
+     just run --ww3-gpu full --cpu --kokkos resident
+   WW_KOKKOS_VA_COUNT=1 WW3GPU_SWITCH=switch_lab_mpi WW3GPU_MPI_RANKS=2 \
+     just run --ww3-gpu full --cpu --kokkos resident
+   ```
+
+   Record the full command, root and WW3 pins, `W3KOKKOS_REPORT` part banner
+   and positive per-part counters, pair-comparison output, and transfer-count
+   output. Do not report a selected part as exercised when it has no positive
+   call count. These runs have not been performed for this handoff ⚠.
+5. **Run the strict MPI matrix on CPU.** The matrix defaults
+   `WW3GPU_STRICT=ON` in CMake (v, `regtests/CMakeLists.txt`, read 2026-12-05),
+   but the default resident switch filter selects zero MPI entries (v,
+   [case-to-part map](log/2026-12-04-mpi-cases-kokkos-parts.md)). Use the explicit filter
+   and `WW3GPU_LAB_SWITCH=ON` from the
+   [case-to-part map](log/2026-12-04-mpi-cases-kokkos-parts.md):
+
+   ```bash
+   cmake -S regtests -B build/mpi-readiness-explicit \
+     -DWW3GPU_SELECTION=mpi -DWW3GPU_KOKKOS=resident -DWW3GPU_LAB_SWITCH=ON \
+     -DWW3GPU_STRICT=ON \
+     '-DWW3GPU_SWITCH_WORDS=ST4;NL1;PR3;UQ;MPI;!PDLIB;!MGP;!MGG'
+   ctest --test-dir build/mpi-readiness-explicit -N -L entry -FA '.*'
+   ctest --test-dir build/mpi-readiness-explicit -R 'mww3_test_08'
+   ctest --test-dir build/mpi-readiness-explicit --output-on-failure
+   ```
+
+   The `-N` command records the selected tests without running them. The
+   `mww3_test_08` entry is run separately first; then run the full selected
+   set. Preserve each summary and `test.comp` output. This is a WW3 validation
+   step, not a build check, and remains pending ⚠. Use the per-part CTest
+   commands in the case-to-part map for opt-in parts such as `PDLIB` and `IC4`.
+6. **Run CUDA MPI with the owner present.** Allocate one visible device per
+   local rank: one device for one rank, two devices for two ranks (v,
+   `scripts/ww3-gpu.sh:661-672`, read 2026-12-05). For two
+   devices, the run command is:
+
+   ```bash
+   WW_KOKKOS_VA_COUNT=1 CUDA_VISIBLE_DEVICES=0,1 WW3GPU_MPI_RANKS=2 WW3GPU_SWITCH=switch_lab_mpi \
+     just run --ww3-gpu full --gpu --kokkos resident
+   ```
+
+   Repeat at one rank with `WW_KOKKOS_VA_COUNT=1 CUDA_VISIBLE_DEVICES=0` and
+   `WW3GPU_MPI_RANKS=1`. Capture the rank-to-device messages, parity
+   output, per-part counts, and `WW_KOKKOS_VA_COUNT=1` transfer report. No CUDA
+   model run or GPU matrix run is claimed here ⚠.
+
+Keep the matrix `WW3GPU_STRICT` setting at `ON`; a tolerance never turns a
+different file into a pass (v, `regtests/CMakeLists.txt`, read 2026-12-05).
+Do not run a GPU command without the owner at the terminal, and do not claim
+bit parity, CUDA-aware transport success, or runtime speed from build-only or
+static evidence.
+
 ## Which MetOcean WW3: 7.14
 
 The owner's words were "--WW3 always on 7.13 MetOcean". metocean/WW3 has no 7.13: its tags are
