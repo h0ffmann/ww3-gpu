@@ -106,3 +106,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Verification of CPU thread division among local MPI ranks](2026-12-04-verify-cpu-threads-mpi.md) | #299 |
 | 2026-12-04 | [Static check of `WW_KOKKOS_XYP3_DEVICE_MPI` visibility across both halves of a pair](2026-12-04-check-cuda-aware-flag.md) | #305 |
 | 2026-12-04 | [Verify coastal forcing inputs before MPI validation assignment](2026-12-04-verify-coastal-forcing-inputs.md) | #306, #281 |
+| 2026-12-05 | [CPU MPI compilers, launcher and linked libraries resolve to pinned Open MPI](2026-12-05-cpu-mpi-toolchain-provenance.md) | #336 |
