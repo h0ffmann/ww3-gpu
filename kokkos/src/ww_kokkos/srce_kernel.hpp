@@ -902,9 +902,11 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
       }
     }
 
-    // W3SDS4 (:1303): keeps sh_c1..sh_bth0 and sh_brlambda in level-0 shared memory.
-    st4::w3sds4_team<kStandardLab>(team, q, f, x.sds4_args(), x.sds4_work(), sh, sh + nk,
-                                   sh + 2 * nk, sh + 3 * nk, sh + 4 * nk);
+    // W3SDS4 (:1303): brlambda needs NSPEC floats; the four coefficient arrays need NK each.
+    // Keep their slices disjoint in the level-0 allocation (NSPEC + 4*NK).
+    st4::w3sds4_team<kStandardLab>(team, q, f, x.sds4_args(), x.sds4_work(), sh, sh + nspec,
+                                   sh + nspec + nk, sh + nspec + 2 * nk,
+                                   sh + nspec + 3 * nk);
 
     // W3SDB1 (:1321).
     w3sdb1_team(team, p, spec, st.depth, st.emean, st.fmean, o.wnmean, x.vsdb, x.vddb, sh);
