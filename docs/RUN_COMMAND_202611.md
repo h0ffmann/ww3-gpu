@@ -43,6 +43,15 @@ before that date means NOAA's WW3 by `--ww3`.
 `--cpu` is the default everywhere. `--ww3 --gpu`, `--ww3-noaa --gpu` and `--ww4 --gpu` are
 refused (exit 64): none has a GPU path.
 
+For `--ww3-gpu <case> --repeat N` (`N > 1`), run 1 keeps its parity check against `--ww3-noaa` (the
+fork's base commit), and the repeated timing loop compares `--ww3-gpu` against `--ww3` (MetOcean's
+WW3 7.14 from `WW3-metocean-7.14/`). Because MetOcean's WW3 does not compile with `OMPG`, `--repeat`
+defaults the `--ww3` baseline to `switch_lab_mpi` at the host's physical core count (or
+`WW3GPU_MPI_RANKS`) whenever the caller's switch contains `OMPG`, and otherwise reuses the caller's
+switch. `WW3GPU_PERF_REF_SWITCH` and `WW3GPU_PERF_REF_MPI_RANKS` override the `--ww3` baseline
+switch and rank count. `--ww3-gpu coast --repeat N` (`N > 1`) is refused (exit 64) because
+MetOcean's `ww3_bounc` fails on `coast` (`model/src/ww3_bounc.F90:556`, v).
+
 ## CUDA with MPI
 
 For a supervised single-node run, select a lab MPI switch and give each local
