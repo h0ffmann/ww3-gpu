@@ -9,7 +9,7 @@ The inspected source was `3a708028847924d5ff7411d7aa1cbab5152083be`; the WW3 sub
 (v) Run the complete CPU and CUDA sweep with:
 
 ```sh
-just mpi-build-sweep
+bash scripts/mpi-build-sweep.sh
 ```
 
 The default stores `meta.tsv`, `summary.tsv`, one build log, and one `ldd` capture per backend and switch under `build/mpi-build-sweep/<UTC timestamp>/`. Select one backend and an explicit output directory with:
