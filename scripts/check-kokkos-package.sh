@@ -34,7 +34,7 @@ inspect_package() {
 
   cmake_dir="$(dirname "$targets")"
   cmake_matches="$(grep -RInE \
-    '(find_package|find_dependency)[[:space:]]*\([[:space:]]*MPI(_[[:alnum:]_]+)?([[:space:])]|$)|MPI::MPI(_[[:alnum:]_]+)?' \
+    '(find_package|find_dependency)[[:space:]]*\([[:space:]]*MPI(_[[:alnum:]_]+)?([[:space:])]|$)|MPI::MPI(_[[:alnum:]_]+)?|-lmpi[[:alnum:]_]*|[^[:space:];"()]*libmpi[[:alnum:]_.+-]*' \
     "$cmake_dir" "$kokkos_dir" --include='*.cmake' || true)"
   mpi_symbols="$(nm -A -u "$archive" | awk '$NF ~ /^(MPI_|PMPI_|mpi_|pmpi_)/ { print }')"
 
@@ -132,6 +132,20 @@ EOF
     return 1
   }
   printf 'MPI Kokkos dependency fixture: rejected\n'
+  cat > "$target_file" <<EOF
+add_library(ww_kokkos::ww_kokkos STATIC IMPORTED)
+set_target_properties(ww_kokkos::ww_kokkos PROPERTIES
+  INTERFACE_LINK_LIBRARIES "Kokkos::kokkos;-lmpi;/fake/lib/libmpi.so.40")
+EOF
+  if output="$(inspect_package "$clean_prefix" "$fake_kokkos" 2>&1)"; then
+    fail 'self-test missed raw MPI library names in target metadata'
+    return 1
+  fi
+  grep -q 'MPI CMake dependency found' <<<"$output" || {
+    fail 'self-test rejected raw library metadata for an unexpected reason'
+    return 1
+  }
+  printf 'MPI raw library fixture: rejected\n'
   cat > "$fake_kokkos/KokkosTargets.cmake" <<'EOF'
 add_library(Kokkos::kokkos INTERFACE IMPORTED)
 set_target_properties(Kokkos::kokkos PROPERTIES INTERFACE_LINK_LIBRARIES "OpenMP::OpenMP_CXX;dl")

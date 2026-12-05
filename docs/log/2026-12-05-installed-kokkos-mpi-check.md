@@ -47,3 +47,13 @@ The check is a static inspection of installed CMake package metadata and the `ww
 ## What it changes
 
 The script makes the package inspection repeatable for an installed prefix and the Kokkos CMake directory used to satisfy its dependency. The four fake MPI fixtures provide a local regression check without a WW3 build, regtest, or GPU run (v, `--self-test`).
+
+## Follow-up (2026-12-05)
+
+(v, checked 2026-12-05) Review found that CMake metadata can name MPI through raw linker entries such as `-lmpi` or `/path/libmpi.so.40`, without an imported `MPI::` target. The scanner now rejects those forms too. The fake-package self-test includes both raw names in one target export, which must fail, in addition to the four earlier fixtures. Reproduce this check with:
+
+```sh
+bash scripts/check-kokkos-package.sh --self-test
+```
+
+(v) The output includes `MPI raw library fixture: rejected`; the installed OpenMP and CUDA package checks and their results are unchanged.
