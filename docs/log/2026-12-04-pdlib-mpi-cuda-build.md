@@ -70,3 +70,17 @@ nm -A -g --defined-only /home/hoffmann/.codex/worktrees/issue-303-compiler-flags
 ## Validation
 
 (v) Both configure commands and both `ww3_shel` build commands above exited zero. `git diff --check` and Vale are the documentation gates for this entry.
+
+## Callback interface table (2026-12-05)
+
+(v, checked 2026-12-05) The table below records the complete solver callback contract in this branch, so this compile/link report does not depend on the callback report in open PR #310. At the pinned WW3 fork commit `30cd099928291f671ce137b561971e7768ce763a`, the callback definitions are `WW3/model/src/w3kokkos_pdlibmd.F90:233-291`, the abstract interfaces are `:74-94`, and the solver call passes all five procedures at `:653-655`. The matching C function-pointer types and solver declaration are `kokkos/src/fortran_iface/pdlib_c.hpp:31-37,63-81`; the null check is in `pdlib_shim.cpp:727-736`.
+
+| Hook passed to `ww_pdlib_jgs_solve` | Fortran `BIND(C)` arguments | C++ callback type | Operation and null contract |
+|---|---|---|---|
+| `HK_EXCHANGE_VA_ZERO` | no arguments | `WwPdlibVoidFn` (`void (*)(void)`) | Calls the Fortran halo exchange on `VA`; required non-null. |
+| `HK_EXCHANGE_U_JAC` | no arguments | `WwPdlibVoidFn` (`void (*)(void)`) | Calls the Fortran halo exchange on `U_JAC` in the Jacobi branch. The Fortran call supplies it; the C++ shim also permits null only for block Gauss-Seidel. |
+| `HK_ALLREDUCE_INT(V)` | `INTEGER(C_INT) :: V(*)`, passed by reference | `WwPdlibIntFn` (`void (*)(int *)`) | Sums the convergence flag with `MPI_INT` and `MPI_SUM`; required non-null. |
+| `HK_ALLREDUCE_NORM(V)` | `REAL(C_DOUBLE) :: V(*)`, passed by reference | `WwPdlibR8Fn` (`void (*)(double *)`) | Sums the norm using WW3's `rtype` and `MPI_SUM`; required non-null. |
+| `HK_REPORT(NB, IC, PC)` | `INTEGER(C_INT), VALUE` for `NB`, `IC`; `REAL(C_DOUBLE), VALUE` for `PC` | `WwPdlibReportFn` (`void (*)(int, int, double)`) | Queries the Fortran MPI communicator and writes the iteration line on rank zero; required non-null. |
+
+(v) The callback bodies perform the MPI calls in Fortran. The C++ solver requires the first, integer-reduction, norm-reduction, and report hooks; it requires the `U_JAC` exchange hook unless the block Gauss-Seidel flag is set (`pdlib_shim.cpp:734-736`). This matches the Fortran interface declarations and call site above. The CPU/CUDA compile and link evidence remains compile-only; callback behavior under a running MPI case is still pending (⚠).
