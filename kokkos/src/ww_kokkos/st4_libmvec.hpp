@@ -48,6 +48,18 @@ KOKKOS_INLINE_FUNCTION void mvec_powf(int n, const X& x, const Y& y, const Out& 
   for (; i < n; ++i) out(i, dm::powf(x(i), y(i)));
 }
 
+/// Single-lane equivalent of mvec_powf(n, ...) for a device team loop parallelising across i:
+/// matches mvec_powf's exact per-lane dispatch (mvec_powf while i + 4 <= n, scalar powf for
+/// the last 3 lanes) so parallelising the loop changes no bit.
+KOKKOS_INLINE_FUNCTION Real mvec_powf_lane(int i, int n, Real x, Real y) {
+#if defined(WW_ST4_HAVE_LIBMVEC)
+  KOKKOS_IF_ON_DEVICE((return (i + 4 <= n) ? dm::dev::mvec_powf(x, y) : dm::powf(x, y);))
+#endif
+  (void)i;
+  (void)n;
+  return dm::powf(x, y);
+}
+
 /// out[i] = exp(x[i]) for i < n, as -O3 computes it: _ZGVbN4v_expf by four, then expf.
 template <class X, class Out>
 KOKKOS_INLINE_FUNCTION void mvec_expf(int n, const X& x, const Out& out) {

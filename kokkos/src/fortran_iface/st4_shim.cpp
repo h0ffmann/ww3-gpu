@@ -286,6 +286,13 @@ void upload(const HostArrays& h, Fields& d, bool module) {
     }
   d.satweights_t = to_device(wt);
   d.satindices_t = to_device(it);
+  const size_t cm0 = h.cumulw.extent(0), cm1 = h.cumulw.extent(1);
+  if (cm0 > 0 && cm1 > 0) {
+    HostArrays::V2<Real> ct("ww_st4.CUMULW_T", cm1, cm0);
+    for (size_t i = 0; i < cm0; ++i)
+      for (size_t j = 0; j < cm1; ++j) ct(j, i) = h.cumulw(i, j);
+    d.cumulw_t = to_device(ct);
+  }
 }
 
 /// Values of `b` that are not bitwise equal to `a`'s (both host, same shape).
