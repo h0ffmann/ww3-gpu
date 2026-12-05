@@ -36,16 +36,26 @@ standalone device math sweep explain the model discrepancy?
   /home/hoffmann/code/ww3-gpu -C WW3 rev-parse --short HEAD`, checked 2026-12-05). This was one
   run with fenced CUDA timers, not an uninstrumented three-run median; the reported speed ratio is
   not a validated benchmark (⚠).
+- The owner then ran the uninstrumented `WW3GPU_SWITCH=switch_lab_ompg
+  WW3GPU_RUNS=/tmp/ww3-auto bash scripts/ww3-gpu.sh --ww3-gpu full --gpu --kokkos resident
+  --repeat 3` sweep on the Intel Core i9-14900 and RTX 4090 (v, terminal output, 2026-12-05).
+  The default `AUTO` CUDA team geometry completed `ww3_shel` in a median 16.15 s across three
+  Kokkos runs; the pure NOAA OpenMP run median was 26.00 s. The 1-minute load average was 11.02
+  before and 14.63 after timing, above the bench table's load limit. The run reports a same-
+  executable Fortran `hs` maximum absolute difference of 2.384e-7 (tolerance pass), and bytewise
+  differences in `out_grd.ww3` and `ww3.field.nc`. This is an owner-provided baseline for choosing
+  team sizes, not an idle-machine result or a parity verdict (⚠).
 
 ## Result
 
 The override makes the device team size selectable for a later supervised profile while keeping
-the default launch shape and host execution unchanged (v, source review). Runtime improvement is
-not measured (⚠). The inference that CUDA-native differences do not by themselves explain the
-model discrepancy follows from the configured `WW_KOKKOS_LIBM=ON` cache and the standalone sweep
-(v, issue #350 evidence, 2026-12-05). The later one-run profile still reports the
-same-executable Fortran mismatch and bytewise file differences (v, owner-provided terminal
-output, 2026-12-05). The SRCE model discrepancy remains unresolved (⚠).
+the default launch shape and host execution unchanged (v, source review). Runtime improvement
+from an explicit team size is not measured (⚠). The inference that CUDA-native differences do not
+by themselves explain the model discrepancy follows from the configured `WW_KOKKOS_LIBM=ON` cache
+and the standalone sweep (v, issue #350 evidence, 2026-12-05). The later one-run profile and the
+three-run `AUTO` baseline still report the same-executable Fortran mismatch and bytewise file
+differences (v, owner-provided terminal output, 2026-12-05). The SRCE model discrepancy remains
+unresolved (⚠).
 
 ## What it changes
 
