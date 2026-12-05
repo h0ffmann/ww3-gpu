@@ -14,11 +14,27 @@
 
 namespace ww::prop {
 
+/// Read-only global load: routes through the CUDA read-only data cache (__ldg) on device builds
+/// for arrays that are strictly read-only for the entire kernel launch; plain dereference on CPU.
+template <class T>
+KOKKOS_FORCEINLINE_FUNCTION T ro_load(const T* p) {
+#if defined(__CUDA_ARCH__)
+  return __ldg(p);
+#else
+  return *p;
+#endif
+}
+
 /// One thread: par() is the plain for loop, one() a call; nothing between loops.
 struct SerialLoops {
   template <class F>
-  KOKKOS_INLINE_FUNCTION void par(int lo, int hi, const F& f) const {
+  KOKKOS_INLINE_FUNCTION void par_nobarrier(int lo, int hi, const F& f) const {
     for (int i = lo; i < hi; ++i) f(i);
+  }
+  KOKKOS_INLINE_FUNCTION void barrier() const {}
+  template <class F>
+  KOKKOS_INLINE_FUNCTION void par(int lo, int hi, const F& f) const {
+    par_nobarrier(lo, hi, f);
   }
   template <class F>
   KOKKOS_INLINE_FUNCTION void one(const F& f) const {
@@ -32,13 +48,20 @@ struct SerialLoops {
 
 /// The threads of team m: par() splits [lo, hi) over them (TeamThreadRange), one() runs on one
 /// of them (single PerTeam), one_value() also broadcasts its result; a team barrier ends each.
+/// par_nobarrier() omits the trailing barrier when consecutive loops touch disjoint data and
+/// share a single barrier() at the end.
 template <class Member>
 struct TeamLoops {
   const Member& m;
   template <class F>
-  KOKKOS_INLINE_FUNCTION void par(int lo, int hi, const F& f) const {
+  KOKKOS_INLINE_FUNCTION void par_nobarrier(int lo, int hi, const F& f) const {
     Kokkos::parallel_for(Kokkos::TeamThreadRange(m, lo, hi), f);
-    m.team_barrier();
+  }
+  KOKKOS_INLINE_FUNCTION void barrier() const { m.team_barrier(); }
+  template <class F>
+  KOKKOS_INLINE_FUNCTION void par(int lo, int hi, const F& f) const {
+    par_nobarrier(lo, hi, f);
+    barrier();
   }
   template <class F>
   KOKKOS_INLINE_FUNCTION void one(const F& f) const {

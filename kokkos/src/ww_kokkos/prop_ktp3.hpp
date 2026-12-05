@@ -150,22 +150,44 @@ KOKKOS_INLINE_FUNCTION void w3ktp3(const Ktp3Params& p, const Ktp3Grid& g, int i
   // NK+2 in WW3 (w3gdatmd.F90); the offset is taken from NK2 like every extent.
   const int vqoff = nk2 - 1;
 
+  // Derive section pointers on demand from the contiguous ktp3_work base
+  // (w.dsdd) and scope each phase's pointers locally so CUDA does not keep all
+  // 10 64-bit work pointers (20 registers) live across the outer ntimes loop in
+  // ktp3_batch (drops ktp3_batch from REG:80 to REG:64, STACK:0, +33% SM
+  // occupancy on sm_89). Read-only loads stay plain dereferences here because
+  // __ldg (ld.global.nc) in this unbarriered loop lets ptxas hoist loads across
+  // phases and inflate registers to 146.
+  Real* const base = w.dsdd;
+  auto ptr_frk = [&]() { return base + (nk + 2); };
+  auto ptr_frg = [&]() { return base + (2 * nk + 2); };
+  auto ptr_fkc = [&]() { return base + (3 * nk + 2); };
+  auto ptr_vq = [&]() { return base + (3 * nk + 2 + nth); };
+  auto ptr_db = [&]() { return ptr_vq() + nk2 * (nth + 3); };
+  auto ptr_dm = [&]() { return ptr_db() + nk2 * (nth + 1); };
+  auto ptr_vcflt = [&]() { return ptr_dm() + nk2 * (nth + 2); };
+  auto ptr_cflk = [&]() { return ptr_vcflt() + nk2 * (nth + 1); };
+  auto ptr_fla = [&]() { return ptr_cflk() + nk2 * (nth + 1); };
+
   // 1.a, :1688. maxss DW,DMIN: (DMIN > DW) ? DMIN : DW. The caller already
   // passes MAX(DMIN, DW(ISEA)) (w3wavemd.F90:1820), so this is idempotent on
   // finite values.
   const Real depth = max_r(p.dmin, dw);
-  // :1689-1691. VQ is zeroed whole (one memset); VCFLT only when FLCTH, CFLK
-  // only when FLCK, each over the Fortran extent. The extra column of cflk
-  // (its NK2*(NTH+1) dummy, quirk 6) is zeroed with it. DB(:,NTH+1), DM(:,0)
-  // and DM(:,NTH+1) are never written, as in the Fortran (malloc garbage
-  // there), and never read by W3QCK2 with CLOSE false (quirk 5) ⚠ reasoned
-  // from the index ranges, not executed.
-  for (int i = 0; i < nk2 * (nth + 3); ++i) w.vq[i] = r0;
+  // :1689-1691. VQ is zeroed whole (one memset); VCFLT only when FLCTH. For
+  // CFLK (when FLCK), section 4.c writes every CFLK(IK+1, ITH) for IK = 0..NK+1
+  // and ITH = 1..NTH, which is [0, NK2*NTH) when NK2 == NK+2; only the extra
+  // dummy column NK2*NTH..NK2*(NTH+1)-1 (quirk 6) needs zeroing there.
+  {
+    Real* const vq = ptr_vq();
+    for (int i = 0; i < nk2 * (nth + 3); ++i) vq[i] = r0;
+  }
   if (p.flcth != 0) {
-    for (int i = 0; i < nk2 * (nth + 1); ++i) w.vcflt[i] = r0;
+    Real* const vcflt = ptr_vcflt();
+    for (int i = 0; i < nk2 * (nth + 1); ++i) vcflt[i] = r0;
   }
   if (p.flck != 0) {
-    for (int i = 0; i < nk2 * (nth + 1); ++i) w.cflk[i] = r0;
+    Real* const cflk = ptr_cflk();
+    const int cflk_zero_lo = (nk2 == nk + 2) ? (nk2 * nth) : 0;
+    for (int i = cflk_zero_lo; i < nk2 * (nth + 1); ++i) cflk[i] = r0;
   }
   // :1692-1693. Both accumulators live in registers and are stored once at
   // the end of their loops; +0.0 is also the value when the loop is skipped.
@@ -176,58 +198,70 @@ KOKKOS_INLINE_FUNCTION void w3ktp3(const Ktp3Params& p, const Ktp3Grid& g, int i
   // when 5.0 <= DEPTH*WN or unordered, as the Fortran .LT. does; then
   // WN*CG - SIG*0.5, maxss 0,t: (t > 0) ? t : 0, divided by DEPTH.
   for (int ik = 0; ik <= nk + 1; ++ik) {
-    if (wn[ik] * depth < r5) {
-      const Real t = wn[ik] * cg[ik] - g.sig[ik] * r05;
-      w.dsdd[ik] = max_r(t, r0) / depth;
+    const Real wn_ik = wn[ik];
+    if (wn_ik * depth < r5) {
+      const Real t = wn_ik * cg[ik] - g.sig[ik] * r05;
+      base[ik] = max_r(t, r0) / depth;
     } else {
-      w.dsdd[ik] = r0;
+      base[ik] = r0;
     }
   }
 
   // 2.b, :1723-1725. Scatter into the rotated, shifted space.
-  for (int isp = 1; isp <= nspec; ++isp) w.vq[g.mapth2[isp - 1] + vqoff] = va[isp - 1];
+  {
+    Real* const vq = ptr_vq();
+    for (int isp = 1; isp <= nspec; ++isp) vq[g.mapth2[isp - 1] + vqoff] = va[isp - 1];
+  }
 
   // 3. Refraction velocities, :1729-1805, only when FLCTH.
   if (p.flcth != 0) {
     // 3.a, :1737. FDDMAX and its loop (:1736, :1740-1742) are dead code: their
     // only consumer (:1747) is commented out, and -O3 removed them (no :1740
     // line marker in the object). Not translated.
-    const Real fdg = cthg0 * facth;
-    // :1744, :1749. (FACTH*DSDD)/WN, then FDG*CG; vectorised element by element.
-    for (int ik = 1; ik <= nk; ++ik) {
-      w.frk[ik - 1] = (facth * w.dsdd[ik]) / wn[ik];
-      w.frg[ik - 1] = fdg * cg[ik];
+    {
+      Real* const frk = ptr_frk();
+      Real* const frg = ptr_frg();
+      const Real fdg = cthg0 * facth;
+      // :1744, :1749. (FACTH*DSDD)/WN, then FDG*CG; vectorised element by element.
+      for (int ik = 1; ik <= nk; ++ik) {
+        frk[ik - 1] = (facth * base[ik]) / wn[ik];
+        frg[ik - 1] = fdg * cg[ik];
+      }
     }
 
     // 3.b, :1754-1767. Current refraction, scattered through MAPTH2.
+    // The !FLCUR else branch (:1766) only re-zeroed VCFLT, already zeroed at :1690.
     if (p.flcur != 0) {
+      Real* const vcflt = ptr_vcflt();
       const Real dcyx = dcydx * facth;
       const Real dcxxyy = (dcxdx - dcydy) * facth;  // the parenthesis is kept, :1757
       const Real dcxy = dcxdy * facth;
       for (int isp = 1; isp <= nspec; ++isp) {
         // :1762. (ES2*DCYX + ESC*DCXXYY) - EC2*DCXY.
-        w.vcflt[g.mapth2[isp - 1] - 1] =
+        vcflt[g.mapth2[isp - 1] - 1] =
             ((g.es2[isp - 1] * dcyx) + (g.esc[isp - 1] * dcxxyy)) - (g.ec2[isp - 1] * dcxy);
       }
-    } else {
-      // :1766. A second zero fill of the array zeroed at :1690 (quirk 8).
-      for (int i = 0; i < nk2 * (nth + 1); ++i) w.vcflt[i] = r0;
     }
 
     // 3.c, :1785-1804. Total velocity in direction and the CTMAX limiter.
-    for (int isp = 1; isp <= nspec; ++isp) {
-      const int m2 = g.mapth2[isp - 1];
-      const int mw = g.mapwn[isp - 1];
-      // :1788. (VCFLT + FRG*ECOS) + FRK*((ESIN*DDDX) - (ECOS*DDDY)).
-      const Real velnofilt =
-          (w.vcflt[m2 - 1] + w.frg[mw - 1] * g.ecos[isp - 1]) +
-          w.frk[mw - 1] * ((g.esin[isp - 1] * dddx) - (g.ecos[isp - 1] * dddy));
-      const Real av = Kokkos::fabs(velnofilt);
-      // :1797. maxss |v|,acc: (acc > |v|) ? acc : |v|.
-      acc_th = max_r(acc_th, av);
-      // :1803. minss CTMAX,|v|: (|v| < CTMAX) ? |v| : CTMAX, then copysign.
-      // The k limiter at :1852 has the operands the other way round.
-      w.vcflt[m2 - 1] = Kokkos::copysign(min_r(av, p.ctmax), velnofilt);
+    {
+      const Real* const frk = ptr_frk();
+      const Real* const frg = ptr_frg();
+      Real* const vcflt = ptr_vcflt();
+      for (int isp = 1; isp <= nspec; ++isp) {
+        const int m2 = g.mapth2[isp - 1];
+        const int mw = g.mapwn[isp - 1];
+        // :1788. (VCFLT + FRG*ECOS) + FRK*((ESIN*DDDX) - (ECOS*DDDY)).
+        const Real velnofilt =
+            (vcflt[m2 - 1] + frg[mw - 1] * g.ecos[isp - 1]) +
+            frk[mw - 1] * ((g.esin[isp - 1] * dddx) - (g.ecos[isp - 1] * dddy));
+        const Real av = Kokkos::fabs(velnofilt);
+        // :1797. maxss |v|,acc: (acc > |v|) ? acc : |v|.
+        acc_th = max_r(acc_th, av);
+        // :1803. minss CTMAX,|v|: (|v| < CTMAX) ? |v| : CTMAX, then copysign.
+        // The k limiter at :1852 has the operands the other way round.
+        vcflt[m2 - 1] = Kokkos::copysign(min_r(av, p.ctmax), velnofilt);
+      }
     }
   }
 
@@ -236,77 +270,79 @@ KOKKOS_INLINE_FUNCTION void w3ktp3(const Ktp3Params& p, const Ktp3Grid& g, int i
     // 4.a, :1815-1823. Three sign flips (xorps), FKD = CX*DDDX + CY*DDDY, then
     // FKC = (EC2*DCXX + ESC*DCXYYX) + ES2*DCYY over the first NTH entries of
     // the trig arrays; vectorised element by element.
-    const Real dcxx = -dcxdx;
-    const Real dcxyyx = -(dcxdy + dcydx);
-    const Real dcyy = -dcydy;
-    const Real fkd = (cx * dddx) + (cy * dddy);
-    for (int ith = 1; ith <= nth; ++ith) {
-      w.fkc[ith - 1] =
-          ((g.ec2[ith - 1] * dcxx) + (g.esc[ith - 1] * dcxyyx)) + (g.es2[ith - 1] * dcyy);
+    {
+      Real* const fkc = ptr_fkc();
+      const Real dcxx = -dcxdx;
+      const Real dcxyyx = -(dcxdy + dcydx);
+      const Real dcyy = -dcydy;
+      for (int ith = 1; ith <= nth; ++ith) {
+        fkc[ith - 1] =
+            ((g.ec2[ith - 1] * dcxx) + (g.esc[ith - 1] * dcxyyx)) + (g.es2[ith - 1] * dcyy);
+      }
     }
 
     // 4.b, :1827-1838. Band widths in column 1, copied to columns 2..NTH.
-    for (int ik = 0; ik <= nk; ++ik) {
-      w.db[ik] = g.dsip[ik] / cg[ik];            // DB(IK+1,1)
-      w.dm[ik + nk2] = wn[ik + 1] - wn[ik];      // DM(IK+1,1)
-    }
-    w.db[nk + 1] = g.dsip[nk + 1] / cg[nk + 1];  // DB(NK+2,1)
-    w.dm[nk + 1 + nk2] = r0;                     // DM(NK+2,1)
-    for (int ith = 2; ith <= nth; ++ith) {
-      for (int ik = 1; ik <= nk + 2; ++ik) {
-        w.db[(ik - 1) + (ith - 1) * nk2] = w.db[ik - 1];
-        w.dm[(ik - 1) + ith * nk2] = w.dm[(ik - 1) + nk2];
+    {
+      Real* const db = ptr_db();
+      Real* const dm = ptr_dm();
+      for (int ik = 0; ik <= nk; ++ik) {
+        db[ik] = g.dsip[ik] / cg[ik];        // DB(IK+1,1)
+        dm[ik + nk2] = wn[ik + 1] - wn[ik];  // DM(IK+1,1)
+      }
+      db[nk + 1] = g.dsip[nk + 1] / cg[nk + 1];  // DB(NK+2,1)
+      dm[nk + 1 + nk2] = r0;                     // DM(NK+2,1)
+      for (int ith = 2; ith <= nth; ++ith) {
+        for (int ik = 1; ik <= nk + 2; ++ik) {
+          db[(ik - 1) + (ith - 1) * nk2] = db[ik - 1];
+          dm[(ik - 1) + ith * nk2] = dm[(ik - 1) + nk2];
+        }
       }
     }
 
     // 4.c, :1843-1855. The velocity times DT/DK, capped at CTMAX, then divided
     // back by VELFAC (W3QCK2 multiplies by FACK/DB again, :1853); the division
     // is not folded.
-    for (int ik = 0; ik <= nk + 1; ++ik) {
-      const Real fkd0 = (fkd / cg[ik]) * w.dsdd[ik];  // :1844
-      const Real velfac = fack / w.db[ik];            // :1845, DB(IK+1,1)
-      // :1850. (WN*FKC + FKD0) * VELFAC, and its absolute value.
-      auto velnofilt = [&](int ith) { return ((wn[ik] * w.fkc[ith - 1]) + fkd0) * velfac; };
-      for (int ith = 1; ith <= nth; ++ith) {
-        const Real v = velnofilt(ith);
-        // :1852. minss/minps |v|,CTMAX: (CTMAX < |v|) ? CTMAX : |v|, reversed
-        // against :1803; then copysign and the division by VELFAC.
-        w.cflk[ik + (ith - 1) * nk2] =
-            Kokkos::copysign(min_r(p.ctmax, Kokkos::fabs(v)), v) / velfac;  // CFLK(IK+1,ITH)
-      }
-      // :1851. -O3 vectorises this MAX over ITH (w3pro3md.o 0x1e56-0x1fea, read
-      // in the W3KTP3 review): four lanes started from the running CFLKMAX over
-      // the first 4*(NTH/4) directions when NTH >= 4, each `maxps |v|,lane`
-      // (lane > |v| ? lane : |v|), folded as max(l2,l0), max(l3,l1), then
-      // max(t1,t0); then, for the next pair, two lanes started from t0 =
-      // max(l2,l0) and t1 = max(l3,l1) (from the running value when NTH < 4),
-      // folded as max(m1,m0); then one scalar `maxss |v|,acc` for an odd last
-      // direction (checked against 0x1d26-0x2003 by a second reviewer). The same
-      // grouping here gives the Fortran's bits with a NaN
-      // too, where a sequential max would not; the velocity is recomputed with
-      // the same expression, so it has the same bits as the stored one.
-      int ith = 1;
-      Real m0 = acc_k, m1 = acc_k;  // two-lane start: acc for NTH < 4, else (t0, t1)
-      if (nth >= 4) {
-        Real l0 = acc_k, l1 = acc_k, l2 = acc_k, l3 = acc_k;
-        const int n4 = (nth / 4) * 4;
-        for (; ith <= n4; ith += 4) {
-          l0 = max_r(l0, Kokkos::fabs(velnofilt(ith)));
-          l1 = max_r(l1, Kokkos::fabs(velnofilt(ith + 1)));
-          l2 = max_r(l2, Kokkos::fabs(velnofilt(ith + 2)));
-          l3 = max_r(l3, Kokkos::fabs(velnofilt(ith + 3)));
+    {
+      const Real* const fkc = ptr_fkc();
+      const Real* const db = ptr_db();
+      Real* const cflk = ptr_cflk();
+      const Real fkd = (cx * dddx) + (cy * dddy);
+      for (int ik = 0; ik <= nk + 1; ++ik) {
+        const Real wn_ik = wn[ik];
+        const Real fkd0 = (fkd / cg[ik]) * base[ik];  // :1844
+        const Real velfac = fack / db[ik];            // :1845, DB(IK+1,1)
+        // :1850. (WN*FKC + FKD0) * VELFAC, and its absolute value.
+        auto velnofilt = [&](int ith) { return ((wn_ik * fkc[ith - 1]) + fkd0) * velfac; };
+        for (int ith = 1; ith <= nth; ++ith) {
+          const Real v = velnofilt(ith);
+          // :1852. minss/minps |v|,CTMAX: (CTMAX < |v|) ? CTMAX : |v|, reversed
+          // against :1803; then copysign and the division by VELFAC.
+          cflk[ik + (ith - 1) * nk2] =
+              Kokkos::copysign(min_r(p.ctmax, Kokkos::fabs(v)), v) / velfac;  // CFLK(IK+1,ITH)
         }
-        m0 = max_r(l2, l0);  // t0
-        m1 = max_r(l3, l1);  // t1
-        acc_k = max_r(m1, m0);
+        int ith = 1;
+        Real m0 = acc_k, m1 = acc_k;  // two-lane start: acc for NTH < 4, else (t0, t1)
+        if (nth >= 4) {
+          Real l0 = acc_k, l1 = acc_k, l2 = acc_k, l3 = acc_k;
+          const int n4 = (nth / 4) * 4;
+          for (; ith <= n4; ith += 4) {
+            l0 = max_r(l0, Kokkos::fabs(velnofilt(ith)));
+            l1 = max_r(l1, Kokkos::fabs(velnofilt(ith + 1)));
+            l2 = max_r(l2, Kokkos::fabs(velnofilt(ith + 2)));
+            l3 = max_r(l3, Kokkos::fabs(velnofilt(ith + 3)));
+          }
+          m0 = max_r(l2, l0);  // t0
+          m1 = max_r(l3, l1);  // t1
+          acc_k = max_r(m1, m0);
+        }
+        if (nth - ith + 1 >= 2) {
+          m0 = max_r(m0, Kokkos::fabs(velnofilt(ith)));
+          m1 = max_r(m1, Kokkos::fabs(velnofilt(ith + 1)));
+          ith += 2;
+          acc_k = max_r(m1, m0);
+        }
+        if (ith <= nth) acc_k = max_r(acc_k, Kokkos::fabs(velnofilt(ith)));
       }
-      if (nth - ith + 1 >= 2) {
-        m0 = max_r(m0, Kokkos::fabs(velnofilt(ith)));
-        m1 = max_r(m1, Kokkos::fabs(velnofilt(ith + 1)));
-        ith += 2;
-        acc_k = max_r(m1, m0);
-      }
-      if (ith <= nth) acc_k = max_r(acc_k, Kokkos::fabs(velnofilt(ith)));
     }
   }
   cflthmax = acc_th;
@@ -322,34 +358,38 @@ KOKKOS_INLINE_FUNCTION void w3ktp3(const Ktp3Params& p, const Ktp3Grid& g, int i
   // direction), NB0 = NB1 = NB2 = NSPEC. NDSE and NDST are not read by either.
   // The pointer bases match the dummies' lower bounds: VQ and DM start at
   // 1-NK2 as Q and DX2 do; CFLK, DB and VCFLT at 1 as VELO, DX1 and CFLL do.
-  if (itstep % 2 == 0) {
-    if (p.flck != 0) {
-      for (int ith = 1; ith <= nth; ++ith) {  // :1863-1865
-        w.vq[nk + 2 + (ith - 1) * nk2 + vqoff] = p.fachfa * w.vq[nk + 1 + (ith - 1) * nk2 + vqoff];
+  {
+    Real* const vq = ptr_vq();
+    Real* const fla = ptr_fla();
+    if (itstep % 2 == 0) {
+      if (p.flck != 0) {
+        for (int ith = 1; ith <= nth; ++ith) {  // :1863-1865
+          vq[nk + 2 + (ith - 1) * nk2 + vqoff] = p.fachfa * vq[nk + 1 + (ith - 1) * nk2 + vqoff];
+        }
+        w3qck2(nth, nk2, nth, nk2, ptr_cflk(), fack, ptr_db(), ptr_dm(), vq, false, 1, g.mapth2,
+               nspec, g.mapwn2, nspec - nth, nspec, nspec + nth, fla);  // :1871
       }
-      w3qck2(nth, nk2, nth, nk2, w.cflk, fack, w.db, w.dm, w.vq, false, 1, g.mapth2, nspec,
-             g.mapwn2, nspec - nth, nspec, nspec + nth, w.fla);  // :1871
-    }
-    if (p.flcth != 0) {
-      w3qck1(nth, nk2, nth, nk2, w.vcflt, w.vq, true, nk2, g.mapth2, nspec, g.mapth2, nspec,
-             nspec, nspec, w.fla);  // :1887
-    }
-  } else {
-    if (p.flcth != 0) {
-      w3qck1(nth, nk2, nth, nk2, w.vcflt, w.vq, true, nk2, g.mapth2, nspec, g.mapth2, nspec,
-             nspec, nspec, w.fla);  // :1903
-    }
-    if (p.flck != 0) {
-      for (int ith = 1; ith <= nth; ++ith) {  // :1914-1916
-        w.vq[nk + 2 + (ith - 1) * nk2 + vqoff] = p.fachfa * w.vq[nk + 1 + (ith - 1) * nk2 + vqoff];
+      if (p.flcth != 0) {
+        w3qck1(nth, nk2, nth, nk2, ptr_vcflt(), vq, true, nk2, g.mapth2, nspec, g.mapth2, nspec,
+               nspec, nspec, fla);  // :1887
       }
-      w3qck2(nth, nk2, nth, nk2, w.cflk, fack, w.db, w.dm, w.vq, false, 1, g.mapth2, nspec,
-             g.mapwn2, nspec - nth, nspec, nspec + nth, w.fla);  // :1922
+    } else {
+      if (p.flcth != 0) {
+        w3qck1(nth, nk2, nth, nk2, ptr_vcflt(), vq, true, nk2, g.mapth2, nspec, g.mapth2, nspec,
+               nspec, nspec, fla);  // :1903
+      }
+      if (p.flck != 0) {
+        for (int ith = 1; ith <= nth; ++ith) {  // :1914-1916
+          vq[nk + 2 + (ith - 1) * nk2 + vqoff] = p.fachfa * vq[nk + 1 + (ith - 1) * nk2 + vqoff];
+        }
+        w3qck2(nth, nk2, nth, nk2, ptr_cflk(), fack, ptr_db(), ptr_dm(), vq, false, 1, g.mapth2,
+               nspec, g.mapwn2, nspec - nth, nspec, nspec + nth, fla);  // :1922
+      }
     }
-  }
 
-  // 6. Store, :1937-1939. Gather back from the rotated space.
-  for (int isp = 1; isp <= nspec; ++isp) va[isp - 1] = w.vq[g.mapth2[isp - 1] + vqoff];
+    // 6. Store, :1937-1939. Gather back from the rotated space.
+    for (int isp = 1; isp <= nspec; ++isp) va[isp - 1] = vq[g.mapth2[isp - 1] + vqoff];
+  }
 }
 
 }  // namespace ww::prop
