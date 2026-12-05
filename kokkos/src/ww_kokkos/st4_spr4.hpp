@@ -161,6 +161,103 @@ KOKKOS_INLINE_FUNCTION void w3spr4_point(const Params& p, const Fields& f, const
   usdir = udir;
 }
 
+/// Team-uniform argument packet for w3spr4_team, stored once in L0 team scratch so all
+/// 4 call sites in w3srce_team_device pass one pointer instead of 26 per-thread arguments.
+struct Spr4TeamArgs {
+  const Real* a;
+  const Real* cg;
+  const Real* wn;
+  const int* llws;
+  Real* work;
+  Real u, udir;
+  const Real* tauwx;
+  const Real* tauwy;
+  Real *ustar, *usdir, *emean, *fmean, *fmean1, *wnmean, *amax, *cd, *z0, *charn, *fmeanws,
+      *dlwmean;
+};
+
+namespace spr4_detail {
+
+/// Single-thread epilogue of w3spr4_team, outlined on CUDA so its libm calls (atan2f, 3x powf,
+/// calc_ustar) do not inflate register pressure in the parallel nk/elcs loops.
+#if defined(__CUDACC__)
+__noinline__
+#endif
+KOKKOS_FUNCTION inline void spr4_single_epilogue(const Params& p, const Fields& f,
+                                          const Spr4TeamArgs& arg, const Real* sh_amax,
+                                          const Real* sh_el) {
+  const int nk = p.nk;
+  const Real eps = static_cast<Real>(1.E-7);
+  const Real* const cg = arg.cg;
+  Real* const eb = arg.work;
+  Real* const eb2 = arg.work + nk;
+  const Real* const pwsig = arg.work + 2 * nk;
+  const Real* const pwwn = arg.work + 3 * nk;
+  const Real u = arg.u;
+  Real ustar = max_r(static_cast<Real>(0.0001), *arg.ustar);
+  Real amaxl = 0;
+  for (int ik = 0; ik < nk; ++ik) amaxl = max_r(amaxl, sh_amax[ik]);
+  *arg.amax = amaxl;
+  *arg.dlwmean = dm::atan2f(sh_el[1], sh_el[0]);
+
+  Real emeanl = 0, emeanws = 0, fmeanl = 0, fmean1l = 0, wnmeanl = 0, fmeanwsl = 0;
+  for (int ik = 1; ik <= nk; ++ik) {
+    const Real ebk = eb[ik - 1] * f.dden(ik - 1) / cg[ik - 1];
+    const Real eb2k = eb2[ik - 1] * f.dden(ik - 1) / cg[ik - 1];
+    eb[ik - 1] = ebk;
+    eb2[ik - 1] = eb2k;
+    emeanl = emeanl + ebk;
+    fmeanl = fmeanl + ebk / f.sig(ik);
+    fmean1l = fmean1l + ebk * pwsig[ik - 1];
+    wnmeanl = wnmeanl + ebk * pwwn[ik - 1];
+    emeanws = emeanws + eb2k;
+    fmeanwsl = fmeanwsl + eb2k * pwsig[ik - 1];
+  }
+  Real eband = eb[nk - 1] / f.dden(nk - 1);
+  Real emean = emeanl + eband * p.fte;
+  Real fmean = fmeanl + eband * p.ftf;
+  Real fmean1 = fmean1l + eband * p.sstxftftail;
+  Real wnmean = wnmeanl + eband * p.sstxftwn;
+  eband = eb2[nk - 1] / f.dden(nk - 1);
+  emeanws = emeanws + eband * p.fte;
+  Real fmeanws = fmeanwsl + eband * p.sstxftftail;
+
+  fmean = kTpiInv * emean / max_r(eps, fmean);
+  if (fmean1 < eps) {
+    fmean1 = kTpiInv * f.sig(nk);
+  } else {
+    fmean1 = kTpiInv * dm::powf(max_r(eps, fmean1) / max_r(eps, emean),
+                                static_cast<Real>(1) / (static_cast<Real>(2.) * p.wwnmeanptail));
+  }
+  wnmean = dm::powf(max_r(eps, wnmean) / max_r(eps, emean), static_cast<Real>(1) / p.wwnmeanp);
+  if (fmeanws < eps || emeanws < eps) {
+    fmeanws = kTpiInv * f.sig(nk);
+  } else {
+    fmeanws = kTpiInv * dm::powf(max_r(eps, fmeanws) / max_r(eps, emeanws),
+                                 static_cast<Real>(1) / (static_cast<Real>(2.) * p.wwnmeanptail));
+  }
+  const Real tauwx = *arg.tauwx;
+  const Real tauwy = *arg.tauwy;
+  const Real tauw = Kokkos::sqrt(tauwx * tauwx + tauwy * tauwy);
+  Real z0 = *arg.z0;
+  Real charn = *arg.charn;
+  calc_ustar(p, f, u, tauw, ustar, z0, charn);
+  const Real unz = max_r(static_cast<Real>(0.01), u);
+  const Real r = ustar / unz;
+  *arg.ustar = ustar;
+  *arg.usdir = arg.udir;
+  *arg.emean = emean;
+  *arg.fmean = fmean;
+  *arg.fmean1 = fmean1;
+  *arg.wnmean = wnmean;
+  *arg.cd = r * r;
+  *arg.z0 = z0;
+  *arg.charn = charn;
+  *arg.fmeanws = fmeanws;
+}
+
+}  // namespace spr4_detail
+
 /// Team-parallel W3SPR4 for CUDA: distributes the NK independent powf evaluations and per-IK
 /// directional sums across team threads while keeping the cross-IK sums (elcs, elsn, amax,
 /// emean, fmean, fmean1, wnmean, fmeanws) in the exact Fortran (IK, ITH) and IK order.
@@ -170,20 +267,17 @@ template <class TeamMember>
 __noinline__
 #endif
 KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const Fields& f,
-                                        const Real* a, const Real* cg, const Real* wn, Real u,
-                                        Real udir, Real tauwx, Real tauwy, const int* llws,
-                                        Real& ustar, Real& usdir, Real& emean, Real& fmean,
-                                        Real& fmean1, Real& wnmean, Real& amax, Real& cd, Real& z0,
-                                        Real& charn, Real& fmeanws, Real& dlwmean, Real* work,
-                                        int* iwork, Real* sh) {
-  (void)iwork;
+                                 const Spr4TeamArgs& arg, Real* sh) {
   const int nk = p.nk;
   const int nth = p.nth;
-  const Real eps = static_cast<Real>(1.E-7);
-  Real* const eb = work;
-  Real* const eb2 = work + nk;
-  Real* const pwsig = work + 2 * nk;
-  Real* const pwwn = work + 3 * nk;
+  const Real* const a = arg.a;
+  const Real* const cg = arg.cg;
+  const Real* const wn = arg.wn;
+  const int* const llws = arg.llws;
+  Real* const eb = arg.work;
+  Real* const eb2 = arg.work + nk;
+  Real* const pwsig = arg.work + 2 * nk;
+  Real* const pwwn = arg.work + 3 * nk;
   Real* const sh_sigfac = sh;
   Real* const sh_amax = sh + nk;
   Real* const sh_ecos = sh + 2 * nk;
@@ -216,8 +310,15 @@ KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const 
   });
   team.team_barrier();
 
-  // Fold elcs and elsn concurrently on two threads in exact (IK, ITH) order using shared ecos/esin.
-  if (team.team_size() >= 2) {
+  // Fold elcs and elsn concurrently on two independent warps (CUDA: tid 0 and tid 32 when
+  // team_size >= 64; host: tid 0 and tid 1) in exact (IK, ITH) order. Single-warp teams fuse
+  // both sums on tid 0 to avoid intra-warp serialization and read a[] once.
+#if defined(__CUDA_ARCH__)
+  constexpr int kSecondLane = 32;
+#else
+  constexpr int kSecondLane = 1;
+#endif
+  if (team.team_size() > kSecondLane) {
     const int tid = team.team_rank();
     if (tid == 0) {
       Real elcs = 0;
@@ -227,7 +328,7 @@ KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const 
         for (int ith = 0; ith < nth; ++ith) elcs = elcs + a[base + ith] * sh_ecos[ith] * sigfac;
       }
       sh_el[0] = elcs;
-    } else if (tid == 1) {
+    } else if (tid == kSecondLane) {
       Real elsn = 0;
       for (int ik = 0; ik < nk; ++ik) {
         const Real sigfac = sh_sigfac[ik];
@@ -238,71 +339,25 @@ KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const 
     }
     team.team_barrier();
   } else {
-    Real elcs = 0, elsn = 0;
-    for (int ik = 0; ik < nk; ++ik) {
-      const Real sigfac = sh_sigfac[ik];
-      const int base = ik * nth;
-      for (int ith = 0; ith < nth; ++ith) {
-        const Real aa = a[base + ith];
-        elcs = elcs + aa * sh_ecos[ith] * sigfac;
-        elsn = elsn + aa * sh_esin[ith] * sigfac;
+    Kokkos::single(Kokkos::PerTeam(team), [&]() {
+      Real elcs = 0, elsn = 0;
+      for (int ik = 0; ik < nk; ++ik) {
+        const Real sigfac = sh_sigfac[ik];
+        const int base = ik * nth;
+        for (int ith = 0; ith < nth; ++ith) {
+          const Real aa = a[base + ith];
+          elcs = elcs + aa * sh_ecos[ith] * sigfac;
+          elsn = elsn + aa * sh_esin[ith] * sigfac;
+        }
       }
-    }
-    sh_el[0] = elcs;
-    sh_el[1] = elsn;
+      sh_el[0] = elcs;
+      sh_el[1] = elsn;
+    });
+    team.team_barrier();
   }
 
-  Kokkos::single(Kokkos::PerTeam(team), [&]() {
-    Real unz = max_r(static_cast<Real>(0.01), u);
-    ustar = max_r(static_cast<Real>(0.0001), ustar);
-    Real amaxl = 0;
-    for (int ik = 0; ik < nk; ++ik) amaxl = max_r(amaxl, sh_amax[ik]);
-    amax = amaxl;
-    dlwmean = dm::atan2f(sh_el[1], sh_el[0]);
-
-    Real emeanl = 0, emeanws = 0, fmeanl = 0, fmean1l = 0, wnmeanl = 0, fmeanwsl = 0;
-    for (int ik = 1; ik <= nk; ++ik) {
-      const Real ebk = eb[ik - 1] * f.dden(ik - 1) / cg[ik - 1];
-      const Real eb2k = eb2[ik - 1] * f.dden(ik - 1) / cg[ik - 1];
-      eb[ik - 1] = ebk;
-      eb2[ik - 1] = eb2k;
-      emeanl = emeanl + ebk;
-      fmeanl = fmeanl + ebk / f.sig(ik);
-      fmean1l = fmean1l + ebk * pwsig[ik - 1];
-      wnmeanl = wnmeanl + ebk * pwwn[ik - 1];
-      emeanws = emeanws + eb2k;
-      fmeanwsl = fmeanwsl + eb2k * pwsig[ik - 1];
-    }
-    Real eband = eb[nk - 1] / f.dden(nk - 1);
-    emean = emeanl + eband * p.fte;
-    fmean = fmeanl + eband * p.ftf;
-    fmean1 = fmean1l + eband * p.sstxftftail;
-    wnmean = wnmeanl + eband * p.sstxftwn;
-    eband = eb2[nk - 1] / f.dden(nk - 1);
-    emeanws = emeanws + eband * p.fte;
-    fmeanws = fmeanwsl + eband * p.sstxftftail;
-
-    fmean = kTpiInv * emean / max_r(eps, fmean);
-    if (fmean1 < eps) {
-      fmean1 = kTpiInv * f.sig(nk);
-    } else {
-      fmean1 = kTpiInv * dm::powf(max_r(eps, fmean1) / max_r(eps, emean),
-                                  static_cast<Real>(1) / (static_cast<Real>(2.) * p.wwnmeanptail));
-    }
-    wnmean = dm::powf(max_r(eps, wnmean) / max_r(eps, emean), static_cast<Real>(1) / p.wwnmeanp);
-    if (fmeanws < eps || emeanws < eps) {
-      fmeanws = kTpiInv * f.sig(nk);
-    } else {
-      fmeanws = kTpiInv * dm::powf(max_r(eps, fmeanws) / max_r(eps, emeanws),
-                                   static_cast<Real>(1) / (static_cast<Real>(2.) * p.wwnmeanptail));
-    }
-    const Real tauw = Kokkos::sqrt(tauwx * tauwx + tauwy * tauwy);
-    calc_ustar(p, f, u, tauw, ustar, z0, charn);
-    unz = max_r(static_cast<Real>(0.01), u);
-    const Real r = ustar / unz;
-    cd = r * r;
-    usdir = udir;
-  });
+  Kokkos::single(Kokkos::PerTeam(team),
+                 [&]() { spr4_detail::spr4_single_epilogue(p, f, arg, sh_amax, sh_el); });
   team.team_barrier();
 }
 
