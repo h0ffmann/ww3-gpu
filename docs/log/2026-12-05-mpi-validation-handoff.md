@@ -63,3 +63,12 @@ PRs, including the per-part execution evidence, and integrate the coverage
 manifest. Keep `WW3/`
 read-only, retain strict byte comparison, and record each runtime result at its
 actual commit and machine.
+
+## Update (2026-12-05)
+
+PR #349, which added per-part build, selection, banner, and count evidence, has
+merged to `main` (v, `git log origin/main --grep='pull request #349'`, checked
+2026-12-05). That report is now available at
+[`2026-12-05-mpi-part-execution-evidence.md`](2026-12-05-mpi-part-execution-evidence.md).
+Its runtime evidence still requires the owner validation phase ⚠. The coverage
+manifest in draft PR #351 remains pending integration ⚠.
