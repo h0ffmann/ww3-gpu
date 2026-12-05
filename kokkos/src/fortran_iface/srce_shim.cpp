@@ -755,10 +755,93 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
     }
   }
   if (!launched) {
-    if (n > ex.concurrency())
-      Kokkos::parallel_for("ww_srce_batch", policy, body);
-    else
-      Kokkos::parallel_for("ww_srce_batch", Kokkos::TeamPolicy<ExecSpace>(policy), body);
+    if constexpr (!Kokkos::SpaceAccessibility<ExecSpace, Kokkos::HostSpace>::accessible) {
+      // On CUDA, Kokkos ignores Schedule<Dynamic>; dispatch to team-parallel
+      // w3srce_team_device<kStandardLab>, eliminating dead optional-switch paths from the hot
+      // standard-lab kernel while keeping all general switches supported. Use LaunchBounds<256, 2>
+      // when team_size <= 256 (including AUTO, 32, 64, 128, 256) so ptxas targets <= 128
+      // regs/thread (up to 16 warps/SM on sm_89) instead of 222-255 regs/thread.
+      const int req_team = srce_device_team_size();
+      const bool standard_lab =
+          !p.ref1 && !p.ic4 && !p.ic1 && !p.is1 && !p.bt4 && !p.tr1 && !p.fld2 && !p.seed &&
+          !ref1_p && !ic4_p && !bt4_in_p && !ic1_in_p &&
+          ww::st4::nint(q.ssdsc[0]) == 1 && !q.stab3 &&
+          q.sintailpar[0] >= static_cast<Real>(0.5);
+      using BoundPolicy = Kokkos::TeamPolicy<ExecSpace, Kokkos::LaunchBounds<256, 2>>;
+      using UnboundPolicy = Kokkos::TeamPolicy<ExecSpace>;
+      using DevMember = typename BoundPolicy::member_type;
+      if (standard_lab) {
+        const auto body_std = KOKKOS_LAMBDA(const DevMember& team) {
+          const int i = team.league_rank();
+          const size_t ii = static_cast<size_t>(i);
+          const Real* x = PI.data() + ii * WW_SRCE_NPIN;
+          const PointIn in{c.it,
+                           c.inflags24,
+                           c.flogrd57,
+                           c.flogrd58,
+                           x[WW_SRCE_IN_D_INP],
+                           x[WW_SRCE_IN_U10ABS],
+                           x[WW_SRCE_IN_U10DIR],
+                           x[WW_SRCE_IN_AS],
+                           x[WW_SRCE_IN_ICE],
+                           c.dtg,
+                           x[WW_SRCE_IN_DAIR],
+                           x[WW_SRCE_IN_COEF]};
+          PointScalars& o = SC(i);
+          Kokkos::single(Kokkos::PerTeam(team), [&]() { load_scalars(i); });
+          team.team_barrier();
+          const snl1::TeamScratch w = snl1::snl1_team_scratch(team, level, nc, nt);
+          w3srce_team_device<true>(team, p, grid, q, f, nc, nt, ns, w, in, spectrum(i),
+                                   W1.data() + ii * p.nk, C1.data() + ii * p.nk, o,
+                                   WC.data() + ii * 4, TB.data() + ii * 2, TI.data() + ii * 2,
+                                   ST(i), RW.data() + ii * nrw, IW.data() + ii * niw,
+                                   DW.data() + ii * ndw, nullptr);
+          team.team_barrier();
+          Kokkos::single(Kokkos::PerTeam(team), [&]() { store_scalars(i); });
+        };
+        if (req_team <= 256) {
+          BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(n);
+          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          Kokkos::parallel_for("ww_srce_batch", dp, body_std);
+        } else {
+          UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(n);
+          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          Kokkos::parallel_for("ww_srce_batch", dp, body_std);
+        }
+      } else {
+        const auto body_gen = KOKKOS_LAMBDA(const DevMember& team) {
+          const int i = team.league_rank();
+          const size_t ii = static_cast<size_t>(i);
+          const PointIn in = point_in(ii);
+          PointScalars& o = SC(i);
+          Kokkos::single(Kokkos::PerTeam(team), [&]() { load_scalars(i); });
+          team.team_barrier();
+          const snl1::TeamScratch w = snl1::snl1_team_scratch(team, level, nc, nt);
+          w3srce_team_device<false>(team, p, grid, q, f, nc, nt, ns, w, in, spectrum(i),
+                                    W1.data() + ii * p.nk, C1.data() + ii * p.nk, o,
+                                    WC.data() + ii * 4, TB.data() + ii * 2, TI.data() + ii * 2,
+                                    ST(i), RW.data() + ii * nrw, IW.data() + ii * niw,
+                                    DW.data() + ii * ndw,
+                                    bedform_p ? bedform_p + ii * 3 : nullptr);
+          team.team_barrier();
+          Kokkos::single(Kokkos::PerTeam(team), [&]() { store_scalars(i); });
+        };
+        if (req_team <= 256) {
+          BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(n);
+          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          Kokkos::parallel_for("ww_srce_batch", dp, body_gen);
+        } else {
+          UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(n);
+          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          Kokkos::parallel_for("ww_srce_batch", dp, body_gen);
+        }
+      }
+    } else {
+      if (n > ex.concurrency())
+        Kokkos::parallel_for("ww_srce_batch", policy, body);
+      else
+        Kokkos::parallel_for("ww_srce_batch", Kokkos::TeamPolicy<ExecSpace>(policy), body);
+    }
   }
   ex.fence();
   t_k.stop();

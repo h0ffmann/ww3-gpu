@@ -161,4 +161,113 @@ KOKKOS_INLINE_FUNCTION void w3spr4_point(const Params& p, const Fields& f, const
   usdir = udir;
 }
 
+/// Team-parallel W3SPR4 for CUDA: distributes the NK independent powf evaluations and per-IK
+/// directional sums across team threads while keeping the cross-IK sums (elcs, elsn, amax,
+/// emean, fmean, fmean1, wnmean, fmeanws) in the exact Fortran (IK, ITH) and IK order.
+/// `sh_sigfac` is team scratch of length at least NK (e.g. snl1 scratch sa1, idle outside DIA).
+template <class TeamMember>
+#if defined(__CUDACC__)
+__noinline__
+#endif
+KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const Fields& f,
+                                        const Real* a, const Real* cg, const Real* wn, Real u,
+                                        Real udir, Real tauwx, Real tauwy, const int* llws,
+                                        Real& ustar, Real& usdir, Real& emean, Real& fmean,
+                                        Real& fmean1, Real& wnmean, Real& amax, Real& cd, Real& z0,
+                                        Real& charn, Real& fmeanws, Real& dlwmean, Real* work,
+                                        int* iwork, Real* sh_sigfac) {
+  (void)iwork;
+  const int nk = p.nk;
+  const int nth = p.nth;
+  const Real eps = static_cast<Real>(1.E-7);
+  Real* const eb = work;
+  Real* const eb2 = work + nk;
+  Real* const pwsig = work + 2 * nk;
+  Real* const pwwn = work + 3 * nk;
+  const Real two_wtail = static_cast<Real>(2.) * p.wwnmeanptail;
+
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int l) {
+    const int ik = l + 1;
+    sh_sigfac[l] = dm::powf(f.sig(ik), p.ssdsc[11]) * f.dden(l) / cg[l];
+    pwsig[l] = mvec_powf_lane(l, nk, f.sig(ik), two_wtail);
+    pwwn[l] = mvec_powf_lane(l, nk, wn[l], p.wwnmeanp);
+    Real ebk = 0;
+    Real eb2k = 0;
+    const int base = l * nth;
+    for (int ith = 0; ith < nth; ++ith) {
+      const Real aa = a[base + ith];
+      ebk = ebk + aa;
+      if (llws[base + ith] != 0) eb2k = eb2k + aa;
+    }
+    eb[l] = ebk;
+    eb2[l] = eb2k;
+  });
+  team.team_barrier();
+
+  Kokkos::single(Kokkos::PerTeam(team), [&]() {
+    Real unz = max_r(static_cast<Real>(0.01), u);
+    ustar = max_r(static_cast<Real>(0.0001), ustar);
+    Real elcs = 0;
+    Real elsn = 0;
+    Real amaxl = 0;
+    for (int ik = 1; ik <= nk; ++ik) {
+      const Real sigfac = sh_sigfac[ik - 1];
+      const int base = (ik - 1) * nth;
+      for (int ith = 0; ith < nth; ++ith) {
+        const int idx = base + ith;
+        const Real aa = a[idx];
+        elcs = elcs + aa * f.ecos(idx) * sigfac;
+        elsn = elsn + aa * f.esin(idx) * sigfac;
+        amaxl = max_r(amaxl, aa);
+      }
+    }
+    amax = amaxl;
+    dlwmean = dm::atan2f(elsn, elcs);
+
+    Real emeanl = 0, emeanws = 0, fmeanl = 0, fmean1l = 0, wnmeanl = 0, fmeanwsl = 0;
+    for (int ik = 1; ik <= nk; ++ik) {
+      const Real ebk = eb[ik - 1] * f.dden(ik - 1) / cg[ik - 1];
+      const Real eb2k = eb2[ik - 1] * f.dden(ik - 1) / cg[ik - 1];
+      eb[ik - 1] = ebk;
+      eb2[ik - 1] = eb2k;
+      emeanl = emeanl + ebk;
+      fmeanl = fmeanl + ebk / f.sig(ik);
+      fmean1l = fmean1l + ebk * pwsig[ik - 1];
+      wnmeanl = wnmeanl + ebk * pwwn[ik - 1];
+      emeanws = emeanws + eb2k;
+      fmeanwsl = fmeanwsl + eb2k * pwsig[ik - 1];
+    }
+    Real eband = eb[nk - 1] / f.dden(nk - 1);
+    emean = emeanl + eband * p.fte;
+    fmean = fmeanl + eband * p.ftf;
+    fmean1 = fmean1l + eband * p.sstxftftail;
+    wnmean = wnmeanl + eband * p.sstxftwn;
+    eband = eb2[nk - 1] / f.dden(nk - 1);
+    emeanws = emeanws + eband * p.fte;
+    fmeanws = fmeanwsl + eband * p.sstxftftail;
+
+    fmean = kTpiInv * emean / max_r(eps, fmean);
+    if (fmean1 < eps) {
+      fmean1 = kTpiInv * f.sig(nk);
+    } else {
+      fmean1 = kTpiInv * dm::powf(max_r(eps, fmean1) / max_r(eps, emean),
+                                  static_cast<Real>(1) / (static_cast<Real>(2.) * p.wwnmeanptail));
+    }
+    wnmean = dm::powf(max_r(eps, wnmean) / max_r(eps, emean), static_cast<Real>(1) / p.wwnmeanp);
+    if (fmeanws < eps || emeanws < eps) {
+      fmeanws = kTpiInv * f.sig(nk);
+    } else {
+      fmeanws = kTpiInv * dm::powf(max_r(eps, fmeanws) / max_r(eps, emeanws),
+                                   static_cast<Real>(1) / (static_cast<Real>(2.) * p.wwnmeanptail));
+    }
+    const Real tauw = Kokkos::sqrt(tauwx * tauwx + tauwy * tauwy);
+    calc_ustar(p, f, u, tauw, ustar, z0, charn);
+    unz = max_r(static_cast<Real>(0.01), u);
+    const Real r = ustar / unz;
+    cd = r * r;
+    usdir = udir;
+  });
+  team.team_barrier();
+}
+
 }  // namespace ww::st4

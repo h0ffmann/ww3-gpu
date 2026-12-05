@@ -349,7 +349,10 @@ KOKKOS_INLINE_FUNCTION void snl1_team_halo(const TeamMember& team, const Tables&
 /// snl1_team() reads `a` with no barrier first and returns without one after
 /// writing `s` and `d`.
 template <class TeamMember>
-KOKKOS_INLINE_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Tables& t,
+#if defined(__CUDACC__)
+__noinline__
+#endif
+KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Tables& t,
                                       const Real* sig, const Real* a, const Real* cg,
                                       const Real kdmean, Real* s, Real* d, const TeamScratch& w) {
   const int nth = c.nth;
@@ -390,14 +393,26 @@ KOKKOS_INLINE_FUNCTION void snl1_team(const TeamMember& team, const Config& c, c
                snls1 / x * (static_cast<Real>(1) - snls2 * x) * dm::expf(x2));
 
   // 2.  Prepare auxiliary spectrum and arrays ----------------------- *
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nfr), [&](const int ifr) {
-    const Real conx = kTpiInv / sig[ifr] * cg[ifr];
-    for (int ith = 0; ith < nth; ++ith) {
-      const int isp = ith + ifr * nth;  // Fortran ISP = ITH + (IFR-1)*NTH
+  if constexpr (!Kokkos::SpaceAccessibility<typename TeamMember::execution_space,
+                                            Kokkos::HostSpace>::accessible) {
+    // Coalesced across spectral bins on a device: consecutive threads read consecutive a[isp]
+    // and write consecutive ue/con slots with the exact same division and multiplication.
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int isp) {
+      const int ifr = isp / nth;
+      const Real conx = kTpiInv / sig[ifr] * cg[ifr];
       ue[isp + nth] = a[isp] / conx;
       con[isp] = conx;
-    }
-  });
+    });
+  } else {
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nfr), [&](const int ifr) {
+      const Real conx = kTpiInv / sig[ifr] * cg[ifr];
+      for (int ith = 0; ith < nth; ++ith) {
+        const int isp = ith + ifr * nth;  // Fortran ISP = ITH + (IFR-1)*NTH
+        ue[isp + nth] = a[isp] / conx;
+        con[isp] = conx;
+      }
+    });
+  }
 
   // The Fortran DO ISP=1-NTH,0 zeroing loop: scratch slots [0, NTH).
   Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int i) {

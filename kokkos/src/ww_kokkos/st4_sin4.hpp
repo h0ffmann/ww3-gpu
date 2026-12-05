@@ -663,4 +663,418 @@ inline void w3sin4_lanes(const Params& p, const Fields& f, const int n,
               s[l], d[l], work[l], m[l]);
 }
 
+/// Team-parallel W3SIN4 for CUDA: parallelises DSTAB zeroing (3*NSPEC), per-IK orbital band
+/// sums (NK), all NTH directional wind-input evaluations per IK (including expf/powf), and the
+/// final D/S copy across NSPEC, while keeping every stress reduction (IK and ITH order) and
+/// every floating-point operation bit-for-bit identical to w3sin4_point.
+/// When kStandardLab is true, !p.stab3 and p.sintailpar[0] >= 0.5 hold, so the dead STAB3 and
+/// 50-element analytic-tail stack paths are eliminated at compile time.
+/// Scratch buffers sh1..sh5 come from snl1::TeamScratch (idle outside DIA), each >= NSPEC+NTH.
+template <bool kStandardLab, class TeamMember>
+#if defined(__CUDACC__)
+__noinline__
+#endif
+KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const Fields& f,
+                                        const Real* a, const Real* cg, const Real* k, Real u,
+                                        Real ustar, Real drat, Real as, Real usdir, Real z0,
+                                        Real cd, Real& tauwx, Real& tauwy, Real& tauwnx,
+                                        Real& tauwny, Real* s, Real* d, int* llws, Real* work,
+                                        int* iwork, Real* sh1, Real* sh2, Real* sh3, Real* sh4,
+                                        Real* sh5) {
+  using namespace sin4_detail;
+  (void)cd;
+  (void)iwork;
+  const int nk = p.nk, nth = p.nth, nspec = p.nspec;
+  Real* const dstab = work;
+  const bool use_stab3 = !kStandardLab && p.stab3;
+
+  // 1. Preparations: zero DSTAB and compute per-IK band sums EB(IK) in parallel.
+  if constexpr (kStandardLab) {
+    // Only ISTAB=3 is written and read when !STAB3; zero all 3*NSPEC to keep work identical.
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, 3 * nspec),
+                         [&](const int i) { dstab[i] = static_cast<Real>(0.); });
+  } else {
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, 3 * nspec),
+                         [&](const int i) { dstab[i] = static_cast<Real>(0.); });
+  }
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int ik0) {
+    Real eb = static_cast<Real>(0.);
+    const int base = ik0 * nth;
+    for (int ith0 = 0; ith0 < nth; ++ith0) eb = eb + a[base + ith0];
+    sh1[ik0] = eb;
+  });
+  team.team_barrier();
+
+  // Scalar prep (exact IK order for uorb/aorb) stored in sh3[0..15] and sh4[0..11].
+  Kokkos::single(Kokkos::PerTeam(team), [&]() {
+    const Real const1 = p.bbeta / kKappa2;
+    const Real const0 = const1 * drat;
+    const Real z0visc = kZ0viscNum / max_r(ustar, static_cast<Real>(0.0001));
+    const Real z0noz = max_r(z0visc, p.zz0rat * z0);
+    Real uorb = static_cast<Real>(0.);
+    Real aorb = static_cast<Real>(0.);
+    for (int ik = 1; ik <= nk; ++ik) {
+      const Real eb = sh1[ik - 1];
+      const Real sigk = f.sig(ik);
+      uorb = uorb + eb * (sigk * sigk) * f.dden(ik - 1) / cg[ik - 1];
+      aorb = aorb + eb * f.dden(ik - 1) / cg[ik - 1];
+    }
+    uorb = static_cast<Real>(2) * Kokkos::sqrt(uorb);
+    const Real aorb1 = static_cast<Real>(2) *
+                       dm::powf(aorb, static_cast<Real>(1) - static_cast<Real>(0.5) * p.sswellf[5]);
+    const Real re = static_cast<Real>(4) * uorb * aorb1 / kNuAir;
+    Real pturb, pvisc;
+    if (p.sswellf[3] > static_cast<Real>(0)) {
+      if (p.sswellf[6] > static_cast<Real>(0.)) {
+        const Real smooth =
+            static_cast<Real>(0.5) * dm::tanhf((re - p.sswellf[3]) / p.sswellf[6]);
+        pturb = (static_cast<Real>(0.5) + smooth);
+        pvisc = (static_cast<Real>(0.5) - smooth);
+      } else if (re <= p.sswellf[3]) {
+        pturb = static_cast<Real>(0.);
+        pvisc = static_cast<Real>(1.);
+      } else {
+        pturb = static_cast<Real>(1.);
+        pvisc = static_cast<Real>(0.);
+      }
+    } else {
+      pturb = static_cast<Real>(1.);
+      pvisc = static_cast<Real>(1.);
+    }
+    Real fw, fu, fud;
+    if (p.sswellf[1] == static_cast<Real>(0)) {
+      fw = Kokkos::fabs(p.sswellf[2]);
+      fu = static_cast<Real>(0.);
+      fud = static_cast<Real>(0.);
+    } else {
+      fu = Kokkos::fabs(p.sswellf[2]);
+      fud = p.sswellf[1];
+      aorb = static_cast<Real>(2) * Kokkos::sqrt(aorb);
+      const Real xi = (dm::log10f(max_r(aorb / z0noz, static_cast<Real>(3.))) - kAbMin) / p.delab;
+      const int ind = min_i(kSizeFwTable - 1, fint(xi));
+      const Real deli1 = min_r(static_cast<Real>(1.), xi - static_cast<Real>(ind));
+      const Real deli2 = static_cast<Real>(1.) - deli1;
+      fw = f.fwtable(ind) * deli2 + f.fwtable(ind + 1) * deli1;
+    }
+    Real ustarsigma = static_cast<Real>(0);
+    if (use_stab3) {
+      Real usigma = Kokkos::isnan(as) ? static_cast<Real>(0.)
+                                      : max_r(static_cast<Real>(0.), static_cast<Real>(-0.025) * as);
+      ustarsigma = (static_cast<Real>(1.0) + u / (static_cast<Real>(10.) + u)) * usigma;
+    }
+    sh3[0] = const1;
+    sh3[1] = const0;
+    sh3[2] = uorb;
+    sh3[3] = pturb;
+    sh3[4] = pvisc;
+    sh3[5] = fw;
+    sh3[6] = fu;
+    sh3[7] = fud;
+    sh3[8] = ustarsigma;
+    sh3[9] = ustar;
+    sh3[10] = static_cast<Real>(0);
+    sh3[11] = static_cast<Real>(0);
+    sh3[12] = static_cast<Real>(0);
+    sh3[13] = static_cast<Real>(0);
+    sh3[14] = static_cast<Real>(0);
+    sh3[15] = static_cast<Real>(0);
+    for (int i = 0; i < 12; ++i) sh4[i] = static_cast<Real>(0.);
+  });
+  team.team_barrier();
+
+  // 2. Stress scan: sequential in IK, parallel across NTH directions per IK.
+  const int istab_first = use_stab3 ? 1 : 3;
+  const int istab_last = use_stab3 ? 2 : 3;
+  const Real const0 = sh3[1], uorb = sh3[2], pturb = sh3[3], pvisc = sh3[4], fw = sh3[5],
+             fu = sh3[6], fud = sh3[7];
+  const auto prep_ik = [&](const int istab, const int ik) {
+    const Real ust = sh3[9], taux = sh3[10], tauy = sh3[11];
+    const Real taupx = taux - Kokkos::fabs(p.ttauwshelter) * sh4[(istab - 1) * 2 + 0];
+    const Real taupy = tauy - Kokkos::fabs(p.ttauwshelter) * sh4[(istab - 1) * 2 + 1];
+    const Real ustp = min_r(dm::powf((taupx * taupx + taupy * taupy), static_cast<Real>(0.25)),
+                            max_r(ust, static_cast<Real>(0.3)));
+    const Real usdirp = dm::atan2f(taupy, taupx);
+    Real sinu = 0, cosu = 0;
+    dm::sincosf(usdirp, sinu, cosu);
+    const int is = 1 + (ik - 1) * nth;
+    const Real kis = k[is - 1];
+    const Real sig2is = f.sig2(is - 1);
+    const Real cm = kis / sig2is;
+    const Real ucn = ustp * cm + p.zzalp;
+    const Real const2 = f.dden2(is - 1) / cg[ik - 1] * kGrav / (f.sig(ik) / kis * drat);
+    const Real cnst = sig2is * const0;
+    const Real zcn = dm::logf(kis * z0);
+    const Real swellcoefv =
+        -(p.sswellf[4] * drat * static_cast<Real>(2) * kis * Kokkos::sqrt(kTwoNuAir * sig2is));
+    const Real swellcoeft =
+        -(drat * p.sswellf[0] * static_cast<Real>(16) * (sig2is * sig2is) / kGrav);
+    sh5[0] = ustp;
+    sh5[1] = cosu;
+    sh5[2] = sinu;
+    sh5[3] = cm;
+    sh5[4] = ucn;
+    sh5[5] = const2;
+    sh5[6] = cnst;
+    sh5[7] = zcn;
+    sh5[8] = swellcoefv;
+    sh5[9] = swellcoeft;
+    sh5[10] = sig2is;
+    sh3[12] = cosu;
+    sh3[13] = sinu;
+    sh3[14] = ustp;
+    sh3[15] = usdirp;
+  };
+
+  for (int istab = istab_first; istab <= istab_last; ++istab) {
+    Kokkos::single(Kokkos::PerTeam(team), [&]() {
+      Real ust = sh3[9];
+      if (istab == 1) ust = ustar * (static_cast<Real>(1.) - sh3[8]);
+      if (istab == 2) ust = ustar * (static_cast<Real>(1.) + sh3[8]);
+      Real cu = 0, su = 0;
+      dm::sincosf(usdir, su, cu);
+      sh3[9] = ust;
+      sh3[10] = (ust * ust) * cu;
+      sh3[11] = (ust * ust) * su;
+      sh4[(istab - 1) * 2 + 0] = static_cast<Real>(0.);
+      sh4[(istab - 1) * 2 + 1] = static_cast<Real>(0.);
+      sh4[6 + (istab - 1) * 2 + 0] = static_cast<Real>(0.);
+      sh4[6 + (istab - 1) * 2 + 1] = static_cast<Real>(0.);
+      prep_ik(istab, 1);
+    });
+    team.team_barrier();
+
+    for (int ik = 1; ik <= nk; ++ik) {
+      const Real ustp = sh5[0], cosu = sh5[1], sinu = sh5[2], cm = sh5[3], ucn = sh5[4],
+                 const2 = sh5[5], cnst = sh5[6], zcn = sh5[7], swellcoefv = sh5[8],
+                 swellcoeft = sh5[9], sig2is = sh5[10];
+      Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith0) {
+        const int is = (ith0 + 1) + (ik - 1) * nth;
+        const Real ecos = f.ecos(is - 1), esin = f.esin(is - 1);
+        const Real coswind = (ecos * cosu + esin * sinu);
+        Real dst;
+        int lw;
+        if (coswind > static_cast<Real>(0.01)) {
+          const Real x = coswind * ucn;
+          const Real zarg = kKappa / x;
+          const Real zlog = zcn + zarg;
+          if (zlog < static_cast<Real>(0.)) {
+            const Real zlog2 = zlog * zlog;
+            dst = cnst * dm::expf(zlog) * (zlog2 * zlog2) * ucn * ucn *
+                  dm::powf(coswind, p.ssinthp);
+            lw = 1;
+          } else {
+            dst = static_cast<Real>(0.);
+            lw = 0;
+          }
+          if (static_cast<Real>(28.) * cm * ustar * coswind >= static_cast<Real>(1)) lw = 1;
+        } else {
+          dst = static_cast<Real>(0.);
+          lw = 0;
+        }
+        if ((p.sswellf[0] != static_cast<Real>(0) && dst < static_cast<Real>(1E-7) * sig2is) ||
+            p.sswellf[2] > static_cast<Real>(0)) {
+          const Real dturb = swellcoeft * (fw * uorb + (fu + fud * coswind) * ustp);
+          dst = dst + pturb * dturb + pvisc * swellcoefv;
+        }
+        dstab[(istab - 1) * nspec + (is - 1)] = dst;
+        llws[is - 1] = lw;
+        sh1[ith0] = dst;
+        sh2[ith0] = const2 * dst * a[is - 1];
+      });
+      team.team_barrier();
+
+      Kokkos::single(Kokkos::PerTeam(team), [&]() {
+        Real ss0 = sh4[(istab - 1) * 2 + 0];
+        Real ss1 = sh4[(istab - 1) * 2 + 1];
+        Real sn0 = sh4[6 + (istab - 1) * 2 + 0];
+        Real sn1 = sh4[6 + (istab - 1) * 2 + 1];
+        const int base = (ik - 1) * nth;
+        for (int ith0 = 0; ith0 < nth; ++ith0) {
+          const int idx = base + ith0;
+          const Real ecos = f.ecos(idx), esin = f.esin(idx);
+          const Real temp2 = sh2[ith0];
+          if (sh1[ith0] < static_cast<Real>(0)) {
+            sn0 = sn0 + temp2 * ecos;
+            sn1 = sn1 + temp2 * esin;
+          } else {
+            ss0 = ss0 + temp2 * ecos;
+            ss1 = ss1 + temp2 * esin;
+          }
+        }
+        sh4[(istab - 1) * 2 + 0] = ss0;
+        sh4[(istab - 1) * 2 + 1] = ss1;
+        sh4[6 + (istab - 1) * 2 + 0] = sn0;
+        sh4[6 + (istab - 1) * 2 + 1] = sn1;
+        if (ik < nk) prep_ik(istab, ik + 1);
+      });
+      team.team_barrier();
+    }
+  }
+
+  // 3. Copy D and compute S = D * A in parallel across NSPEC.
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is0) {
+    const Real di = !use_stab3
+                        ? dstab[2 * nspec + is0]
+                        : static_cast<Real>(0.5) * (dstab[is0] + dstab[nspec + is0]);
+    d[is0] = di;
+    s[is0] = di * a[is0];
+  });
+
+  // 4. Tail stress and stress limit on one thread.
+  Kokkos::single(Kokkos::PerTeam(team), [&]() {
+    Real xstress, ystress;
+    if (!use_stab3) {
+      xstress = sh4[4];
+      ystress = sh4[5];
+      tauwnx = sh4[10];
+      tauwny = sh4[11];
+    } else {
+      xstress = static_cast<Real>(0.5) * (sh4[0] + sh4[2]);
+      ystress = static_cast<Real>(0.5) * (sh4[1] + sh4[3]);
+      tauwnx = static_cast<Real>(0.5) * (sh4[6] + sh4[8]);
+      tauwny = static_cast<Real>(0.5) * (sh4[7] + sh4[9]);
+    }
+    const Real const1 = sh3[0], taux = sh3[10], tauy = sh3[11], cosu = sh3[12], sinu = sh3[13];
+    const Real taupx = taux - Kokkos::fabs(p.ttauwshelter) * xstress;
+    const Real taupy = tauy - Kokkos::fabs(p.ttauwshelter) * ystress;
+    const Real ust = dm::powf((taupx * taupx + taupy * taupy), static_cast<Real>(0.25));
+    const Real usdirp = dm::atan2f(taupy, taupx);
+    const Real signk = f.sig(nk);
+    const Real s2 = signk * signk;
+    const Real s5 = s2 * (s2 * signk);
+    const Real c0 = p.dth * s5 / kGrav2Tpi * kTpi * signk / cg[nk - 1];
+    Real temp = static_cast<Real>(0.);
+    for (int ith = 1; ith <= nth; ++ith) {
+      const int is = ith + (nk - 1) * nth;
+      const Real coswind = (f.ecos(is - 1) * cosu + f.esin(is - 1) * sinu);
+      const Real cp = max_r(coswind, static_cast<Real>(0.));
+      temp = temp + a[is - 1] * (cp * (cp * cp));
+    }
+    const Real levtail0 = c0 * temp;
+
+    Real tauhf;
+    if constexpr (!kStandardLab) {
+      if (p.sintailpar[0] < static_cast<Real>(0.5)) {
+        Real w[kJtot];
+        for (int j = 2; j <= kJtot - 1; ++j) w[j - 1] = static_cast<Real>(1.);
+        w[0] = static_cast<Real>(0.5);
+        w[kJtot - 1] = static_cast<Real>(0.5);
+        Real ustr = ust;
+        const Real zz0 = z0;
+        const Real zinf = dm::logf(signk * signk / kGrav);
+        const Real dely = (kLogTpiOver005 - zinf) / static_cast<Real>(kJtot);
+        Real taur = ust * ust;
+        Real tau1 = static_cast<Real>(0.);
+        for (int j = 1; j <= kJtot; ++j) {
+          const Real y = dm::expf(zinf + static_cast<Real>(j - 1) * dely);
+          const Real ykm = (y / kKm);
+          const Real ykm2 = ykm * ykm;
+          const Real tensk = static_cast<Real>(1) + ykm2;
+          const Real cm = Kokkos::sqrt(kGrav * tensk / y);
+          const Real cgtail = static_cast<Real>(0.5) * (static_cast<Real>(3) * ykm2 + static_cast<Real>(1)) *
+                              Kokkos::sqrt(kGrav / (y * tensk));
+          const Real zx = ustr / cm + p.zzalp;
+          const Real zarg = min_r(kKappa / zx, static_cast<Real>(20.));
+          const Real zmu = min_r(kGrav * zz0 / (cm * cm) * dm::expf(zarg), static_cast<Real>(1.));
+          const Real zlog = min_r(dm::logf(zmu), static_cast<Real>(0.));
+          const Real zlog2 = zlog * zlog;
+          const Real zbeta = const1 * zmu * (zlog2 * zlog2);
+          Real levtail;
+          if (p.sintailpar[2] > static_cast<Real>(0)) {
+            Real alpham;
+            if (ustr < cm) {
+              alpham = max_r(static_cast<Real>(0.),
+                             static_cast<Real>(0.01) * (static_cast<Real>(1.) + dm::logf(ustr / cm)));
+            } else {
+              alpham = static_cast<Real>(0.01) *
+                       (static_cast<Real>(1) + static_cast<Real>(3.) * dm::logf(ustr / cm));
+            }
+            const Real ykm1 = (ykm - static_cast<Real>(1));
+            const Real fm = dm::expf(static_cast<Real>(-0.25) * (ykm1 * ykm1));
+            const Real alphat = alpham * (kCmm / cm) * fm;
+            const Real th = dm::tanhf((y - static_cast<Real>(20)) / static_cast<Real>(5));
+            levtail = levtail0 * static_cast<Real>(0.5) * (static_cast<Real>(1) - th) +
+                      p.sintailpar[2] * static_cast<Real>(0.5) * (static_cast<Real>(1) + th) * alphat;
+          } else {
+            levtail = levtail0;
+          }
+          tau1 = tau1 + w[j - 1] * zbeta * (ustr * ustr) * levtail * dely * cgtail / cm;
+          taur = taur - w[j - 1] * p.sintailpar[1] * (ustr * ustr) * zbeta * levtail * dely * cgtail / cm;
+          ustr = Kokkos::sqrt(max_r(taur, static_cast<Real>(0.)));
+        }
+        tauhf = tau1;
+      } else {
+        const Real xi = ust / p.delust;
+        const int ind = max_i(1, min_i(kIustar - 1, fint(xi)));
+        const Real deli1 = max_r(min_r(static_cast<Real>(1.), xi - static_cast<Real>(ind)), static_cast<Real>(0.));
+        const Real deli2 = static_cast<Real>(1.) - deli1;
+        const Real ustm = max_r(ust, static_cast<Real>(0.00001));
+        const Real xj = max_r(static_cast<Real>(0.), (kGrav * z0 / (ustm * ustm) - p.aalpha) / p.delalp);
+        const int j = max_i(1, min_i(kIalpha - 1, fint(xj)));
+        const Real delj1 = max_r(static_cast<Real>(0.), min_r(static_cast<Real>(1.), xj - static_cast<Real>(j)));
+        const Real delj2 = static_cast<Real>(1.) - delj1;
+        Real tau1;
+        if (p.ttauwshelter > static_cast<Real>(0)) {
+          const Real xk = levtail0 / p.deltail;
+          const int i = min_i(kIlevTail - 1, fint(xk));
+          const Real delk1 = min_r(static_cast<Real>(1.), xk - static_cast<Real>(i));
+          const Real delk2 = static_cast<Real>(1.) - delk1;
+          const auto& t2 = f.tauhft2;
+          tau1 = ((t2(ind, j, i) * deli2 + t2(ind + 1, j, i) * deli1) * delj2 +
+                  (t2(ind, j + 1, i) * deli2 + t2(ind + 1, j + 1, i) * deli1) * delj1) * delk2 +
+                 ((t2(ind, j, i + 1) * deli2 + t2(ind + 1, j, i + 1) * deli1) * delj2 +
+                  (t2(ind, j + 1, i + 1) * deli2 + t2(ind + 1, j + 1, i + 1) * deli1) * delj1) * delk1;
+        } else {
+          const auto& t = f.tauhft;
+          tau1 = (t(ind, j) * deli2 + t(ind + 1, j) * deli1) * delj2 +
+                 (t(ind, j + 1) * deli2 + t(ind + 1, j + 1) * deli1) * delj1;
+        }
+        tauhf = levtail0 * (ust * ust) * tau1;
+      }
+    } else {
+      (void)const1;
+      const Real xi = ust / p.delust;
+      const int ind = max_i(1, min_i(kIustar - 1, fint(xi)));
+      const Real deli1 = max_r(min_r(static_cast<Real>(1.), xi - static_cast<Real>(ind)), static_cast<Real>(0.));
+      const Real deli2 = static_cast<Real>(1.) - deli1;
+      const Real ustm = max_r(ust, static_cast<Real>(0.00001));
+      const Real xj = max_r(static_cast<Real>(0.), (kGrav * z0 / (ustm * ustm) - p.aalpha) / p.delalp);
+      const int j = max_i(1, min_i(kIalpha - 1, fint(xj)));
+      const Real delj1 = max_r(static_cast<Real>(0.), min_r(static_cast<Real>(1.), xj - static_cast<Real>(j)));
+      const Real delj2 = static_cast<Real>(1.) - delj1;
+      Real tau1;
+      if (p.ttauwshelter > static_cast<Real>(0)) {
+        const Real xk = levtail0 / p.deltail;
+        const int i = min_i(kIlevTail - 1, fint(xk));
+        const Real delk1 = min_r(static_cast<Real>(1.), xk - static_cast<Real>(i));
+        const Real delk2 = static_cast<Real>(1.) - delk1;
+        const auto& t2 = f.tauhft2;
+        tau1 = ((t2(ind, j, i) * deli2 + t2(ind + 1, j, i) * deli1) * delj2 +
+                (t2(ind, j + 1, i) * deli2 + t2(ind + 1, j + 1, i) * deli1) * delj1) * delk2 +
+               ((t2(ind, j, i + 1) * deli2 + t2(ind + 1, j, i + 1) * deli1) * delj2 +
+                (t2(ind, j + 1, i + 1) * deli2 + t2(ind + 1, j + 1, i + 1) * deli1) * delj1) * delk1;
+      } else {
+        const auto& t = f.tauhft;
+        tau1 = (t(ind, j) * deli2 + t(ind + 1, j) * deli1) * delj2 +
+               (t(ind, j + 1) * deli2 + t(ind + 1, j + 1) * deli1) * delj1;
+      }
+      tauhf = levtail0 * (ust * ust) * tau1;
+    }
+
+    Real cp = 0, sp = 0;
+    dm::sincosf(usdirp, sp, cp);
+    tauwx = xstress + tauhf * cp;
+    tauwy = ystress + tauhf * sp;
+    const Real tauw = Kokkos::sqrt(tauwx * tauwx + tauwy * tauwy);
+    const Real ust2b = max_r(ustar, kEps2);
+    const Real ust2 = ust2b * ust2b;
+    const Real tauwb = min_r(tauw, max_r(ust2 - kEps1, kEps2Sq));
+    if (tauwb < tauw) {
+      tauwx = tauwx * tauwb / tauw;
+      tauwy = tauwy * tauwb / tauw;
+    }
+  });
+  team.team_barrier();
+}
+
 }  // namespace ww::st4

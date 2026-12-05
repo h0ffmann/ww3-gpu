@@ -102,6 +102,11 @@ struct ArraysT {
   /// st4_shim's upload(); empty elsewhere, and then the kernel reads the originals.
   V2<Real> satweights_t;
   V2<int> satindices_t;
+  /// CUMULW transposed, (MSPEC, MSPEC): the target bin index `is` runs fastest so a CUDA team
+  /// parallelising W3SDS4's cumulative breaking loop over `is` reads coalesced words instead of
+  /// strided columns. Built by st4_shim's upload(); empty elsewhere, and then the kernel reads
+  /// cumulw directly.
+  V2<Real> cumulw_t;
   V2<Real> taut, tauhft;
   V3<Real> tauhft2;
   V1<Real> fwtable;
