@@ -96,3 +96,13 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Resident `W3ULEV` and asymmetric CPU-MPI vs GPU-CUDA comparison](2026-12-04-resident-ulev-and-compare.md) | #42 |
 | 2026-12-04 | [Resident `BT4`, `IC1`, and `IS1` in `W3SRCE` plus OpenMP and MPI vs CUDA compare recipes](2026-12-04-resident-bt4-ic1-is1-compare.md) | #42 |
 | 2026-12-04 | [Audit of output, restart and multi-grid spectrum reads under `MPI`](2026-12-04-mpi-audit-spectrum-reads.md) | #278, #42 |
+| 2026-12-04 | [Static verification of `ww3gpu_lab_switch` overlays on parallel and grid keys](2026-12-04-verify-lab-switch-overlays.md) | #302 |
+| 2026-12-04 | [MPI-07 audit: forcing and propagation writes to the resident spectrum](2026-12-04-mpi-audit-spectrum-writes.md) | #279, MPI plan |
+| 2026-12-04 | [MPI regtest cases mapped to Kokkos parts (configure and list only)](2026-12-04-mpi-cases-kokkos-parts.md) | #281, #42 |
+| 2026-12-04 | [Detecting a Kokkos path that never ran in the regtest matrix](2026-12-04-detect-kokkos-never-ran.md) | #295, #286 |
+| 2026-12-04 | [Static check of PDLIB implicit solver callback signatures across the Fortran and C++ boundary](2026-12-04-pdlib-callback-signatures.md) | #296 |
+| 2026-12-04 | [Trace GPU device IDs after the single-run launcher masks each rank](2026-12-04-trace-gpu-device-ids.md) | #297 |
+| 2026-12-04 | [Map explicit MPI part flags across the runner and regtest matrix](2026-12-04-map-mpi-part-flags.md) | #298 |
+| 2026-12-04 | [Verification of CPU thread division among local MPI ranks](2026-12-04-verify-cpu-threads-mpi.md) | #299 |
+| 2026-12-04 | [Static check of `WW_KOKKOS_XYP3_DEVICE_MPI` visibility across both halves of a pair](2026-12-04-check-cuda-aware-flag.md) | #305 |
+| 2026-12-04 | [Verify coastal forcing inputs before MPI validation assignment](2026-12-04-verify-coastal-forcing-inputs.md) | #306, #281 |
