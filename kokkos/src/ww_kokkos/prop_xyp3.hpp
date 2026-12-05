@@ -367,8 +367,13 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
   for (int itloc = 1; itloc <= ntloc; ++itloc) {
     // 3.a Average. :1149-1150, over the full bounds, ghost columns included
     // (a memcpy and a memset in the object).
-    lp.par(0, nq, [&](int i) { aq[i] = vq[i]; });
-    lp.par(0, nq, [&](int i) { vq[i] = r0; });
+    // The two Fortran loops touch the same index in separate arrays: copy then clear each element
+    // on its owning team thread. This keeps that element's read-before-write order and needs one
+    // team barrier instead of two.
+    lp.par(0, nq, [&](int i) {
+      aq[i] = vq[i];
+      vq[i] = r0;
+    });
 
     // 3.a.1 and 3.a.2 on one thread, in source order (the store order is binding).
     lp.one([&]() {
