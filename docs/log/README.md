@@ -122,3 +122,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [Current interpretation of matrix execution evidence](2026-12-05-current-kokkos-execution-evidence.md) | #295, #334 |
 | 2026-12-05 | [MPI REF1 build and resident-source audit](2026-12-05-mpi-ref1-build-audit.md) | #287 |
 | 2026-12-05 | [Multi-grid point output binds and syncs the resident grid only when needed](2026-12-05-mpi37-resident-va-read-fix.md) | #328, #278 |
+| 2026-12-05 | [IC1/IS1 MPI build evidence and source gates](2026-12-05-mpi-ic1-is1-build-audit.md) | #291 |
