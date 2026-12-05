@@ -68,6 +68,32 @@ built with CUDA initializes Kokkos even for its Fortran reference
 same GPU placement. The pure NOAA build uses the same MPI rank count on
 the CPU. ⚠ A supervised model run and the parity comparison are pending.
 
+For the opt-in XYP3 device-buffer exchange, `WW_KOKKOS_XYP3_DEVICE_MPI=1`
+must be present in every rank's environment. The runner inherits it through
+the MPI launcher in both halves of its pair; only the Kokkos half enters
+`W3KOKKOS_EXCH_INIT`, and only when XYP3 is enabled (`WW3@30cd0999`,
+`model/src/w3kokkos_prop3md.F90:213-220`; exchange selection at
+`model/src/w3kokkos_exchmd.F90:103-117` and
+`model/src/w3kokkos_prop3md.F90:423-471`). The shell accepts only `0` or `1`.
+`1` still requires CUDA buffers and CUDA-aware MPI on every grid rank; the
+Fortran collective rejects mixed or incapable requests. This selects the
+device exchange path only when XYP3 is selected and its setup succeeds. ⚠
+No device transport run is claimed.
+
+To compile the CUDA MPI variant without running WW3, use the build-only form
+below on a CUDA-capable toolchain. It does not require `CUDA_VISIBLE_DEVICES`
+or the supervised-run confirmation (v, `scripts/ww3-gpu.sh`, read
+2026-12-05):
+
+```bash
+WW_KOKKOS_XYP3_DEVICE_MPI=1 WW3GPU_SWITCH=switch_lab_mpi WW3GPU_MPI_RANKS=2 \
+  just run --ww3-gpu full --gpu --kokkos resident --build-only
+```
+
+The synthetic runner self-test verifies that the setting reaches two child
+rank processes; it does not verify MPI's CUDA-aware capability or execute
+the device exchange (v, [issue #337 trace](log/2026-12-05-xyp3-device-mpi-runner.md)).
+
 A launcher that sets no per-rank environment still gets one device per
 node-local rank: `W3INIT` splits `MPI_COMM_WORLD` by shared memory and
 reports the node-local rank to the shim (`ww_kokkos_local_rank`, PATCH.md
