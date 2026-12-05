@@ -125,6 +125,50 @@ ww3gpu_entry_args(a 5 F b "-s NOFILE -s PD -w work_PD -f -p $mpi -n $(( $np -1 )
 expect("${a}" "-f;-p;mpirun;-n;3;-s;PD_KOKKOS;-w;work_F_5;${t}/model;b" "entry args, $(( $np -1 )) and the last -s")
 ww3gpu_entry_args(a 3 K a "-i input2 -w work_I" "${t}" 4)
 expect("${a}" "-i;input2;-s;KOKKOS;-w;work_K_3;${t}/model;a" "entry args, no -s, no ounf in input2")
+
+# --- ordered per-local-rank CUDA placement plan ----------------------------------------------
+ww3gpu_cuda_device_plan(device_plan "2,GPU-12345678-1234-1234-1234-123456789abc" 2 "" "")
+expect("${device_plan}" "0=2;1=GPU-12345678-1234-1234-1234-123456789abc"
+  "CUDA device plan preserves local-rank order")
+ww3gpu_cuda_mpi_wrapper(wrapper_script /usr/bin/mpirun 2 ${device_plan})
+if(NOT wrapper_script MATCHES "--host 'localhost:2' -np 1 env CUDA_VISIBLE_DEVICES='2' WW_KOKKOS_DEVICE_ID=0" OR
+   NOT wrapper_script MATCHES ": -np 1 env CUDA_VISIBLE_DEVICES='GPU-12345678-1234-1234-1234-123456789abc' WW_KOKKOS_DEVICE_ID=0")
+  fail("CUDA MPI launcher plan does not preserve ordered per-rank visibility")
+endif()
+find_program(bash_executable bash REQUIRED)
+file(WRITE "${t}/cuda_mpi_wrapper.sh" "${wrapper_script}")
+execute_process(COMMAND "${bash_executable}" -n "${t}/cuda_mpi_wrapper.sh"
+  RESULT_VARIABLE wrapper_syntax_rc OUTPUT_QUIET ERROR_QUIET)
+if(NOT wrapper_syntax_rc EQUAL 0)
+  fail("CUDA MPI launcher wrapper has invalid shell syntax")
+endif()
+ww3gpu_rank_wrapper_args(wrapped /tmp/cuda-mpi.sh -f -p mpirun -n 2 -s MPI)
+expect("${wrapped}" "-f;-p;/tmp/cuda-mpi.sh;-n;2;-s;MPI"
+  "CUDA launcher wrapper replaces only the run_cmake_test launcher")
+set(device_plan_fixture "${t}/cuda_device_plan.cmake")
+file(WRITE "${device_plan_fixture}"
+  "include(\"${CMAKE_CURRENT_LIST_DIR}/ww3gpu_common.cmake\")\n"
+  "ww3gpu_cuda_device_plan(plan \"\${DEVICES}\" \"\${RANKS}\" \"\${VISIBLE}\" \"\${DEVICE}\")\n")
+foreach(args
+    "0,,1|2|||"
+    "gpu0,1|2|||"
+    "0|2|||"
+    "0,0|2|||"
+    "0,1|2|0,1||"
+    "0,1|2||1|")
+  string(REPLACE "|" ";" values "${args}")
+  list(GET values 0 devices)
+  list(GET values 1 ranks)
+  list(GET values 2 visible)
+  list(GET values 3 device)
+  execute_process(COMMAND "${CMAKE_COMMAND}" "-DDEVICES=${devices}" "-DRANKS=${ranks}"
+      "-DVISIBLE=${visible}" "-DDEVICE=${device}" -P "${device_plan_fixture}"
+    RESULT_VARIABLE plan_rc OUTPUT_QUIET ERROR_QUIET)
+  if(plan_rc EQUAL 0)
+    fail("CUDA device plan accepted malformed list or conflicting override: ${args}")
+  endif()
+endforeach()
+
 ww3gpu_has_ounf(y "${t}/rt/a/input")
 ww3gpu_has_ounf(n "${t}/rt/b/input")
 if(NOT y OR n)
