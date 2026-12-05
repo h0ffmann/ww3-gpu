@@ -237,6 +237,14 @@ ww3gpu_lab_switch(s "DIST MPI PR3 UQ FLX0 SEED FLD2 ST4 NL1 BT1 DB1 TR0 BS0 IC0 
   "F90 SHRD PR3 UQ FLX0 LN1 ST4 STAB0 NL1 BT1 DB1 MLIM TR0 BS0 IC0 IS0 REF0")
 expect("${s}" "DIST MPI PR3 UQ FLX0 LN1 ST4 STAB0 NL1 BT1 DB1 MLIM TR0 BS0 IC0 IS0 REF0"
   "lab switch: SEED (s_ln) and FLD2 (dstress) replaced too")
+ww3gpu_lab_switch(s "NOGRB DIST MPI OMPG OMPH PR3 UQ FLX2 LN1 ST2 STAB2 NL1 BT0 DB0 TR0 BS0 IC0 IS0 REF0 WNT1 WNX1 RWND CRT1 CRX1 MGW MGP MGG MGWIND O0 O1"
+  "F90 NOGRB NOPA LRB4 NC4 SHRD PR3 UQ FLX0 LN1 ST4 STAB0 NL1 BT1 DB1 MLIM TR0 BS0 IC0 IS0 REF0 XX0 WNT1 WNX1 RWND CRT1 CRX1 O0 O1 O2 O3 O4 O5 O6 O7 O14")
+expect("${s}" "NOGRB DIST MPI OMPG OMPH PR3 UQ WNT1 WNX1 RWND CRT1 CRX1 MGW MGP MGG MGWIND O0 O1 FLX0 LN1 ST4 STAB0 NL1 BT1 DB1 MLIM TR0 BS0 IC0 IS0 REF0"
+  "lab switch: structured hybrid MPI+OpenMP+moving-grid keys kept, source terms replaced")
+ww3gpu_lab_switch(s "NOGRB TRKNC DIST MPI SCRIP PR3 UQ PDLIB SCOTCH FLX0 LN1 ST4 STAB0 NL1 BT4 DB1 MLIM TR1 BS0 IC4 IS0 REF1 UOST WNT2 WNX1 RWND CRT1 CRX1 O0 O1"
+  "F90 NOGRB NOPA LRB4 NC4 SHRD PR3 UQ FLX0 LN1 ST4 STAB0 NL1 BT1 DB1 MLIM TR0 BS0 IC0 IS0 REF0 XX0 WNT1 WNX1 RWND CRT1 CRX1 O0 O1 O2 O3 O4 O5 O6 O7 O14")
+expect("${s}" "NOGRB TRKNC DIST MPI SCRIP PR3 UQ PDLIB SCOTCH UOST WNT2 WNX1 RWND CRT1 CRX1 O0 O1 FLX0 LN1 ST4 STAB0 NL1 BT1 DB1 MLIM TR0 BS0 IC0 IS0 REF0"
+  "lab switch: unstructured DIST MPI PDLIB SCOTCH and UOST kept, source terms replaced")
 
 # --- the nccmp-tol parser ------------------------------------------------------------------
 set(out "variable   n  dropped  max|d|  rms  max rel  verdict\n-----------\nhs 1 0 0 0 0  PASS\nfp 1 0 0 0 0  FAIL\nlat 1 0 0 0 0  unlisted\nnccmp-tol: note: 'dir' is listed but not in both files\nnccmp-tol: FAIL (2 judged, 1 unlisted)\n")
