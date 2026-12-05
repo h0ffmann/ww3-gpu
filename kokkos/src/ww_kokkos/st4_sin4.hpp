@@ -663,13 +663,13 @@ inline void w3sin4_lanes(const Params& p, const Fields& f, const int n,
               s[l], d[l], work[l], m[l]);
 }
 
-/// Team-parallel W3SIN4 for CUDA: parallelises DSTAB zeroing (3*NSPEC), per-IK orbital band
-/// sums (NK), all NTH directional wind-input evaluations per IK (including expf/powf), and the
-/// final D/S copy across NSPEC, while keeping every stress reduction (IK and ITH order) and
-/// every floating-point operation bit-for-bit identical to w3sin4_point.
-/// When kStandardLab is true, !p.stab3 and p.sintailpar[0] >= 0.5 hold, so the dead STAB3 and
-/// 50-element analytic-tail stack paths are eliminated at compile time.
-/// Scratch buffers sh1..sh5 come from snl1::TeamScratch (idle outside DIA), each >= NSPEC+NTH.
+/// Team-parallel W3SIN4 for CUDA: hoists all 6 stress-independent per-IK terms (including
+/// dm::logf and sqrt) out of the sequential IK stress scan into a parallel NK pass in level-0
+/// shared memory, caches periodic ecos/esin in shared memory, skips DSTAB zeroing/copy when
+/// kStandardLab (!STAB3) by writing d and s directly, and overlaps positive/negative stress
+/// folds across threads while keeping every floating-point operation bit-for-bit identical to
+/// w3sin4_point.
+/// `sh` is level-0 team scratch of length >= max(NK,NTH) + 3*NTH + 6*NK + 32.
 template <bool kStandardLab, class TeamMember>
 #if defined(__CUDACC__)
 __noinline__
@@ -679,8 +679,7 @@ KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const 
                                         Real ustar, Real drat, Real as, Real usdir, Real z0,
                                         Real cd, Real& tauwx, Real& tauwy, Real& tauwnx,
                                         Real& tauwny, Real* s, Real* d, int* llws, Real* work,
-                                        int* iwork, Real* sh1, Real* sh2, Real* sh3, Real* sh4,
-                                        Real* sh5) {
+                                        int* iwork, Real* sh) {
   using namespace sin4_detail;
   (void)cd;
   (void)iwork;
@@ -688,27 +687,52 @@ KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const 
   Real* const dstab = work;
   const bool use_stab3 = !kStandardLab && p.stab3;
 
-  // 1. Preparations: zero DSTAB and compute per-IK band sums EB(IK) in parallel.
-  if constexpr (kStandardLab) {
-    // Only ISTAB=3 is written and read when !STAB3; zero all 3*NSPEC to keep work identical.
-    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, 3 * nspec),
-                         [&](const int i) { dstab[i] = static_cast<Real>(0.); });
-  } else {
+  // Disjoint level-0 shared-memory slices.
+  const int s1_len = nk > nth ? nk : nth;
+  Real* const sh1 = sh;
+  Real* const sh2 = sh1 + s1_len;
+  Real* const sh_ecos = sh2 + nth;
+  Real* const sh_esin = sh_ecos + nth;
+  Real* const sh_pre = sh_esin + nth;  // 6 * nk: cm, const2, cnst, zcn, swellcoefv, swellcoeft
+  Real* const sh3 = sh_pre + 6 * nk;   // 16 scalars
+  Real* const sh4 = sh3 + 16;          // 12 stress accumulators
+  Real* const sh5 = sh4 + 12;          // 4 per-IK stress scalars: ustp, cosu, sinu, ucn
+  const Real const1_u = p.bbeta / kKappa2;
+  const Real const0_u = const1_u * drat;
+
+  // 1. Preparations: cache ecos/esin, precompute all 6 stress-independent per-IK terms
+  //    (including dm::logf and sqrt), and compute EB(IK) in parallel. Skip DSTAB zeroing
+  //    in kStandardLab where d and s are written directly.
+  if constexpr (!kStandardLab) {
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, 3 * nspec),
                          [&](const int i) { dstab[i] = static_cast<Real>(0.); });
   }
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith0) {
+    sh_ecos[ith0] = f.ecos(ith0);
+    sh_esin[ith0] = f.esin(ith0);
+  });
   Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int ik0) {
-    Real eb = static_cast<Real>(0.);
+    const int ik = ik0 + 1;
     const int base = ik0 * nth;
+    Real eb = static_cast<Real>(0.);
     for (int ith0 = 0; ith0 < nth; ++ith0) eb = eb + a[base + ith0];
     sh1[ik0] = eb;
+
+    const Real kis = k[base];
+    const Real sig2is = f.sig2(base);
+    sh_pre[ik0] = kis / sig2is;                                                             // cm
+    sh_pre[nk + ik0] = f.dden2(base) / cg[ik0] * kGrav / (f.sig(ik) / kis * drat);          // const2
+    sh_pre[2 * nk + ik0] = sig2is * const0_u;                                               // cnst
+    sh_pre[3 * nk + ik0] = dm::logf(kis * z0);                                              // zcn
+    sh_pre[4 * nk + ik0] =
+        -(p.sswellf[4] * drat * static_cast<Real>(2) * kis * Kokkos::sqrt(kTwoNuAir * sig2is));
+    sh_pre[5 * nk + ik0] =
+        -(drat * p.sswellf[0] * static_cast<Real>(16) * (sig2is * sig2is) / kGrav);
   });
   team.team_barrier();
 
   // Scalar prep (exact IK order for uorb/aorb) stored in sh3[0..15] and sh4[0..11].
   Kokkos::single(Kokkos::PerTeam(team), [&]() {
-    const Real const1 = p.bbeta / kKappa2;
-    const Real const0 = const1 * drat;
     const Real z0visc = kZ0viscNum / max_r(ustar, static_cast<Real>(0.0001));
     const Real z0noz = max_r(z0visc, p.zz0rat * z0);
     Real uorb = static_cast<Real>(0.);
@@ -762,8 +786,8 @@ KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const 
                                       : max_r(static_cast<Real>(0.), static_cast<Real>(-0.025) * as);
       ustarsigma = (static_cast<Real>(1.0) + u / (static_cast<Real>(10.) + u)) * usigma;
     }
-    sh3[0] = const1;
-    sh3[1] = const0;
+    sh3[0] = const1_u;
+    sh3[1] = const0_u;
     sh3[2] = uorb;
     sh3[3] = pturb;
     sh3[4] = pvisc;
@@ -785,9 +809,8 @@ KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const 
   // 2. Stress scan: sequential in IK, parallel across NTH directions per IK.
   const int istab_first = use_stab3 ? 1 : 3;
   const int istab_last = use_stab3 ? 2 : 3;
-  const Real const0 = sh3[1], uorb = sh3[2], pturb = sh3[3], pvisc = sh3[4], fw = sh3[5],
-             fu = sh3[6], fud = sh3[7];
-  const auto prep_ik = [&](const int istab, const int ik) {
+  const Real uorb = sh3[2], pturb = sh3[3], pvisc = sh3[4], fw = sh3[5], fu = sh3[6], fud = sh3[7];
+  const auto prep_ik_stress = [&](const int istab, const int ik) {
     const Real ust = sh3[9], taux = sh3[10], tauy = sh3[11];
     const Real taupx = taux - Kokkos::fabs(p.ttauwshelter) * sh4[(istab - 1) * 2 + 0];
     const Real taupy = tauy - Kokkos::fabs(p.ttauwshelter) * sh4[(istab - 1) * 2 + 1];
@@ -796,29 +819,12 @@ KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const 
     const Real usdirp = dm::atan2f(taupy, taupx);
     Real sinu = 0, cosu = 0;
     dm::sincosf(usdirp, sinu, cosu);
-    const int is = 1 + (ik - 1) * nth;
-    const Real kis = k[is - 1];
-    const Real sig2is = f.sig2(is - 1);
-    const Real cm = kis / sig2is;
+    const Real cm = sh_pre[ik - 1];
     const Real ucn = ustp * cm + p.zzalp;
-    const Real const2 = f.dden2(is - 1) / cg[ik - 1] * kGrav / (f.sig(ik) / kis * drat);
-    const Real cnst = sig2is * const0;
-    const Real zcn = dm::logf(kis * z0);
-    const Real swellcoefv =
-        -(p.sswellf[4] * drat * static_cast<Real>(2) * kis * Kokkos::sqrt(kTwoNuAir * sig2is));
-    const Real swellcoeft =
-        -(drat * p.sswellf[0] * static_cast<Real>(16) * (sig2is * sig2is) / kGrav);
     sh5[0] = ustp;
     sh5[1] = cosu;
     sh5[2] = sinu;
-    sh5[3] = cm;
-    sh5[4] = ucn;
-    sh5[5] = const2;
-    sh5[6] = cnst;
-    sh5[7] = zcn;
-    sh5[8] = swellcoefv;
-    sh5[9] = swellcoeft;
-    sh5[10] = sig2is;
+    sh5[3] = ucn;
     sh3[12] = cosu;
     sh3[13] = sinu;
     sh3[14] = ustp;
@@ -839,17 +845,19 @@ KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const 
       sh4[(istab - 1) * 2 + 1] = static_cast<Real>(0.);
       sh4[6 + (istab - 1) * 2 + 0] = static_cast<Real>(0.);
       sh4[6 + (istab - 1) * 2 + 1] = static_cast<Real>(0.);
-      prep_ik(istab, 1);
+      prep_ik_stress(istab, 1);
     });
     team.team_barrier();
 
     for (int ik = 1; ik <= nk; ++ik) {
-      const Real ustp = sh5[0], cosu = sh5[1], sinu = sh5[2], cm = sh5[3], ucn = sh5[4],
-                 const2 = sh5[5], cnst = sh5[6], zcn = sh5[7], swellcoefv = sh5[8],
-                 swellcoeft = sh5[9], sig2is = sh5[10];
+      const int ik0 = ik - 1;
+      const Real ustp = sh5[0], cosu = sh5[1], sinu = sh5[2], ucn = sh5[3];
+      const Real cm = sh_pre[ik0], const2 = sh_pre[nk + ik0], cnst = sh_pre[2 * nk + ik0],
+                 zcn = sh_pre[3 * nk + ik0], swellcoefv = sh_pre[4 * nk + ik0],
+                 swellcoeft = sh_pre[5 * nk + ik0], sig2is = f.sig2(ik0 * nth);
       Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith0) {
-        const int is = (ith0 + 1) + (ik - 1) * nth;
-        const Real ecos = f.ecos(is - 1), esin = f.esin(is - 1);
+        const int is0 = ith0 + ik0 * nth;
+        const Real ecos = sh_ecos[ith0], esin = sh_esin[ith0];
         const Real coswind = (ecos * cosu + esin * sinu);
         Real dst;
         int lw;
@@ -876,49 +884,84 @@ KOKKOS_FUNCTION void w3sin4_team(const TeamMember& team, const Params& p, const 
           const Real dturb = swellcoeft * (fw * uorb + (fu + fud * coswind) * ustp);
           dst = dst + pturb * dturb + pvisc * swellcoefv;
         }
-        dstab[(istab - 1) * nspec + (is - 1)] = dst;
-        llws[is - 1] = lw;
+        const Real a_is = a[is0];
+        if constexpr (kStandardLab) {
+          d[is0] = dst;
+          s[is0] = dst * a_is;
+        } else {
+          dstab[(istab - 1) * nspec + is0] = dst;
+        }
+        llws[is0] = lw;
         sh1[ith0] = dst;
-        sh2[ith0] = const2 * dst * a[is - 1];
+        sh2[ith0] = const2 * dst * a_is;
       });
       team.team_barrier();
 
-      Kokkos::single(Kokkos::PerTeam(team), [&]() {
+      // Overlap positive-stress fold (+ next IK stress prep) on thread 0 with negative-stress
+      // fold on thread 1, each in exact ith0 = 0..nth-1 order from shared memory.
+      if (team.team_size() >= 2) {
+        const int tid = team.team_rank();
+        if (tid == 0) {
+          Real ss0 = sh4[(istab - 1) * 2 + 0];
+          Real ss1 = sh4[(istab - 1) * 2 + 1];
+          for (int ith0 = 0; ith0 < nth; ++ith0) {
+            if (!(sh1[ith0] < static_cast<Real>(0))) {
+              const Real temp2 = sh2[ith0];
+              ss0 = ss0 + temp2 * sh_ecos[ith0];
+              ss1 = ss1 + temp2 * sh_esin[ith0];
+            }
+          }
+          sh4[(istab - 1) * 2 + 0] = ss0;
+          sh4[(istab - 1) * 2 + 1] = ss1;
+          if (ik < nk) prep_ik_stress(istab, ik + 1);
+        } else if (tid == 1) {
+          Real sn0 = sh4[6 + (istab - 1) * 2 + 0];
+          Real sn1 = sh4[6 + (istab - 1) * 2 + 1];
+          for (int ith0 = 0; ith0 < nth; ++ith0) {
+            if (sh1[ith0] < static_cast<Real>(0)) {
+              const Real temp2 = sh2[ith0];
+              sn0 = sn0 + temp2 * sh_ecos[ith0];
+              sn1 = sn1 + temp2 * sh_esin[ith0];
+            }
+          }
+          sh4[6 + (istab - 1) * 2 + 0] = sn0;
+          sh4[6 + (istab - 1) * 2 + 1] = sn1;
+        }
+      } else {
         Real ss0 = sh4[(istab - 1) * 2 + 0];
         Real ss1 = sh4[(istab - 1) * 2 + 1];
         Real sn0 = sh4[6 + (istab - 1) * 2 + 0];
         Real sn1 = sh4[6 + (istab - 1) * 2 + 1];
-        const int base = (ik - 1) * nth;
         for (int ith0 = 0; ith0 < nth; ++ith0) {
-          const int idx = base + ith0;
-          const Real ecos = f.ecos(idx), esin = f.esin(idx);
           const Real temp2 = sh2[ith0];
           if (sh1[ith0] < static_cast<Real>(0)) {
-            sn0 = sn0 + temp2 * ecos;
-            sn1 = sn1 + temp2 * esin;
+            sn0 = sn0 + temp2 * sh_ecos[ith0];
+            sn1 = sn1 + temp2 * sh_esin[ith0];
           } else {
-            ss0 = ss0 + temp2 * ecos;
-            ss1 = ss1 + temp2 * esin;
+            ss0 = ss0 + temp2 * sh_ecos[ith0];
+            ss1 = ss1 + temp2 * sh_esin[ith0];
           }
         }
         sh4[(istab - 1) * 2 + 0] = ss0;
         sh4[(istab - 1) * 2 + 1] = ss1;
         sh4[6 + (istab - 1) * 2 + 0] = sn0;
         sh4[6 + (istab - 1) * 2 + 1] = sn1;
-        if (ik < nk) prep_ik(istab, ik + 1);
-      });
+        if (ik < nk) prep_ik_stress(istab, ik + 1);
+      }
       team.team_barrier();
     }
   }
 
-  // 3. Copy D and compute S = D * A in parallel across NSPEC.
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is0) {
-    const Real di = !use_stab3
-                        ? dstab[2 * nspec + is0]
-                        : static_cast<Real>(0.5) * (dstab[is0] + dstab[nspec + is0]);
-    d[is0] = di;
-    s[is0] = di * a[is0];
-  });
+  // 3. Copy D and compute S = D * A in parallel across NSPEC (already done inline for kStandardLab).
+  if constexpr (!kStandardLab) {
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is0) {
+      const Real di = !use_stab3
+                          ? dstab[2 * nspec + is0]
+                          : static_cast<Real>(0.5) * (dstab[is0] + dstab[nspec + is0]);
+      d[is0] = di;
+      s[is0] = di * a[is0];
+    });
+  }
 
   // 4. Tail stress and stress limit on one thread.
   Kokkos::single(Kokkos::PerTeam(team), [&]() {
