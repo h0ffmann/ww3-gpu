@@ -270,6 +270,10 @@ struct Buffers {
   std::vector<Kokkos::View<Real*, Mem>> in_r;
   std::vector<Kokkos::View<int*, Mem>> in_i;
   std::vector<Shadow> shadow_r, shadow_i;
+#if defined(KOKKOS_ENABLE_CUDA)
+  // Persistent pinned host staging buffers for async CUDA D2H/H2D transfers.
+  Kokkos::View<Real*, Kokkos::LayoutLeft, Kokkos::CudaHostPinnedSpace> pin_cflth, pin_cflk, pin_va;
+#endif
 };
 
 /// Argument slots: W3XYP3's from 0, W3KTP3's from kKtp3Slot, so the two never share a buffer
@@ -288,9 +292,11 @@ Buffers<Mem>& buffers() {
 
 std::mutex g_mutex;  // one caller at a time: the buffers are shared
 
-template <class V>
-void grow(V& v, size_t n, const char* name) {
+template <class E, class V>
+void grow(const E& e, V& v, size_t n, const char* name) {
   if (v.extent(0) < n) {
+    // Fence before freeing an existing buffer in case an async launch on `e` still uses it.
+    if (v.extent(0) > 0) e.fence("ww_prop3.grow");
     v = V();
     v = V(Kokkos::view_alloc(Kokkos::WithoutInitializing, std::string(name)), n);
   }
@@ -299,14 +305,16 @@ void grow(V& v, size_t n, const char* name) {
 /// Where the kernels of execution space E find caller array p of n elements: p itself when E
 /// can read host memory, else a device buffer holding p's bits. `slot` numbers the argument, so
 /// each keeps its own buffer. A read-only p (const T) is copied only when its n or its bits
-/// differ from the last copy into that buffer; an inout p is copied at every call.
+/// differ from the last copy into that buffer; an inout p is copied at every call. When
+/// `h2d_copied` is non-null, it is set to true if an H2D copy was enqueued from `p`.
 template <class E, class T>
-T* stage(const E& e, int slot, T* p, size_t n) {
+T* stage(const E& e, int slot, T* p, size_t n, bool* h2d_copied = nullptr) {
   using Mem = typename E::memory_space;
   if constexpr (Kokkos::SpaceAccessibility<E, Kokkos::HostSpace>::accessible) {
     (void)e;
     (void)slot;
     (void)n;
+    (void)h2d_copied;
     return p;
   } else {
     using U = std::remove_const_t<T>;
@@ -337,24 +345,51 @@ T* stage(const E& e, int slot, T* p, size_t n) {
         return v.data();
       }
       sh.valid = false;
-      grow(v, std::max<size_t>(n, 1), "ww_prop3.in");
-      if (n > 0)
+      grow(e, v, std::max<size_t>(n, 1), "ww_prop3.in");
+      if (n > 0) {
         Kokkos::deep_copy(e, Kokkos::subview(v, std::make_pair(size_t{0}, n)),
                           HostUnmanaged<const U>(p, n));
+        if (h2d_copied != nullptr) *h2d_copied = true;
+      }
       const auto* src = reinterpret_cast<const unsigned char*>(p);
       sh.bytes.assign(src, src + nbytes);
       sh.n = n;
       sh.valid = true;
     } else {
-      grow(v, std::max<size_t>(n, 1), "ww_prop3.in");
-      if (n > 0)
+      grow(e, v, std::max<size_t>(n, 1), "ww_prop3.in");
+      if (n > 0) {
         Kokkos::deep_copy(e, Kokkos::subview(v, std::make_pair(size_t{0}, n)),
                           HostUnmanaged<const U>(p, n));
+        if (h2d_copied != nullptr) *h2d_copied = true;
+      }
     }
     g_in_copies[r].fetch_add(1, std::memory_order_relaxed);
     return v.data();
   }
 }
+
+#if defined(KOKKOS_ENABLE_CUDA)
+/// Stages an inout caller Real array into `slot` on CUDA via persistent pinned host buffer `pin`,
+/// so H2D DMA on stream `e` is genuinely async without stalling prior kernels queued on `e`.
+float* stage_cuda_pinned(const Kokkos::Cuda& e, int slot, const float* p, size_t n,
+                         Kokkos::View<Real*, Kokkos::LayoutLeft, Kokkos::CudaHostPinnedSpace>& pin,
+                         const char* pin_name) {
+  auto& pool = buffers<Kokkos::CudaSpace>().in_r;
+  const size_t k = static_cast<size_t>(slot);
+  if (pool.size() <= k) pool.resize(k + 1);
+  auto& v = pool[k];
+  grow(e, v, std::max<size_t>(n, 1), "ww_prop3.in");
+  if (n > 0) {
+    grow(e, pin, n, pin_name);
+    std::memcpy(pin.data(), p, n * sizeof(float));
+    Kokkos::deep_copy(e, Kokkos::subview(v, std::make_pair(size_t{0}, n)),
+                      Kokkos::subview(pin, std::make_pair(size_t{0}, n)));
+  }
+  const Routine r = slot >= kKtp3Slot ? KTP3 : XYP3;
+  g_in_copies[r].fetch_add(1, std::memory_order_relaxed);
+  return v.data();
+}
+#endif
 
 /// Copies device array d of n elements back to caller array p, when stage() copied it.
 template <class E, class T>
@@ -382,11 +417,10 @@ float* stage_out(const E& e, int slot, float* p, size_t n) {
     (void)n;
     return p;
   } else {
-    (void)e;
     auto& pool = buffers<typename E::memory_space>().in_r;
     const size_t k = static_cast<size_t>(slot);
     if (pool.size() <= k) pool.resize(k + 1);
-    grow(pool[k], std::max<size_t>(n, 1), "ww_prop3.out");
+    grow(e, pool[k], std::max<size_t>(n, 1), "ww_prop3.out");
     return pool[k].data();
   }
 }
@@ -498,24 +532,25 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
 
   ww::timers::Region t_in("xyp3.h2d", fence);
   int slot = 0;
+  bool h2d_copied = false;
   Grid g{};
-  g.mapsf = stage(e, slot++, a.mapsf, 3 * nsea);
-  g.clats = stage(e, slot++, a.clats, nsea + 1);
-  g.sig = stage(e, slot++, a.sig, nk2);
-  g.ecos = stage(e, slot++, a.ecos, nspec + static_cast<size_t>(p.nth));
-  g.esin = stage(e, slot++, a.esin, nspec + static_cast<size_t>(p.nth));
-  g.dpdx = stage(e, slot++, a.dpdx, nxy);
-  g.dpdy = stage(e, slot++, a.dpdy, nxy);
-  g.dqdx = stage(e, slot++, a.dqdx, nxy);
-  g.dqdy = stage(e, slot++, a.dqdy, nxy);
-  g.gsqrt = stage(e, slot++, a.gsqrt, nxy);
-  g.atrnx = stage(e, slot++, a.atrnx, 3 * nxy);
-  g.atrny = stage(e, slot++, a.atrny, 3 * nxy);
-  g.mapx2 = stage(e, slot++, a.mapx2, nxy);
-  g.mapy2 = stage(e, slot++, a.mapy2, nxy);
-  g.mapaxy = stage(e, slot++, a.mapaxy, nxy);
-  g.mapcxy = stage(e, slot++, a.mapcxy, nsea);
-  g.maptrn = stage(e, slot++, a.maptrn, nxy);
+  g.mapsf = stage(e, slot++, a.mapsf, 3 * nsea, &h2d_copied);
+  g.clats = stage(e, slot++, a.clats, nsea + 1, &h2d_copied);
+  g.sig = stage(e, slot++, a.sig, nk2, &h2d_copied);
+  g.ecos = stage(e, slot++, a.ecos, nspec + static_cast<size_t>(p.nth), &h2d_copied);
+  g.esin = stage(e, slot++, a.esin, nspec + static_cast<size_t>(p.nth), &h2d_copied);
+  g.dpdx = stage(e, slot++, a.dpdx, nxy, &h2d_copied);
+  g.dpdy = stage(e, slot++, a.dpdy, nxy, &h2d_copied);
+  g.dqdx = stage(e, slot++, a.dqdx, nxy, &h2d_copied);
+  g.dqdy = stage(e, slot++, a.dqdy, nxy, &h2d_copied);
+  g.gsqrt = stage(e, slot++, a.gsqrt, nxy, &h2d_copied);
+  g.atrnx = stage(e, slot++, a.atrnx, 3 * nxy, &h2d_copied);
+  g.atrny = stage(e, slot++, a.atrny, 3 * nxy, &h2d_copied);
+  g.mapx2 = stage(e, slot++, a.mapx2, nxy, &h2d_copied);
+  g.mapy2 = stage(e, slot++, a.mapy2, nxy, &h2d_copied);
+  g.mapaxy = stage(e, slot++, a.mapaxy, nxy, &h2d_copied);
+  g.mapcxy = stage(e, slot++, a.mapcxy, nsea, &h2d_copied);
+  g.maptrn = stage(e, slot++, a.maptrn, nxy, &h2d_copied);
   g.nmx0 = imaps[0];
   g.nmx1 = imaps[1];
   g.nmx2 = imaps[2];
@@ -525,30 +560,33 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
   g.nact = imaps[6];
   g.ncent = imaps[7];
   Step s{};
-  s.cg = stage(e, slot++, a.cg, nk2 * (nsea + 1));
-  s.cx = stage(e, slot++, a.cx, nsea + 1);
-  s.cy = stage(e, slot++, a.cy, nsea + 1);
+  s.cg = stage(e, slot++, a.cg, nk2 * (nsea + 1), &h2d_copied);
+  s.cx = stage(e, slot++, a.cx, nsea + 1, &h2d_copied);
+  s.cy = stage(e, slot++, a.cy, nsea + 1, &h2d_copied);
   s.dsec_day = tscal[0];
   s.flbpi = flbpi != 0 ? 1 : 0;
   s.nbi = flbpi != 0 ? nbi : 0;
-  s.isbpi = stage(e, slot++, a.isbpi, nbis);
-  s.bbpi0 = stage(e, slot++, a.bbpi0, nbb);
-  s.bbpin = stage(e, slot++, a.bbpin, nbb);
+  s.isbpi = stage(e, slot++, a.isbpi, nbis, &h2d_copied);
+  s.bbpi0 = stage(e, slot++, a.bbpi0, nbb, &h2d_copied);
+  s.bbpin = stage(e, slot++, a.bbpin, nbb, &h2d_copied);
   s.dsec_bpi0 = flbpi != 0 ? tscal[1] : Real(0);
   s.dsec_bpin = flbpi != 0 ? tscal[2] : Real(0);
-  const int* const msta = stage(e, slot++, a.mapsta, nxy);
-  const int* const lst = stage(e, slot++, static_cast<const int*>(list.data()), list.size());
-  float* const vad =
-      a.dva != nullptr ? a.dva : stage(e, slot++, va, nspec * static_cast<size_t>(ncol));
+  const int* const msta = stage(e, slot++, a.mapsta, nxy, &h2d_copied);
+  const int* const lst =
+      stage(e, slot++, static_cast<const int*>(list.data()), list.size(), &h2d_copied);
+  float* const vad = a.dva != nullptr
+                         ? a.dva
+                         : stage(e, slot++, va, nspec * static_cast<size_t>(ncol), &h2d_copied);
   Cols col{vad, p.nspec, 0, 0, 0, nullptr, nullptr, nullptr};
   const size_t nbuf = static_cast<size_t>(a.nbuf);
   if (a.naproc > 0) {
     col.naproc = a.naproc;
     col.iaproc = a.iaproc;
     col.nsealm = a.nsealm;
-    col.poff = stage(e, slot++, a.poff, static_cast<size_t>(a.naproc));
+    col.poff = stage(e, slot++, a.poff, static_cast<size_t>(a.naproc), &h2d_copied);
     // Not const: the received values differ every step, so the shadow compare would only cost.
-    col.rbuf = a.device_mpi ? a.rbuf : stage(e, slot++, const_cast<float*>(a.rbuf), nbuf);
+    col.rbuf =
+        a.device_mpi ? a.rbuf : stage(e, slot++, const_cast<float*>(a.rbuf), nbuf, &h2d_copied);
     col.sbuf = a.device_mpi ? a.sbuf : stage_out(e, slot++, a.sbuf, nbuf);
     // W3MPIP zeroes SSTORE and W3SCAT writes ISEA <= NSEA only: the entries past NSEA stay 0.
     if (nbuf > 0)
@@ -565,8 +603,8 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
   const long long chunk = chunk_items(
       nlist, static_cast<long long>((nwr + nwi) * sizeof(Real)));
   auto& b = buffers<Mem>();
-  grow(b.work_r, nwr * static_cast<size_t>(chunk), "ww_prop3.xyp3_work_r");
-  grow(b.work_i, nwi * static_cast<size_t>(chunk), "ww_prop3.xyp3_work_i");
+  grow(e, b.work_r, nwr * static_cast<size_t>(chunk), "ww_prop3.xyp3_work_r");
+  grow(e, b.work_i, nwi * static_cast<size_t>(chunk), "ww_prop3.xyp3_work_i");
   Real* const wr0 = b.work_r.data();
   int* const wi0 = b.work_i.data();
   const int qoff = p.ny - 1;  // FIELD(i) -> [i + NY - 1]
@@ -615,9 +653,11 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
       Kokkos::parallel_for("ww_xyp3_team", pol, body);
       g_team_launches.fetch_add(1, std::memory_order_relaxed);
     } else {
+      using ItemPolicy = std::conditional_t<
+          Kokkos::SpaceAccessibility<E, Kokkos::HostSpace>::accessible,
+          Kokkos::RangePolicy<E, Kokkos::Schedule<Kokkos::Dynamic>>, Kokkos::RangePolicy<E>>;
       Kokkos::parallel_for(
-          "ww_xyp3_batch", Kokkos::RangePolicy<E, Kokkos::Schedule<Kokkos::Dynamic>>(e, 0, m),
-          KOKKOS_LAMBDA(const int i) {
+          "ww_xyp3_batch", ItemPolicy(e, 0, m), KOKKOS_LAMBDA(const int i) {
             const int isp = lst[k0 + i];
             Real* const field = wr0 + static_cast<size_t>(i) * nwr;
             // W3GATH, W3_SHRD: FIELD = 0., then FIELD(MAPSF(ISEA,3)) = VA(ISPEC,ISEA); under
@@ -645,13 +685,19 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
   }
 
   ww::timers::Region t_out("xyp3.d2h", fence);
+  const bool has_host_d2h = a.dva == nullptr || (a.naproc > 0 && !a.device_mpi);
   if (a.dva == nullptr) unstage(e, va, vad, nspec * static_cast<size_t>(ncol));
   if (a.naproc > 0 && !a.device_mpi) {
     unstage(e, a.sbuf, col.sbuf, nbuf);
     const double nb = static_cast<double>(nbuf * sizeof(float));
     ww::resident::exchange_moved(nb, nb);
   }
-  e.fence("ww_xyp3_batch");
+  // Fence only when host output was copied back, CUDA-aware MPI is about to read col.sbuf
+  // outside Kokkos stream e, or an H2D copy read from a host buffer (e.g. stack-local `list` or
+  // a Fortran array that may change after return). When VA stays resident (non-MPI) and every
+  // input hit its device shadow, stream e orders subsequent kernels directly with no host stall.
+  // (t_out.stop() fences when WW_KOKKOS_TIMERS=1.)
+  if (has_host_d2h || a.naproc > 0 || h2d_copied) e.fence("ww_xyp3_batch");
   t_out.stop();
   count(XYP3, nlist, launches);
   return int{WW_KOKKOS_OK};
@@ -699,18 +745,35 @@ int ktp3_batch(const E& e, bool fence, const Ktp3Args& a) {
   const int* const isd = stage(e, slot++, a.isea, static_cast<size_t>(npts));
   const float* const psd =
       stage(e, slot++, a.pscal, static_cast<size_t>(WW_KTP3_NPSCAL) * static_cast<size_t>(npts));
+  auto& b = buffers<Mem>();
   float* const vad =
       a.dva != nullptr ? a.dva : stage(e, slot++, a.va, nspec * static_cast<size_t>(ncol));
-  float* const cthd = stage(e, slot++, a.cflthmax, ncfl);
-  float* const ckd = stage(e, slot++, a.cflkmax, ncfl);
+  float* cthd = nullptr;
+  float* ckd = nullptr;
+#if defined(KOKKOS_ENABLE_CUDA)
+  if constexpr (std::is_same_v<E, Kokkos::Cuda>) {
+    cthd = stage_cuda_pinned(e, slot++, a.cflthmax, ncfl, b.pin_cflth, "ww_prop3.pin_cflth");
+    ckd = stage_cuda_pinned(e, slot++, a.cflkmax, ncfl, b.pin_cflk, "ww_prop3.pin_cflk");
+  } else
+#endif
+  {
+    cthd = stage(e, slot++, a.cflthmax, ncfl);
+    ckd = stage(e, slot++, a.cflkmax, ncfl);
+  }
   t_in.stop();
 
   const size_t nw = static_cast<size_t>(ktp3_work_reals(p.nk, p.nth));
   const long long chunk =
       chunk_items(npts, static_cast<long long>(nw * sizeof(Real)));
-  auto& b = buffers<Mem>();
-  grow(b.work_r, nw * static_cast<size_t>(chunk), "ww_prop3.ktp3_work");
+  grow(e, b.work_r, nw * static_cast<size_t>(chunk), "ww_prop3.ktp3_work");
   Real* const w0 = b.work_r.data();
+
+  // Dynamic on CPU OpenMP (work per point varies with refraction/wavenumber shifting and
+  // P/E-core speeds); static on CUDA to avoid dynamic work-stealing overhead. Each point i
+  // writes only its own VA(:,js) and CFL entries, so schedule order never changes a bit.
+  using KtpPolicy = std::conditional_t<
+      Kokkos::SpaceAccessibility<E, Kokkos::HostSpace>::accessible,
+      Kokkos::RangePolicy<E, Kokkos::Schedule<Kokkos::Dynamic>>, Kokkos::RangePolicy<E>>;
 
   long long launches = 0;
   for (long long n0 = 0; n0 < npts; n0 += chunk) {
@@ -718,7 +781,7 @@ int ktp3_batch(const E& e, bool fence, const Ktp3Args& a) {
     const int k0 = static_cast<int>(n0);
     ww::timers::Region t_k("ktp3.kernel", fence);
     Kokkos::parallel_for(
-        "ww_ktp3_batch", Kokkos::RangePolicy<E, Kokkos::Schedule<Kokkos::Dynamic>>(e, 0, m),
+        "ww_ktp3_batch", KtpPolicy(e, 0, m),
         KOKKOS_LAMBDA(const int i) {
           const int j = k0 + i;
           const int js = jsd[j];
@@ -740,10 +803,40 @@ int ktp3_batch(const E& e, bool fence, const Ktp3Args& a) {
   }
 
   ww::timers::Region t_out("ktp3.d2h", fence);
-  if (a.dva == nullptr) unstage(e, a.va, vad, nspec * static_cast<size_t>(ncol));
-  unstage(e, a.cflthmax, cthd, ncfl);
-  unstage(e, a.cflkmax, ckd, ncfl);
-  e.fence("ww_ktp3_batch");
+#if defined(KOKKOS_ENABLE_CUDA)
+  if constexpr (std::is_same_v<E, Kokkos::Cuda>) {
+    const size_t nva = nspec * static_cast<size_t>(ncol);
+    if (a.dva == nullptr && nva > 0) {
+      grow(e, b.pin_va, nva, "ww_prop3.pin_va");
+      Kokkos::deep_copy(
+          e, Kokkos::subview(b.pin_va, std::make_pair(size_t{0}, nva)),
+          Kokkos::View<const float*, Kokkos::LayoutLeft, Mem, Kokkos::MemoryTraits<Kokkos::Unmanaged>>(
+              vad, nva));
+    }
+    if (ncfl > 0) {
+      Kokkos::deep_copy(
+          e, Kokkos::subview(b.pin_cflth, std::make_pair(size_t{0}, ncfl)),
+          Kokkos::View<const float*, Kokkos::LayoutLeft, Mem, Kokkos::MemoryTraits<Kokkos::Unmanaged>>(
+              cthd, ncfl));
+      Kokkos::deep_copy(
+          e, Kokkos::subview(b.pin_cflk, std::make_pair(size_t{0}, ncfl)),
+          Kokkos::View<const float*, Kokkos::LayoutLeft, Mem, Kokkos::MemoryTraits<Kokkos::Unmanaged>>(
+              ckd, ncfl));
+    }
+    e.fence("ww_ktp3_batch");
+    if (a.dva == nullptr && nva > 0) std::memcpy(a.va, b.pin_va.data(), nva * sizeof(float));
+    if (ncfl > 0) {
+      std::memcpy(a.cflthmax, b.pin_cflth.data(), ncfl * sizeof(float));
+      std::memcpy(a.cflkmax, b.pin_cflk.data(), ncfl * sizeof(float));
+    }
+  } else
+#endif
+  {
+    if (a.dva == nullptr) unstage(e, a.va, vad, nspec * static_cast<size_t>(ncol));
+    unstage(e, a.cflthmax, cthd, ncfl);
+    unstage(e, a.cflkmax, ckd, ncfl);
+    e.fence("ww_ktp3_batch");
+  }
   t_out.stop();
   count(KTP3, static_cast<long long>(npts) * ntimes, launches);
   return int{WW_KOKKOS_OK};
@@ -1170,9 +1263,10 @@ int ww_xyp3_mpi_device_buffers(int capacity, void** send, void** recv) {
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "XYP3 device MPI buffer request is invalid");
   try {
     std::lock_guard<std::mutex> guard(g_mutex);
+    const Kokkos::DefaultExecutionSpace ex;
     auto& b = buffers<Kokkos::DefaultExecutionSpace::memory_space>();
-    grow(b.mpi_send, static_cast<size_t>(capacity), "xyp3.mpi.send");
-    grow(b.mpi_recv, static_cast<size_t>(capacity), "xyp3.mpi.recv");
+    grow(ex, b.mpi_send, static_cast<size_t>(capacity), "xyp3.mpi.send");
+    grow(ex, b.mpi_recv, static_cast<size_t>(capacity), "xyp3.mpi.recv");
     *send = b.mpi_send.data();
     *recv = b.mpi_recv.data();
     return WW_KOKKOS_OK;
