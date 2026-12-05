@@ -43,17 +43,17 @@ KOKKOS_INLINE_FUNCTION void mvec_powf(int n, const X& x, const Y& y, const Out& 
     _mm_store_ps(r, _ZGVbN4vv_powf(_mm_load_ps(a), _mm_load_ps(b)));
     for (int l = 0; l < 4; ++l) out(i + l, r[l]);
   }))
-  KOKKOS_IF_ON_DEVICE((for (; i + 4 <= n; ++i) out(i, dm::dev::mvec_powf(x(i), y(i)));))
+  KOKKOS_IF_ON_DEVICE((for (const int nvec = (n / 4) * 4; i < nvec; ++i) out(i, dm::dev::mvec_powf(x(i), y(i)));))
 #endif
   for (; i < n; ++i) out(i, dm::powf(x(i), y(i)));
 }
 
 /// Single-lane equivalent of mvec_powf(n, ...) for a device team loop parallelising across i:
-/// matches mvec_powf's exact per-lane dispatch (mvec_powf while i + 4 <= n, scalar powf for
-/// the last 3 lanes) so parallelising the loop changes no bit.
+/// matches mvec_powf's exact per-lane dispatch (mvec_powf while i < (n / 4) * 4, scalar powf for
+/// the last n mod 4 lanes) so parallelising the loop changes no bit.
 KOKKOS_INLINE_FUNCTION Real mvec_powf_lane(int i, int n, Real x, Real y) {
 #if defined(WW_ST4_HAVE_LIBMVEC)
-  KOKKOS_IF_ON_DEVICE((return (i + 4 <= n) ? dm::dev::mvec_powf(x, y) : dm::powf(x, y);))
+  KOKKOS_IF_ON_DEVICE((return (i < (n / 4) * 4) ? dm::dev::mvec_powf(x, y) : dm::powf(x, y);))
 #endif
   (void)i;
   (void)n;
@@ -71,7 +71,7 @@ KOKKOS_INLINE_FUNCTION void mvec_expf(int n, const X& x, const Out& out) {
     _mm_store_ps(r, _ZGVbN4v_expf(_mm_load_ps(a)));
     for (int l = 0; l < 4; ++l) out(i + l, r[l]);
   }))
-  KOKKOS_IF_ON_DEVICE((for (; i + 4 <= n; ++i) out(i, dm::dev::mvec_expf(x(i)));))
+  KOKKOS_IF_ON_DEVICE((for (const int nvec = (n / 4) * 4; i < nvec; ++i) out(i, dm::dev::mvec_expf(x(i)));))
 #endif
   for (; i < n; ++i) out(i, dm::expf(x(i)));
 }
