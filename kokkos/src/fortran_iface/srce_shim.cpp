@@ -175,6 +175,33 @@ int srce_lanes() {
   return lanes;
 }
 
+/// Requested CUDA threads per W3SRCE team: WW_KOKKOS_SRCE_TEAM_SIZE, 1 to 1024; unset or
+/// invalid leaves Kokkos on AUTO. This changes how independent work is assigned to a team, not
+/// the order of operations within a point.
+int srce_device_team_size() {
+  static const int size = [] {
+    const char* v = std::getenv("WW_KOKKOS_SRCE_TEAM_SIZE");
+    if (v == nullptr) return 0;
+    char* end = nullptr;
+    const long x = std::strtol(v, &end, 10);
+    if (end != v && *end == '\0' && x >= 1 && x <= 1024) return static_cast<int>(x);
+    std::fprintf(stderr,
+                 "ww_kokkos: WW_KOKKOS_SRCE_TEAM_SIZE='%s' ignored, using Kokkos AUTO\n", v);
+    return 0;
+  }();
+  return size;
+}
+
+template <class ExecSpace, class Policy>
+Policy srce_policy(int league_size) {
+  if constexpr (Kokkos::SpaceAccessibility<ExecSpace, Kokkos::HostSpace>::accessible) {
+    return Policy(league_size, Kokkos::AUTO);
+  } else {
+    const int team_size = srce_device_team_size();
+    return team_size == 0 ? Policy(league_size, Kokkos::AUTO) : Policy(league_size, team_size);
+  }
+}
+
 void print_count() {
   std::fprintf(stderr, "ww_kokkos: W3SRCE IC4 points: %lld\n", g_ic4_points.load());
   if (g_ic1_points.load() > 0)
@@ -188,6 +215,14 @@ void print_count() {
                Kokkos::SpaceAccessibility<Kokkos::DefaultExecutionSpace, Kokkos::HostSpace>::accessible
                    ? srce_lanes()
                    : 1);
+  if constexpr (!Kokkos::SpaceAccessibility<Kokkos::DefaultExecutionSpace,
+                                             Kokkos::HostSpace>::accessible) {
+    const int team_size = srce_device_team_size();
+    if (team_size == 0)
+      std::fprintf(stderr, "ww_kokkos: W3SRCE CUDA team size: AUTO\n");
+    else
+      std::fprintf(stderr, "ww_kokkos: W3SRCE CUDA team size: %d\n", team_size);
+  }
   long long nc = 0, bc = 0, ns = 0, bs = 0;
   for (int k = 0; k < kNumIn; ++k) {
     nc += g_in_copies[k].load();
@@ -533,7 +568,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
   using Policy = Kokkos::TeamPolicy<ExecSpace, Kokkos::Schedule<Kokkos::Dynamic>>;
   using Member = typename Policy::member_type;
   const size_t scratch = snl1::snl1_team_scratch_bytes<ExecSpace>(nc, nt);
-  Policy policy(n, Kokkos::AUTO);
+  Policy policy = srce_policy<ExecSpace, Policy>(n);
   const int level = scratch <= static_cast<size_t>(policy.scratch_size_max(0)) ? 0 : 1;
   if (scratch > static_cast<size_t>(policy.scratch_size_max(level)))
     throw std::runtime_error("ww_srce_batch: W3SNL1 needs " + std::to_string(scratch) +
@@ -709,7 +744,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           for (int l = 0; l < nl; ++l) store_scalars(i0 + l);
         });
       };
-      Policy lp(league, Kokkos::AUTO);
+      Policy lp = srce_policy<ExecSpace, Policy>(league);
       lp.set_scratch_size(level, Kokkos::PerTeam(scratch));
       lp.set_chunk_size(1);
       if (league > ex.concurrency())

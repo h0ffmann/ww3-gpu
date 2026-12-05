@@ -113,5 +113,6 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [Per-part execution evidence in MPI matrix rows](2026-12-05-mpi-part-execution-evidence.md) | #334, MPI-41 |
 | 2026-12-05 | [MPI case coverage manifest](2026-12-05-mpi-coverage-manifest.md) | #339 |
 | 2026-12-05 | [CUDA architecture preset outcomes](2026-12-05-cuda-architecture-presets.md) | #341, MPI-48 |
+| 2026-12-05 | [CUDA W3SRCE team-size tuning hook and device libm sweep](2026-12-05-cuda-srce-team-size.md) | #347, #350 |
 | 2026-12-05 | [MPI matrix summary metadata](2026-12-05-mpi-summary-metadata.md) | #330, MPI-42 |
 | 2026-12-05 | [Current interpretation of matrix execution evidence](2026-12-05-current-kokkos-execution-evidence.md) | #295, #334 |
