@@ -270,9 +270,13 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
   bool yfirst = (nint(static_cast<Real>(dttst) / dtg) % 2) == 0;
 
   // 1.b Initialize arrays (:944-957).
-  lp.par(0, nxy1, [&](int i) { vlcflx[i] = r0; });  // :944
-  lp.par(0, nxy1, [&](int i) { vlcfly[i] = r0; });  // :945
-  lp.par(0, nxy1, [&](int i) { cxtot[i] = r0; });   // :946
+  // :944-946. Same bounds and value, independent arrays; one team loop clears
+  // all three without changing any floating-point operation.
+  lp.par(0, nxy1, [&](int i) {
+    vlcflx[i] = r0;
+    vlcfly[i] = r0;
+    cxtot[i] = r0;
+  });
   lp.par(0, nxy, [&](int i) { cytot[i] = r0; });    // :947
   lp.par(1, nxy + 1, [&](int i) { mapstx[i + moff] = mapsta[i - 1]; });  // :949
   // The ghost columns, MAPSTX(1-2*NY:0) and (NX*NY+1:NX*NY+2*NY), outside :949's range.
