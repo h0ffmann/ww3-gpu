@@ -61,10 +61,13 @@ namespace xyp3_detail {
 KOKKOS_INLINE_FUNCTION Real minval_in_order(const Real* a, int n) {
   if (n <= 0) return Kokkos::finite_max_v<Real>;
   int i = 0;
-  while (i < n && !(a[i] <= Kokkos::infinity_v<Real>)) ++i;
+  while (i < n && !(ro_load(a + i) <= Kokkos::infinity_v<Real>)) ++i;
   if (i == n) return Kokkos::quiet_NaN_v<Real>;
-  Real limit = a[i];
-  for (++i; i < n; ++i) limit = (a[i] < limit) ? a[i] : limit;
+  Real limit = ro_load(a + i);
+  for (++i; i < n; ++i) {
+    const Real v = ro_load(a + i);
+    limit = (v < limit) ? v : limit;
+  }
   return limit;
 }
 
@@ -72,10 +75,13 @@ KOKKOS_INLINE_FUNCTION Real minval_in_order(const Real* a, int n) {
 KOKKOS_INLINE_FUNCTION Real maxval_in_order(const Real* a, int n) {
   if (n <= 0) return -Kokkos::finite_max_v<Real>;
   int i = 0;
-  while (i < n && !(a[i] >= -Kokkos::infinity_v<Real>)) ++i;
+  while (i < n && !(ro_load(a + i) >= -Kokkos::infinity_v<Real>)) ++i;
   if (i == n) return Kokkos::quiet_NaN_v<Real>;
-  Real limit = a[i];
-  for (++i; i < n; ++i) limit = (a[i] > limit) ? a[i] : limit;
+  Real limit = ro_load(a + i);
+  for (++i; i < n; ++i) {
+    const Real v = ro_load(a + i);
+    limit = (v > limit) ? v : limit;
+  }
   return limit;
 }
 
@@ -86,7 +92,7 @@ KOKKOS_INLINE_FUNCTION int isign(int a, int b) { return ((a ^ b) < 0) ? -a : a; 
 
 /// X(IY,IX) of a (NY,NX) grid array with lower bounds (1,1).
 KOKKOS_INLINE_FUNCTION Real grid2(const Real* x, int ny, int iy, int ix) {
-  return x[(ix - 1) * ny + iy - 1];
+  return ro_load(x + ((ix - 1) * ny + iy - 1));
 }
 
 /// One corner of the averaging stencil (:1004-1021 for the sum, :1035-1052 for
@@ -181,31 +187,23 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
   const int moff = 2 * ny - 1;     // MAPSTX(i) -> [i + moff]
   const int cgld = p.nk + 2;       // CG(IK,ISEA) -> cg[ISEA*cgld + IK]
 
-  // Work arrays, in the order xyp3_work_reals / xyp3_work_ints document.
-  Real* const rdi1 = wr;
-  Real* const rdi2 = rdi1 + nsea;
-  Real* const rdi3 = rdi2 + nsea;
-  Real* const rdi4 = rdi3 + nsea;
-  Real* const vlcflx = rdi4 + nsea;
-  Real* const vlcfly = vlcflx + nxy1;
-  Real* const cxtot = vlcfly + nxy1;
-  Real* const cytot = cxtot + nxy1;
-  Real* const aq = cytot + nxy;
-  Real* const fla = aq + nq;
-  int* const iixy1 = wi;
-  int* const iixy2 = iixy1 + nsea;
-  int* const iixy3 = iixy2 + nsea;
-  int* const iixy4 = iixy3 + nsea;
-  int* const mapstx = iixy4 + nsea;
+  // Work buffer offsets, matching xyp3_work_reals / xyp3_work_ints (the cxtot and cytot
+  // slots are left unused because section 2.a keeps cxt/cyt in registers). Computing sub-pointers
+  // locally from wr/wi avoids holding 15 64-bit pointers live across the whole kernel.
+  const int off_vlcflx = 4 * nsea;
+  const int off_vlcfly = off_vlcflx + nxy1;
+  const int off_aq = off_vlcflx + 3 * nxy1 + nxy;
+  const int off_fla = off_aq + nq;
+  const int off_mapstx = 4 * nsea;
 
   // 1.a Set constants (:878-931).
   const bool global = p.iclose != kIcloseNone;  // :878
   const int ith = 1 + (isp - 1) % p.nth;        // :879
   const int ik = 1 + (isp - 1) / p.nth;         // :880
-  const Real cg0 = kCg0Fac / g.sig[1];          // :882, 0.575*GRAV folded
-  const Real cga = kCg0Fac / g.sig[ik];         // :883
-  const Real ecosi = g.ecos[ith - 1];
-  const Real esini = g.esin[ith - 1];
+  const Real cg0 = kCg0Fac / ro_load(g.sig + 1);   // :882, 0.575*GRAV folded
+  const Real cga = kCg0Fac / ro_load(g.sig + ik);  // :883
+  const Real ecosi = ro_load(g.ecos + (ith - 1));
+  const Real esini = ro_load(g.esin + (ith - 1));
   const Real cgx = ecosi * cga;  // :884, emitted ECOS(ITH)*CGA; the same bits as CGA*ECOS
   const Real cgy = esini * cga;  // :885
   // :890 CGC = SQRT(CGX**2+CGY**2) is dead without MGP/MGG and the object has
@@ -269,33 +267,10 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
   const int dttst = fint(s.dsec_day);
   bool yfirst = (nint(static_cast<Real>(dttst) / dtg) % 2) == 0;
 
-  // 1.b Initialize arrays (:944-957).
-  // :944-946. Same bounds and value, independent arrays; one team loop clears
-  // all three without changing any floating-point operation.
-  lp.par(0, nxy1, [&](int i) {
-    vlcflx[i] = r0;
-    vlcfly[i] = r0;
-    cxtot[i] = r0;
-  });
-  lp.par(0, nxy, [&](int i) { cytot[i] = r0; });    // :947
-  lp.par(1, nxy + 1, [&](int i) { mapstx[i + moff] = mapsta[i - 1]; });  // :949
-  // The ghost columns, MAPSTX(1-2*NY:0) and (NX*NY+1:NX*NY+2*NY), outside :949's range.
-  if (global) {
-    // :952-953, two ghost columns each side copied from the far side.
-    lp.par(0, 2 * ny, [&](int j) {
-      mapstx[(1 - 2 * ny + j) + moff] = mapsta[(nx - 2) * ny + j];
-      mapstx[(nxy + 1 + j) + moff] = mapsta[j];
-    });
-  } else {
-    // :955-956.
-    lp.par(0, 2 * ny, [&](int j) {
-      mapstx[(1 - 2 * ny + j) + moff] = 0;
-      mapstx[(nxy + 1 + j) + moff] = 0;
-    });
-  }
-
-  // 1.c Pre-calculate interpolation info (:961-971). FGSE = 1 (:841) is
-  // folded away without MGG.
+  // 1.b Initialize arrays (:944-957) and 1.c Pre-calculate interpolation info (:961-1059).
+  // CXTOT and CYTOT are dead outside section 2.a (kept in registers below), so their zero-fills
+  // are skipped. VLCFLX, VLCFLY, MAPSTX interior, MAPSTX ghosts, and RDI1..4/IIXY1..4 write
+  // pairwise disjoint slices and share one team barrier at the end.
   Real fth = (p.wdth * p.dth) * dtloc;                             // :961
   Real fcg = ((p.wdcg * r05) * (p.xfr - (r1 / p.xfr))) * dtloc;  // :962, the paren is a node
   if (p.flagll != 0) {
@@ -310,11 +285,41 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
   const Real fcgx = ecosi * fcg;     // :970
   const Real fcgy = esini * fcg;     // :971
 
-  // :983-1059, the averaging stencil per sea point.
-  lp.par(1, nsea + 1, [&](int isea) {
-    const int ix = g.mapsf[isea - 1];
-    const int iy = g.mapsf[nsea + isea - 1];
-    const Real clat = g.clats[isea];
+  {
+    Real* const vlcflx = wr + off_vlcflx;
+    Real* const vlcfly = wr + off_vlcfly;
+    int* const mapstx = wi + off_mapstx;
+    lp.par_nobarrier(0, nxy, [&](int i) {
+      vlcflx[i] = r0;                            // :944
+      vlcfly[i] = r0;                            // :945
+      mapstx[i + 1 + moff] = ro_load(mapsta + i);  // :949
+    });
+    // Extension column NX*NY+1..(NX+1)*NY of VLCFLX and VLCFLY.
+    lp.par_nobarrier(0, ny, [&](int j) {
+      vlcflx[nxy + j] = r0;
+      vlcfly[nxy + j] = r0;
+    });
+    // The ghost columns, MAPSTX(1-2*NY:0) and (NX*NY+1:NX*NY+2*NY), outside :949's range.
+    if (global) {
+      // :952-953, two ghost columns each side copied from the far side.
+      lp.par_nobarrier(0, 2 * ny, [&](int j) {
+        mapstx[(1 - 2 * ny + j) + moff] = ro_load(mapsta + ((nx - 2) * ny + j));
+        mapstx[(nxy + 1 + j) + moff] = ro_load(mapsta + j);
+      });
+    } else {
+      // :955-956.
+      lp.par_nobarrier(0, 2 * ny, [&](int j) {
+        mapstx[(1 - 2 * ny + j) + moff] = 0;
+        mapstx[(nxy + 1 + j) + moff] = 0;
+      });
+    }
+  }
+
+  // :983-1059, the averaging stencil per sea point (disjoint from VLCFLX/Y and MAPSTX).
+  lp.par_nobarrier(1, nsea + 1, [&](int isea) {
+    const int ix = ro_load(g.mapsf + (isea - 1));
+    const int iy = ro_load(g.mapsf + (nsea + isea - 1));
+    const Real clat = ro_load(g.clats + isea);
     const Real dpdx = grid2(g.dpdx, ny, iy, ix);
     const Real dpdy = grid2(g.dpdy, ny, iy, ix);
     const Real dqdx = grid2(g.dqdx, ny, iy, ix);
@@ -329,40 +334,39 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
     const Real dxcgs = dpdx * tmpx + dpdy * tmpy;
     const Real dycgs = dqdx * tmpx + dqdy * tmpy;
     // :1001-1021, the "sum" corner.
-    corner(dxcgn + dxcgs, dycgn + dycgs, ny, iixy1[isea - 1], iixy2[isea - 1], rdi1[isea - 1],
-           rdi2[isea - 1]);
+    corner(dxcgn + dxcgs, dycgn + dycgs, ny, wi[isea - 1], wi[nsea + isea - 1], wr[isea - 1],
+           wr[nsea + isea - 1]);
     // :1031-1052, the "difference" corner.
-    corner(dxcgn - dxcgs, dycgn - dycgs, ny, iixy3[isea - 1], iixy4[isea - 1], rdi3[isea - 1],
-           rdi4[isea - 1]);
+    corner(dxcgn - dxcgs, dycgn - dycgs, ny, wi[2 * nsea + isea - 1], wi[3 * nsea + isea - 1],
+           wr[2 * nsea + isea - 1], wr[3 * nsea + isea - 1]);
   });
+  lp.barrier();
 
-  // 2.a Velocities (:1080-1137). CXTOT, CYTOT by cell IXY; CG, CX, CLATS by ISEA.
-  lp.par(1, nsea + 1, [&](int isea) {
-    const int ixy = g.mapsf[2 * nsea + isea - 1];
-    const Real cgi = s.cg[isea * cgld + ik];
-    const Real clat = g.clats[isea];
-    vq[ixy + qoff] = (vq[ixy + qoff] / cgi) * clat;  // :1082, divide then multiply
-    cxtot[ixy - 1] = (ecosi * cgi) / clat;            // :1083
-    cytot[ixy - 1] = esini * cgi;                     // :1084
-  });
-  if (p.flcur != 0) {
+  // 2.a Velocities (:1080-1137). MAPSF(:,3) is injective over ISEA = 1..NSEA and CXTOT/CYTOT
+  // are dead after :1136, so the three per-sea-point loops fuse into one with cxt/cyt in
+  // registers and identical IEEE-754 operation order.
+  {
+    Real* const vlcflx = wr + off_vlcflx;
+    Real* const vlcfly = wr + off_vlcfly;
     lp.par(1, nsea + 1, [&](int isea) {
-      const int ixy = g.mapsf[2 * nsea + isea - 1];
-      cxtot[ixy - 1] = cxtot[ixy - 1] + (s.cx[isea] / g.clats[isea]);  // :1111
-      cytot[ixy - 1] = cytot[ixy - 1] + s.cy[isea];                     // :1112
+      const int ix = ro_load(g.mapsf + (isea - 1));
+      const int iy = ro_load(g.mapsf + (nsea + isea - 1));
+      const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
+      const Real cgi = ro_load(s.cg + (isea * cgld + ik));
+      const Real clat = ro_load(g.clats + isea);
+      vq[ixy + qoff] = (vq[ixy + qoff] / cgi) * clat;  // :1082, divide then multiply
+      Real cxt = (ecosi * cgi) / clat;                 // :1083
+      Real cyt = esini * cgi;                          // :1084
+      if (p.flcur != 0) {
+        cxt = cxt + (ro_load(s.cx + isea) / clat);  // :1111
+        cyt = cyt + ro_load(s.cy + isea);           // :1112
+      }
+      const Real cp = cxt * grid2(g.dpdx, ny, iy, ix) + cyt * grid2(g.dpdy, ny, iy, ix);  // :1133
+      const Real cq = cxt * grid2(g.dqdx, ny, iy, ix) + cyt * grid2(g.dqdy, ny, iy, ix);  // :1134
+      vlcflx[ixy - 1] = dtrad * cp;  // :1135, emitted DTRAD*CP
+      vlcfly[ixy - 1] = dtrad * cq;  // :1136
     });
   }
-  lp.par(1, nsea + 1, [&](int isea) {
-    const int ix = g.mapsf[isea - 1];
-    const int iy = g.mapsf[nsea + isea - 1];
-    const int ixy = g.mapsf[2 * nsea + isea - 1];
-    const Real cxt = cxtot[ixy - 1];
-    const Real cyt = cytot[ixy - 1];
-    const Real cp = cxt * grid2(g.dpdx, ny, iy, ix) + cyt * grid2(g.dpdy, ny, iy, ix);  // :1133
-    const Real cq = cxt * grid2(g.dqdx, ny, iy, ix) + cyt * grid2(g.dqdy, ny, iy, ix);  // :1134
-    vlcflx[ixy - 1] = dtrad * cp;  // :1135, emitted DTRAD*CP
-    vlcfly[ixy - 1] = dtrad * cq;  // :1136
-  });
   // The extension column NX*NY+1..(NX+1)*NY of VLCFLX stays 0 until W3QCK3
   // with CLOSE copies column 1 into it (w3uqckmd.F90:1105); it then persists
   // across sub-steps, as here. VLCFLY's is never written.
@@ -374,13 +378,26 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
     // The two Fortran loops touch the same index in separate arrays: copy then clear each element
     // on its owning team thread. This keeps that element's read-before-write order and needs one
     // team barrier instead of two.
-    lp.par(0, nq, [&](int i) {
-      aq[i] = vq[i];
-      vq[i] = r0;
-    });
+    {
+      Real* const aq = wr + off_aq;
+      lp.par(0, nq, [&](int i) {
+        aq[i] = vq[i];
+        vq[i] = r0;
+      });
+    }
 
     // 3.a.1 and 3.a.2 on one thread, in source order (the store order is binding).
     lp.one([&]() {
+      const Real* const rdi1 = wr;
+      const Real* const rdi2 = wr + nsea;
+      const Real* const rdi3 = wr + 2 * nsea;
+      const Real* const rdi4 = wr + 3 * nsea;
+      const Real* const aq = wr + off_aq;
+      const int* const iixy1 = wi;
+      const int* const iixy2 = wi + nsea;
+      const int* const iixy3 = wi + 2 * nsea;
+      const int* const iixy4 = wi + 3 * nsea;
+      const int* const mapstx = wi + off_mapstx;
       // 3.a.1 Central points (:1154-1183): all eight neighbours sea, as W3MAP3
       // listed them, so the stencil scatters without a map test, into the ghost
       // columns too for a point on column 1 or NX (W3MAP3 wraps IX0/IX2 whether
@@ -388,12 +405,12 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
       // +4, -1, -2, -3, -4; targets can coincide, so each += reads the previous
       // store.
       for (int ip = 1; ip <= g.ncent; ++ip) {
-        const int isea = g.mapcxy[ip - 1];
-        const int ixy = g.mapsf[2 * nsea + isea - 1];
-        if (g.maptrn[ixy - 1] != 0) {
+        const int isea = ro_load(g.mapcxy + (ip - 1));
+        const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
+        if (ro_load(g.maptrn + (ixy - 1)) != 0) {
           vq[ixy + qoff] = aq[ixy + qoff];  // :1157-1158, averaging off next to an obstruction
         } else {
-          const Real cgi = s.cg[isea * cgld + ik];
+          const Real cgi = ro_load(s.cg + (isea * cgld + ik));
           const Real rd1 = rdi1[isea - 1];                   // :1160
           const Real rd2 = min_r(rdi2[isea - 1] * cgi, r1);  // :1161, minss %1.0,%x: x < 1 ? x : 1, NaN -> 1
           const Real rd3 = rdi3[isea - 1];                   // :1162
@@ -428,13 +445,13 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
       // goes back to the centre. Store order: centre, +1, -1, +2, -2, +3, -3,
       // +4, -4, different from the central loop's; both binding.
       for (int ip = g.ncent + 1; ip <= nsea; ++ip) {
-        const int isea = g.mapcxy[ip - 1];
-        const int ixy = g.mapsf[2 * nsea + isea - 1];
-        if (mapsta[ixy - 1] <= 0) continue;  // :1191, the dummy MAPSTA, not MAPSTX
-        if (g.maptrn[ixy - 1] != 0) {
+        const int isea = ro_load(g.mapcxy + (ip - 1));
+        const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
+        if (ro_load(mapsta + (ixy - 1)) <= 0) continue;  // :1191, the dummy MAPSTA, not MAPSTX
+        if (ro_load(g.maptrn + (ixy - 1)) != 0) {
           vq[ixy + qoff] = aq[ixy + qoff];  // :1192-1193
         } else {
-          const Real cgi = s.cg[isea * cgld + ik];
+          const Real cgi = ro_load(s.cg + (isea * cgld + ik));
           const Real rd1 = rdi1[isea - 1];                   // :1195
           const Real rd3 = rdi3[isea - 1];                   // :1196
           const Real rd2 = min_r(rdi2[isea - 1] * cgi, r1);  // :1197
@@ -503,9 +520,12 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
 
     // 3.a.3 Restore boundary data (:1280-1282): active boundary points keep
     // AQ through the averaging, still go through the sweeps.
-    lp.par(1, nxy + 1, [&](int ixy) {
-      if (mapsta[ixy - 1] == 2) vq[ixy + qoff] = aq[ixy + qoff];
-    });
+    {
+      const Real* const aq = wr + off_aq;
+      lp.par(1, nxy + 1, [&](int ixy) {
+        if (ro_load(mapsta + (ixy - 1)) == 2) vq[ixy + qoff] = aq[ixy + qoff];
+      });
+    }
 
     // 3.a.4 Global closure of the averaging (:1286-1291), IY in order: the
     // first right ghost column into column 1, the left one into column NX;
@@ -520,34 +540,38 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
 
     // 3.b Propagate. :1301-1306, VQ to straightened space.
     lp.par(1, nsea + 1, [&](int isea) {
-      const int ix = g.mapsf[isea - 1];
-      const int iy = g.mapsf[nsea + isea - 1];
-      const int ixy = g.mapsf[2 * nsea + isea - 1];
+      const int ix = ro_load(g.mapsf + (isea - 1));
+      const int iy = ro_load(g.mapsf + (nsea + isea - 1));
+      const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
       vq[ixy + qoff] = vq[ixy + qoff] * grid2(g.gsqrt, ny, iy, ix);
     });
     // :1312-1360, the two W3QCK3 sweeps of w3pro3md.F90:1315-1322 and
     // :1339-1346, VQ with its ghost columns shared between them. NDSE, NDST are
     // not read by W3QCK3 in this build and have no C++ counterpart.
-    if (yfirst) {
-      if (p.flcy != 0)
-        w3qck3_loops(lp, nx, ny, nx, ny, vlcfly, g.atrny, vq, false, 1, g.mapaxy, g.nact, g.mapy2,
-                     g.nmy0, g.nmy1, g.nmy2, fla);
-      if (p.flcx != 0)
-        w3qck3_loops(lp, nx, ny, nx, ny, vlcflx, g.atrnx, vq, global, ny, g.mapaxy, g.nact,
-                     g.mapx2, g.nmx0, g.nmx1, g.nmx2, fla);
-    } else {
-      if (p.flcx != 0)
-        w3qck3_loops(lp, nx, ny, nx, ny, vlcflx, g.atrnx, vq, global, ny, g.mapaxy, g.nact,
-                     g.mapx2, g.nmx0, g.nmx1, g.nmx2, fla);
-      if (p.flcy != 0)
-        w3qck3_loops(lp, nx, ny, nx, ny, vlcfly, g.atrny, vq, false, 1, g.mapaxy, g.nact, g.mapy2,
-                     g.nmy0, g.nmy1, g.nmy2, fla);
+    // Single call site inside a 2-pass loop keeps one inlined copy of w3qck3_loops
+    // (instead of four) for lower register pressure and I-cache footprint.
+    {
+      Real* const vlcflx = wr + off_vlcflx;
+      Real* const vlcfly = wr + off_vlcfly;
+      Real* const fla = wr + off_fla;
+#if defined(__CUDA_ARCH__)
+#pragma unroll 1
+#endif
+      for (int pass = 0; pass < 2; ++pass) {
+        const bool do_y = (pass == 0) ? yfirst : !yfirst;
+        if (do_y ? (p.flcy != 0) : (p.flcx != 0)) {
+          w3qck3_loops(lp, nx, ny, nx, ny, do_y ? vlcfly : vlcflx, do_y ? g.atrny : g.atrnx, vq,
+                       do_y ? false : global, do_y ? 1 : ny, g.mapaxy, g.nact,
+                       do_y ? g.mapy2 : g.mapx2, do_y ? g.nmy0 : g.nmx0, do_y ? g.nmy1 : g.nmx1,
+                       do_y ? g.nmy2 : g.nmx2, fla);
+        }
+      }
     }
     // :1368-1373, back to normal space.
     lp.par(1, nsea + 1, [&](int isea) {
-      const int ix = g.mapsf[isea - 1];
-      const int iy = g.mapsf[nsea + isea - 1];
-      const int ixy = g.mapsf[2 * nsea + isea - 1];
+      const int ix = ro_load(g.mapsf + (isea - 1));
+      const int iy = ro_load(g.mapsf + (nsea + isea - 1));
+      const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
       vq[ixy + qoff] = vq[ixy + qoff] / grid2(g.gsqrt, ny, iy, ix);
     });
 
@@ -569,11 +593,12 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
         // :1406-1414, in IBI order: a point listed twice takes the last write.
         // The paren wraps the sum; divide by CG, then multiply by CLATS.
         for (int ibi = 1; ibi <= s.nbi; ++ibi) {
-          const int ib = s.isbpi[ibi - 1];
-          const int ixy = g.mapsf[2 * nsea + ib - 1];
-          const Real b0 = s.bbpi0[ibi * p.nspec + isp - 1];
-          const Real bn = s.bbpin[ibi * p.nspec + isp - 1];
-          vq[ixy + qoff] = (((b0 * rd1) + (bn * rd2)) / s.cg[ib * cgld + ik]) * g.clats[ib];
+          const int ib = ro_load(s.isbpi + (ibi - 1));
+          const int ixy = ro_load(g.mapsf + (2 * nsea + ib - 1));
+          const Real b0 = ro_load(s.bbpi0 + (ibi * p.nspec + isp - 1));
+          const Real bn = ro_load(s.bbpin + (ibi * p.nspec + isp - 1));
+          vq[ixy + qoff] =
+              (((b0 * rd1) + (bn * rd2)) / ro_load(s.cg + (ib * cgld + ik))) * ro_load(g.clats + ib);
         }
       });
     }
@@ -584,9 +609,9 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
   // maxss %0,%x: x > 0 ? x : 0, so -0.0 and NaN become +0.0. Cells with
   // MAPSTA <= 0 keep what the sweeps left there (W3SCAT reads back MAPSTA /= 0).
   lp.par(1, nsea + 1, [&](int isea) {
-    const int ixy = g.mapsf[2 * nsea + isea - 1];
-    if (mapsta[ixy - 1] > 0) {
-      const Real x = (s.cg[isea * cgld + ik] / g.clats[isea]) * vq[ixy + qoff];
+    const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
+    if (ro_load(mapsta + (ixy - 1)) > 0) {
+      const Real x = (ro_load(s.cg + (isea * cgld + ik)) / ro_load(g.clats + isea)) * vq[ixy + qoff];
       vq[ixy + qoff] = max_r(x, r0);
     }
   });
