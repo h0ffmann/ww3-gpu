@@ -28,6 +28,9 @@
 #                     or a comma list of the parts of kokkos/src/fortran_iface/parts.d; the
 #                     selection is then WW3GPU_SWITCH_WORDS alone, and the Kokkos run must show
 #                     each part as <PART>=K in W3INIT's parts line
+#   WW3GPU_PROFILE     generic (the unchanged behavior above) or mpi-resident: use the full resident
+#                     preset, the lab source overlay, and MPI switch/grid guards for its supported
+#                     parts; unstructured and tripole grids are excluded.
 #   WW3GPU_SWITCH_WORDS words every selected switch has, !WORD for one it must not have; for
 #                     resident by default ST4;NL1;PR3;UQ;SHRD;!PDLIB;!MGP;!MGG (W3SRCE's Kokkos
 #                     path needs ST4 and NL1 and refuses PDLIB; W3XYP3 needs PR3, UQ and SHRD and
@@ -72,6 +75,8 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ww3gpu_common.cmake")
 
 set(WW3GPU_SELECTION serial CACHE STRING "Which matrix.base entries: serial, omp, mpi or all")
 set_property(CACHE WW3GPU_SELECTION PROPERTY STRINGS serial omp mpi all)
+set(WW3GPU_PROFILE generic CACHE STRING "Matrix profile: generic or mpi-resident")
+set_property(CACHE WW3GPU_PROFILE PROPERTY STRINGS generic mpi-resident)
 set(WW3GPU_ROUTINES SNL1 CACHE STRING "The routines the Kokkos run turns on: a list of WW3GPU_ALL_ROUTINES")
 set(WW3GPU_WW3 "${WW3GPU_ROOT}/WW3" CACHE PATH "The WW3 tree (h0ffmann/WW3, ww3-gpu/kokkos-pnt), read-only")
 set(WW3GPU_BACKEND openmp CACHE STRING "The Kokkos backend: openmp or cuda")
@@ -81,6 +86,17 @@ if(NOT WW3GPU_BACKEND MATCHES "^(openmp|cuda)$")
 endif()
 option(WW3GPU_STRICT "A test.comp difference fails the entry" ON)
 option(WW3GPU_OMP_NESTED "Export OMP_MAX_ACTIVE_LEVELS=2 for both runs of an entry" OFF)
+ww3gpu_matrix_profile(_profile_selection _profile_flags _profile_words _profile_lab "${WW3GPU_PROFILE}")
+if(_profile_selection MATCHES "^ERROR:")
+  message(FATAL_ERROR "WW3GPU_PROFILE: ${_profile_selection}")
+endif()
+if(NOT _profile_selection STREQUAL "")
+  set(WW3GPU_SELECTION "${_profile_selection}")
+  set(WW3GPU_ROUTINES SNL1)
+  set(WW3GPU_KOKKOS "${_profile_flags}")
+  set(WW3GPU_LAB_SWITCH "${_profile_lab}")
+  set(WW3GPU_SWITCH_WORDS "${_profile_words}")
+endif()
 cmake_host_system_information(RESULT _ncpu QUERY NUMBER_OF_LOGICAL_CORES)
 math(EXPR _nthr "${_ncpu} / 8")
 if(_nthr LESS 1)
@@ -188,9 +204,14 @@ if(NOT WW3GPU_WORDS STREQUAL "")
   string(REPLACE "!" "NOT" _w "${_w}")
   string(APPEND _phys "_${_w}")
 endif()
-set(WW3GPU_EXPECTED "${_expected_${_phys}_${WW3GPU_SELECTION}}")
+if(WW3GPU_PROFILE STREQUAL "mpi-resident")
+  # Updated from the self-test's current-pin switch and grid eligibility sweep.
+  set(WW3GPU_EXPECTED 82)
+else()
+  set(WW3GPU_EXPECTED "${_expected_${_phys}_${WW3GPU_SELECTION}}")
+endif()
 
-ww3gpu_select_entries(E "${_base}" "${WW3GPU_WW3}/regtests" "${WW3GPU_SELECTION}" "${WW3GPU_PHYSICS}" "${WW3GPU_WORDS}")
+ww3gpu_select_entries(E "${_base}" "${WW3GPU_WW3}/regtests" "${WW3GPU_SELECTION}" "${WW3GPU_PHYSICS}" "${WW3GPU_WORDS}" "${WW3GPU_PROFILE}")
 list(LENGTH E_TESTS _count)
 if(WW3GPU_KOKKOS STREQUAL "")
   set(_what "Kokkos ${WW3GPU_ROUTINES}")
@@ -204,7 +225,7 @@ set(_config "${CMAKE_CURRENT_BINARY_DIR}/ww3gpu_config.cmake")
 file(WRITE "${_config}" "# written by ${CMAKE_CURRENT_LIST_FILE}; reconfigure to change\n")
 foreach(kv
     "WW3GPU_ROOT;${WW3GPU_ROOT}" "WW3GPU_WW3;${WW3GPU_WW3}" "WW3GPU_DATA;${WW3GPU_DATA}"
-    "WW3GPU_SELECTION;${WW3GPU_SELECTION}" "WW3GPU_BACKEND;${WW3GPU_BACKEND}" "WW3GPU_ROUTINES;${WW3GPU_ROUTINES}" "WW3GPU_PHYSICS;${WW3GPU_PHYSICS}" "WW3GPU_KOKKOS;${WW3GPU_KOKKOS}" "WW3GPU_FLAGS;${WW3GPU_FLAGS}" "WW3GPU_WORDS;${WW3GPU_WORDS}" "WW3GPU_LAB_SWITCH;${WW3GPU_LAB_SWITCH}"
+    "WW3GPU_SELECTION;${WW3GPU_SELECTION}" "WW3GPU_PROFILE;${WW3GPU_PROFILE}" "WW3GPU_BACKEND;${WW3GPU_BACKEND}" "WW3GPU_ROUTINES;${WW3GPU_ROUTINES}" "WW3GPU_PHYSICS;${WW3GPU_PHYSICS}" "WW3GPU_KOKKOS;${WW3GPU_KOKKOS}" "WW3GPU_FLAGS;${WW3GPU_FLAGS}" "WW3GPU_WORDS;${WW3GPU_WORDS}" "WW3GPU_LAB_SWITCH;${WW3GPU_LAB_SWITCH}"
     "WW3GPU_ENV_PARTS;${WW3GPU_ENV_PARTS}" "WW3GPU_ENV_COUNTS;${WW3GPU_ENV_COUNTS}" "WW3GPU_STRICT;${WW3GPU_STRICT}" "WW3GPU_OMP_NESTED;${WW3GPU_OMP_NESTED}"
     "WW3GPU_OMP_THREADS;${WW3GPU_OMP_THREADS}" "WW3GPU_MPI_RANKS;${WW3GPU_MPI_RANKS}" "WW3GPU_CUDA_DEVICES;${WW3GPU_CUDA_DEVICES}" "WW3GPU_EXPECTED;${WW3GPU_EXPECTED}"
     "WW3GPU_OUT;${CMAKE_CURRENT_BINARY_DIR}" "WW3GPU_STAGE;${CMAKE_CURRENT_BINARY_DIR}/regtests"
