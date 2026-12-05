@@ -120,5 +120,20 @@ class Results(unittest.TestCase):
         r = results.from_perf(self.perf(self.PERF.replace("dirty\t\n", "dirty\tyes\n")))
         self.assertIn("uncommitted", r["commit_note"])
 
+    def test_a_metocean_perf_summary_labels_ww3_and_keeps_noaa_parity(self):
+        extra = ("perf_ref\tww3\nperf_ref_switch\tswitch_lab_mpi\n"
+                 "perf_ref_ranks\t24\nperf_ref_commit\t92e2cf6\n")
+        text = self.PERF.replace("baseline\tCPU, OpenMP, 32 threads",
+                                 "baseline\tCPU, MPI, 24 ranks (MetOcean WW3 7.14)") + extra
+        r = results.from_perf(self.perf(text))
+        self.assertIn("MetOcean WW3 7.14", r["routine"])
+        self.assertIn("WW3-metocean-7.14/", r["what"])
+        self.assertIn("switch_lab_mpi", r["what"])
+        self.assertEqual(r["perf_ref_commit"], "92e2cf6")
+        self.assertEqual(r["columns"][3][0], "--ww3 median / this median")
+        self.assertTrue(r["runs"][0]["backend"].startswith("--ww3, MetOcean WW3 7.14"))
+        self.assertIn("--ww3-noaa", r["regtest"])
+        self.assertEqual(results.problems(self.write(r, name=r["study"] + ".json")), [])
+
     def test_checked_in_tables_are_current(self):
         self.assertEqual(results.main(["check"]), 0)

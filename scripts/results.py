@@ -114,13 +114,28 @@ def from_perf(perf):
     m3, m1 = float(kv["ww3_median_s"]), float(kv["ww3gpu_median_s"])
     model = re.sub(r"\s*\(UUID:[^)]*\)", "", kv.get("gpu", "")).strip()  # never the card's UUID
     gpu = f" + {model}, driver {kv['driver']}" if model else ""
+    perf_ref = kv.get("perf_ref", "ww3-noaa")
+    if perf_ref == "ww3":
+        ref_switch = kv.get("perf_ref_switch", kv["switch"])
+        ref_label = "--ww3, MetOcean WW3 7.14"
+        ratio_hdr = "--ww3 median / this median"
+        routine = f"WW3 end to end (ww3_shel): MetOcean WW3 7.14 against ww3-gpu with {kv['parts']}"
+        what = (f"ww3_shel wall time, case {kv['case']}: --ww3 is MetOcean WW3 7.14 from "
+                f"WW3-metocean-7.14/ ({ref_switch}), --ww3-gpu is the fork ({kv['switch']}) with "
+                f"those parts on Kokkos {kv['backend']} and the rest in Fortran; {n} runs of each, "
+                f"alternated, every output byte-identical to run 1's")
+    else:
+        ref_label = "--ww3-noaa, pure NOAA WW3"
+        ratio_hdr = "--ww3-noaa median / this median"
+        routine = f"WW3 end to end (ww3_shel): pure NOAA WW3 against ww3-gpu with {kv['parts']}"
+        what = (f"ww3_shel wall time, case {kv['case']}, {kv['switch']}: --ww3-noaa is NOAA WW3 from WW3-noaa/, "
+                f"--ww3-gpu the fork with those parts on Kokkos {kv['backend']} and the rest in Fortran; "
+                f"{n} runs of each, alternated, every output byte-identical to run 1's")
     record = {
         "study": f"ww3-vs-ww3gpu-{kv['case']}-{kv['backend']}-{kv['date']}",
         "date": kv["date"],
-        "routine": f"WW3 end to end (ww3_shel): pure NOAA WW3 against ww3-gpu with {kv['parts']}",
-        "what": (f"ww3_shel wall time, case {kv['case']}, {kv['switch']}: --ww3-noaa is NOAA WW3 from WW3-noaa/, "
-                 f"--ww3-gpu the fork with those parts on Kokkos {kv['backend']} and the rest in Fortran; "
-                 f"{n} runs of each, alternated, every output byte-identical to run 1's"),
+        "routine": routine,
+        "what": what,
         "machine": (f"{kv['cpu']} ({kv['threads']} hardware threads){gpu}"
                     + (f"; {kv['omp_env']}" if kv.get("omp_env") else "")
                     + (f"; load average (1 min) {kv['load_1min']}, before and after the timed runs"
@@ -133,14 +148,16 @@ def from_perf(perf):
                     + ("; GPU: judged by tolerance, not bits (ADR-0014)" if kv["backend"] == "cuda" else "")),
         "statistic": f"median of {n} runs",
         "columns": [["build", "backend"], ["ww3_shel median (s)", "median_s"], ["runs (s)", "runs_s"],
-                    ["--ww3-noaa median / this median", "ratio"]],
+                    [ratio_hdr, "ratio"]],
         "runs": [
-            {"backend": f"--ww3-noaa, pure NOAA WW3 ({kv['baseline']})", "command": kv["command"],
+            {"backend": f"{ref_label} ({kv['baseline']})", "command": kv["command"],
              "median_s": m3, "runs_s": kv["ww3_s"], "ratio": "1.00x"},
             {"backend": f"--ww3-gpu, {kv['parts']} on {kv['backend']}", "command": kv["command"],
              "median_s": m1, "runs_s": kv["ww3gpu_s"], "ratio": f"{m3 / m1:.2f}x"},
         ],
     }
+    if kv.get("perf_ref_commit"):
+        record["perf_ref_commit"] = kv["perf_ref_commit"]
     if kv.get("dirty"):
         record["commit_note"] = "the tree had uncommitted changes when it ran; the commit is its parent"
     if not record["commit"]:
