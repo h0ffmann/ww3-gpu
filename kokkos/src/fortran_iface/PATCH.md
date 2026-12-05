@@ -1701,27 +1701,22 @@ runs exactly what it ran before.
   the barrier after each split loop. Before, the device ran 576 threads, at most 18 warps, so at
   most 18 of the 4090's multiprocessors had work.
 - **`WW_KOKKOS_SRCE_BATCH_MIB` unset** is 1024 MiB on a backend that reads host memory, as
-  before, and 128 MiB on a device ([`srce_shim.cpp`](srce_shim.cpp), `kBatchMibDefault`). At about
-  56 KB per point (`bench_small`, section 10) 128 MiB holds about 2 400 points, so a step of its
-  9 204 points runs in four launches instead of one. The reason is the display watchdog: the RTX
-  4090 here also drives the screen, and the driver ends a kernel that runs too long
-  (`cudaErrorLaunchTimeout`). The estimate, ⚠ (nothing ran on the GPU, and the watchdog's limit,
-  a few seconds on Linux with a display, was not measured here): on the CPU (OpenMP, 32 threads)
-  `srce.batch.kernel` took 18.6 s for 25 one-launch steps, 0.74 s per launch of 9 204 points, and
-  17.3 s for 100 launches at 128 MiB, 0.17 s per launch of about 2 300. A device launch of 2 300
-  points stays under 1 s as long as the GPU runs this kernel at no less than about a sixth of the
-  speed of the 32 CPU threads; at 1024 MiB it would need three quarters of it. The price: the
-  input shadows of section 14 are kept only when a step runs in one launch, so on the device the
-  per-step inputs (340 bytes per point at NK = 24: `BJSEA`, `BWN1`, `BCG1`, `BPIN`, `BPSC`,
-  `BWC`, `BTB`, `BTI`; 3.1 MB per step) are copied at every step again.
-  A machine whose GPU drives no display can set `WW_KOKKOS_SRCE_BATCH_MIB=1024`.
-- **`WW_KOKKOS_SRCE_TEAM_SIZE`** is a CUDA-only tuning input, 1 to 1024, read once. Unset or an
-  invalid value keeps `Kokkos::AUTO`. The selected value is printed with the W3SRCE counters.
-  `W3SRCE`'s team loops assign independent bins/points to threads; each bin's arithmetic remains
-  in its existing order (v, `srce_kernel.hpp` and `snl1_team.hpp`, read 2026-12-05). The override
-  does not change host execution. No CUDA timing has compared explicit sizes yet (⚠); leave
-  `AUTO` as the default until an owner-supervised, uninstrumented three-run profile identifies a
-  faster setting. Do not use the setting to claim parity or speed before WW3 regtests.
+  before, and 512 MiB on a device ([`srce_shim.cpp`](srce_shim.cpp), `kBatchMibDefault`). At about
+  50 KB per point (`bench_small`, section 10) 512 MiB holds all 9 204 points in one launch per
+  step instead of four (128 MiB was the earlier cap before team-parallel `W3SRCE` cut a full
+  step's device time to about 0.16 s on the RTX 4090, well below a display watchdog). Running a
+  step in one launch keeps the input shadows of section 14 valid across steps, avoiding repeated
+  H2D copies of unchanged `BJSEA`, `BWN1`, `BCG1`, `BWC`, `BTB` and `BTI` arrays.
+  A machine with a smaller GPU or stricter watchdog can set `WW_KOKKOS_SRCE_BATCH_MIB=128`.
+- **`WW_KOKKOS_SRCE_TEAM_SIZE`** is a CUDA-only tuning input, 1 to 1024, or `0` / `AUTO` for
+  `Kokkos::AUTO`, read once. Unset or an invalid value defaults to `64` (2 warps per team, up to
+  8 teams per SM on `sm_89` under `LaunchBounds<256, 2>`). The selected value is printed with the
+  W3SRCE counters. `W3SRCE`'s team loops assign independent bins/points to threads; each bin's
+  arithmetic remains in its existing order (v, `srce_kernel.hpp` and `snl1_team.hpp`, read
+  2026-12-05). The override does not change host execution. An owner-supervised RTX 4090
+  `--repeat 3` sweep on PR #374 measured `3.98 s` median at `64` and `4.00 s` at `128` against
+  `4.46 s` at `256` and `4.54 s` at `AUTO` (under high host load ⚠). Do not use the setting to
+  claim parity or speed before WW3 regtests.
 - **Chunks do not change the bits**: each team integrates its own point, and a chunk only
   changes which launch it is in (section 10, `WW_KOKKOS_SRCE_BATCH_MIB=64`, and below).
 
