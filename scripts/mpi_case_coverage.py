@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List MPI regtest command templates and their Kokkos selection metadata."""
+"""Summarize MPI command templates and guards in WW3 matrix.base (no WW3 run)."""
 import argparse
 import csv
 import io
@@ -8,43 +8,113 @@ import shlex
 import sys
 from pathlib import Path
 
-LINE = re.compile(r'''echo\s+["']\$rtst\s+(.+?)["']\s*>>\s*matrix\.body''')
+COMMAND = re.compile(r'''echo\s+["']\$rtst\s+(.+?)["']\s*>>\s*matrix\.body''')
+TEST = re.compile(r"\b(ww3_[a-zA-Z0-9_.]+|mww3_test_[0-9]+)\s*$")
+COND = re.compile(r'''\[\s*["']\$(\w+)["']\s*(=|!=)\s*['"]([^'"]+)['"]\s*\]''')
 
 
-def parse(text):
+def guards_before(text, line_no):
+    guards = []
+    for line in text.splitlines()[:line_no - 1]:
+        stripped = line.strip()
+        if stripped == "fi" or stripped.startswith("fi;"):
+            if guards:
+                guards.pop()
+        elif stripped == "else":
+            if guards:
+                guards[-1] = "UNRESOLVED(else branch)"
+        elif stripped.startswith("if "):
+            expr = stripped[3:].removesuffix("; then").removesuffix(";then").removesuffix("; then")
+            terms = COND.findall(expr)
+            residue = COND.sub("", expr).replace("&&", "").strip()
+            guards.append(" && ".join(f"{v}{op}{value}" for v, op, value in terms)
+                          if terms and not residue else "UNRESOLVED(" + expr + ")")
+    return guards
+
+
+def switch_inventory(root, test, switch, input_name="input"):
+    case = root / "WW3" / "regtests" / test
+    candidates = list((case / input_name).rglob("switch_" + switch))
+    if not candidates and input_name != "input":
+        candidates = list((case / "input").rglob("switch_" + switch))
+    if len(candidates) != 1:
+        return "", "switch file missing or ambiguous"
+    tokens = candidates[0].read_text(errors="replace").split()
+    return ";".join(sorted(set(tokens))), ""
+
+
+def part_metadata(root):
+    parts = {}
+    for path in (root / "kokkos/src/fortran_iface/parts.d").glob("*.txt"):
+        text = path.read_text()
+        opt = "opt-in" in " ".join(line for line in text.splitlines() if line.startswith("#"))
+        for part in re.findall(r"^PART\s+(\w+)", text, re.M):
+            parts[part] = "opt-in" if opt else "preset/all"
+    return parts
+
+
+def parse(text, root=None):
+    root = Path(root or ".")
+    metadata = part_metadata(root)
     rows = []
     for line_no, line in enumerate(text.splitlines(), 1):
-        match = LINE.search(line)
+        match = COMMAND.search(line)
         if not match:
             continue
-        try:
-            args = shlex.split(match.group(1))
-        except ValueError:
+        command = match.group(1)
+        test_match = TEST.search(command)
+        if not test_match:
             continue
-        switches, ranks, test = [], [], ""
-        i = 0
-        while i < len(args):
-            if args[i] == "-s" and i + 1 < len(args):
-                switches.append(args[i + 1]); i += 2
-            elif args[i] in ("-p", "-n", "-t") and i + 1 < len(args):
-                ranks.append(f"{args[i]} {args[i + 1]}"); i += 2
-            else:
-                if args[i] not in ("$ww3",):
-                    test = args[i]
-                i += 1
-        if not test:
-            continue
-        words = sorted(set(" ".join(switches).replace("_", " ").split()))
-        mpi = any("MPI" in s for s in switches) or "MPI" in words
-        rows.append({"line": str(line_no), "test": test,
-                     "switches": ";".join(switches), "switch_words": ";".join(words),
-                     "ranks": ";".join(ranks), "candidate_parts": "resident (static map; conditional)",
-                     "opt_in_flags": "WW3GPU_LAB_SWITCH; WW3GPU_OMP_NESTED (where applicable)",
-                     "excluded_reason": "" if mpi else "not an MPI switch template"})
+        test = test_match.group(1)
+        args = shlex.split(command)
+        switches, ranks, input_name = [], [], "input"
+        for i, arg in enumerate(args[:-1]):
+            if arg == "-s":
+                switches.append(args[i + 1])
+            elif arg == "-i":
+                input_name = args[i + 1]
+            elif arg in ("-p", "-n", "-t"):
+                ranks.append(f"{arg} {args[i + 1]}")
+        guards = guards_before(text, line_no)
+        switch_words, missing = [], []
+        for switch in switches:
+            words, error = switch_inventory(root, test, switch, input_name)
+            if words:
+                switch_words.extend(words.split(";"))
+            if error:
+                missing.append(f"{switch}: {error}")
+        words = sorted(set(switch_words))
+        mpi = bool(ranks) and ("DIST" in words or any("MPI" in s for s in switches))
+        guard_text = " AND ".join(guards) if guards else "unguarded"
+        unknown = any(g.startswith("UNRESOLVED") for g in guards)
+        state = "not-mpi" if not mpi else ("unknown-guard" if unknown else "conditional")
+        part_hits = []
+        for word, parts in {
+            "ST4": ["SDS4", "SIN4", "SPR4", "ST4_TABLES"],
+            "PR3": ["XYP3", "KTP3"],
+            "NL1": ["SRCE"],
+            "PDLIB": ["PDLIB"], "ULEV": ["ULEV"], "IC4": ["IC4"],
+            "FLX": ["FLX1", "FLX2", "FLX3", "FLX4", "FLX5", "FLX_TABLES"],
+        }.items():
+            if word in words:
+                part_hits.extend(parts)
+        if "MPI" in words or "DIST" in words:
+            part_hits.extend(["OUTG", "IOPE", "UPDV"])
+        candidates = sorted(set(part_hits))
+        optins = sorted(f"WW_KOKKOS_{p}" for p in candidates if metadata.get(p) == "opt-in")
+        flags = optins + (["WW3GPU_LAB_SWITCH"] if "ST4" in words else [])
+        if "OMPH" in words or "OMPG" in words:
+            flags.append("WW3GPU_OMP_NESTED")
+        exclusion = "; ".join(missing) if missing else ("not MPI rank command" if not mpi else "")
+        rows.append({"line": str(line_no), "test": test, "switches": ";".join(switches),
+                     "switch_words": ";".join(words), "ranks": ";".join(ranks),
+                     "guards": guard_text, "matrix_status": state,
+                     "candidate_parts": ";".join(candidates) or "none from recognized switch words",
+                     "opt_in_flags": ";".join(flags), "exclusion_or_unresolved": exclusion})
     return rows
 
 
-FIELDS = ("line", "test", "switches", "switch_words", "ranks", "candidate_parts", "opt_in_flags", "excluded_reason")
+FIELDS = ("line", "test", "switches", "switch_words", "ranks", "guards", "matrix_status", "candidate_parts", "opt_in_flags", "exclusion_or_unresolved")
 
 
 def render(rows):
@@ -54,15 +124,32 @@ def render(rows):
     return out.getvalue()
 
 
+def repo_root(path):
+    for parent in Path(path).resolve().parents:
+        if (parent / "kokkos").is_dir() and (parent / "WW3").is_dir():
+            return parent
+    raise ValueError(f"could not locate repository root from {path}")
+
+
 def self_test():
-    fixture = '''echo "$rtst -s PR1_MPI -s UQ -p $mpi -n $np $ww3 ww3_tp2.1" >> matrix.body
-echo "$rtst -s PR1 -w work $ww3 ww3_tp1.1" >> matrix.body
+    fixture = '''if [ "$dist" = 'y' ]
+then
+  if [ "$prop2D" = 'y' ]
+  then
+    echo "$rtst -s PR1_MPI -p $mpi -n $np $ww3 ww3_tp2.1" >> matrix.body
+  fi
+fi
+if [ "$feature" = 'y' ] && unsupported "$x"
+then
+  echo "$rtst -s PR1_MPI -p $mpi -n $np $ww3 ww3_tp2.2" >> matrix.body
+fi
 '''
-    rows = parse(fixture)
-    assert len(rows) == 2 and rows[0]["test"] == "ww3_tp2.1"
+    rows = parse(fixture, ".")
+    assert len(rows) == 2
+    assert rows[0]["guards"] == "dist=y AND prop2D=y" and rows[0]["matrix_status"] == "conditional"
+    assert rows[1]["matrix_status"] == "unknown-guard" and "UNRESOLVED" in rows[1]["guards"]
     assert rows[0]["ranks"] == "-p $mpi;-n $np"
-    assert not rows[0]["excluded_reason"] and rows[1]["excluded_reason"]
-    print("mpi_case_coverage self-test: PASS (2 miniature matrix rows)")
+    print("mpi_case_coverage self-test: PASS (nested and unresolved guards)")
 
 
 def main():
@@ -72,7 +159,7 @@ def main():
     args = parser.parse_args()
     if args.self_test:
         self_test(); return 0
-    rows = parse(args.matrix.read_text())
+    rows = parse(args.matrix.read_text(), repo_root(args.matrix))
     if not rows:
         parser.error(f"no matrix command templates found in {args.matrix}")
     sys.stdout.write(render(rows))
