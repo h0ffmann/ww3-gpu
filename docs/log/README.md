@@ -100,3 +100,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [MPI-07 audit: forcing and propagation writes to the resident spectrum](2026-12-04-mpi-audit-spectrum-writes.md) | #279, MPI plan |
 | 2026-12-04 | [MPI regtest cases mapped to Kokkos parts (configure and list only)](2026-12-04-mpi-cases-kokkos-parts.md) | #281, #42 |
 | 2026-12-04 | [Detecting a Kokkos path that never ran in the regtest matrix](2026-12-04-detect-kokkos-never-ran.md) | #295, #286 |
+| 2026-12-04 | [Static check of PDLIB implicit solver callback signatures across the Fortran and C++ boundary](2026-12-04-pdlib-callback-signatures.md) | #296 |
