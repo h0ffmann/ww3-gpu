@@ -58,11 +58,10 @@ result is claimed here (⚠).
 ## What it changes
 
 The owner can follow the sequence in `RUN_COMMAND_202611.md` after opening the
-validation phase. Before runtime work, integrate and review the open evidence
-PRs, including the per-part execution evidence, and integrate the coverage
-manifest. Keep `WW3/`
-read-only, retain strict byte comparison, and record each runtime result at its
-actual commit and machine.
+validation phase. Review the merged per-part execution evidence and case
+coverage manifest before runtime work. Keep `WW3/` read-only, retain strict
+byte comparison, and record each runtime result at its actual commit and
+machine.
 
 ## Update (2026-12-05)
 
@@ -72,3 +71,11 @@ merged to `main` (v, `git log origin/main --grep='pull request #349'`, checked
 [`2026-12-05-mpi-part-execution-evidence.md`](2026-12-05-mpi-part-execution-evidence.md).
 Its runtime evidence still requires the owner validation phase ⚠. The coverage
 manifest in draft PR #351 remains pending integration ⚠.
+
+## Update (2026-12-05)
+
+PR #351, which adds the generated case coverage manifest, also merged to
+`main` (v, `git log origin/main --grep='pull request #351'`, checked
+2026-12-05). The manifest is now available in the tree. Its rows still describe
+source command templates; runtime matrix selection remains unverified until
+the owner validation phase ⚠.
