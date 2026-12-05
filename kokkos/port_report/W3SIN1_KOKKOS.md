@@ -1,6 +1,8 @@
 # W3SIN1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) calls it at `w3srcemd.F90:1442` behind `WW_KOKKOS_SIN1` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) calls it at `w3srcemd.F90:1442` behind `WW_KOKKOS_SIN1` (default off); targeted CPU and CUDA replay passed (v).
+[The December wind-direction parity log](../../docs/log/2026-12-05-cuda-w3sin1-parity.md)
+records the switch, command and strict comparison. Broader ST1 matrix coverage is pending ⚠.
 
 The WAM cycle 3 wind input of the `ST1` source-term package (Snyder et al. 1981, Komen et al.
 1984), `D = SINC1 * SIG2 * MAX(0, USTAR*cos(theta - USDIR)*K/SIG2 - 0.035714)` and `S = D * A`,
@@ -37,9 +39,9 @@ a C++ unit under the `openmp-release` flags, 2026-10-16.
 - (v) `S = D*A` (`:389`) is an element-wise product. Both objects vectorise both loops (SSE 4-wide
   in the Fortran, AVX 8-wide in the C++), which cannot change a bit: no reduction, no FMA
   (`vfmadd` absent from the C++ object), one correctly rounded division per element.
-- ⚠ CUDA compiled (`sm_89`, `--fmad=false`, the point function inside a `Kokkos::parallel_for`),
-  never run. The SASS has `FFMA`, from CUDA's own `cosf`/`sinf` and its IEEE division sequence;
-  CUDA's `cosf`/`sinf` are not glibc's `sincosf` and bit parity on the GPU is not shown.
+- (v) The CUDA implementation now calls the shared glibc-compatible `sincosf` helper for
+  `USDIR`. The [December replay](../../docs/log/2026-12-05-cuda-w3sin1-parity.md) records
+  the strict comparison before and after that change.
 - (v) Fresh review 2026-10-16: no arithmetic defect. Recompiled `w3src1md.F90` from `build_st1`'s
   flags (disassembly identical to the CMake object) and a C++ unit under the `openmp-release` flags;
   compared per site the GIMPLE and assembly of the 4-wide and 2-wide vector bodies, the scalar tail and

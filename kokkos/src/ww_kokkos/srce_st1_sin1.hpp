@@ -9,6 +9,7 @@
 
 #include <Kokkos_Core.hpp>
 
+#include "libm_device.hpp"
 #include "real.hpp"
 #include "srce_params.hpp"
 
@@ -27,10 +28,9 @@ KOKKOS_INLINE_FUNCTION void w3sin1_point(const Real* a, const Real* k, Real usta
                                          const Real* sig2, const Real* ecos, const Real* esin) {
   const int nspec = p.nspec;
 
-  // :378-379. The object computes both with one sincosf call; glibc's sincosf returns the
-  // bits of cosf and sinf.
-  const Real cosu = Kokkos::cos(usdir);
-  const Real sinu = Kokkos::sin(usdir);
+  // :378-379. Match gfortran's combined sincosf, including its glibc bits on CUDA.
+  Real sinu, cosu;
+  dm::sincosf(usdir, sinu, cosu);
 
   // :383-387. 0.035714 is a default REAL literal; the object adds -0.035714f in the
   // vector body and subtracts 0.035714f in the scalar tail, the same bits. MAX(0., x) is
