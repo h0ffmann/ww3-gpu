@@ -106,4 +106,5 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Verification of CPU thread division among local MPI ranks](2026-12-04-verify-cpu-threads-mpi.md) | #299 |
 | 2026-12-04 | [Static check of `WW_KOKKOS_XYP3_DEVICE_MPI` visibility across both halves of a pair](2026-12-04-check-cuda-aware-flag.md) | #305 |
 | 2026-12-04 | [Verify coastal forcing inputs before MPI validation assignment](2026-12-04-verify-coastal-forcing-inputs.md) | #306, #281 |
-| 2026-12-05 | [A reusable check for MPI dependencies in installed Kokkos packages](2026-12-05-installed-kokkos-mpi-check.md) | #340 |
+| 2026-12-04 | [Build-only MPI sweep driver and initial CPU evidence](2026-12-04-mpi-build-only-sweep.md) | #335 |
+| 2026-12-05 | [MPI CPU and CUDA build-only sweeps completed: all switch variants linked](2026-12-04-mpi-build-only-sweep.md#completion-update-2026-12-05) | #335 |
