@@ -118,6 +118,7 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [W3XYP3 copies and clears with one team barrier, CUDA timing pending](2026-12-05-xyp3-copy-clear-fusion.md) | #348 |
 | 2026-12-05 | [MPI case coverage manifest](2026-12-05-mpi-coverage-manifest.md) | #339 |
 | 2026-12-05 | [CUDA architecture preset outcomes](2026-12-05-cuda-architecture-presets.md) | #341, MPI-48 |
+| 2026-12-05 | [H100 preset: current-pin configure and compile handoff](2026-12-05-h100-preset-handoff.md) | #301, MPI-26 |
 | 2026-12-05 | [Structured MPI CPU and CUDA executable build evidence](2026-12-05-structured-mpi-executables.md) | #277 |
 | 2026-12-05 | [CUDA W3SRCE team-size tuning hook and device libm sweep](2026-12-05-cuda-srce-team-size.md) | #347, #350 |
 | 2026-12-05 | [MPI matrix summary metadata](2026-12-05-mpi-summary-metadata.md) | #330, MPI-42 |
