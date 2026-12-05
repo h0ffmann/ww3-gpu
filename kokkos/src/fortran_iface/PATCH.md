@@ -3134,3 +3134,21 @@ and `DIST MPI`.
 
 **Not run** ⚠: runtime parity replays for `BT4`, `IC1`, and `IS1`, GPU execution, and the WW3
 regtest matrix (ADR-0016, ADR-0020).
+
+## 50. Bind the resident grid before multi-grid point-output sync, `ww3-gpu/m37-resident-mpi-outputs`
+
+At `30cd0999`, `WMWAVE` section 9.d can enter unified point output for grid
+`I` after `FLG_O1` skipped its normal `W3SETG(I)`. `VA` is already the
+pointer for grid `I`, but `IGRID` can still name the prior grid. The host
+sync then binds the wrong grid. The same block ran even when `NRQPO` was
+zero, although no `IRQPO1` request would read `VA`.
+
+The fork patch calls `W3SETG(I)` inside an `NRQPO /= 0` guard and before
+choosing the sync. `KOKKOS_IOPE` keeps its owned-column read; the fallback
+keeps its whole-grid read for active requests. The no-Kokkos path is
+unchanged. Fork commit `cd057c92` (`ww3-gpu/m37-resident-mpi-outputs`).
+(v) Build-only passed for `switch_lab_mpi`, resident, two configured ranks:
+`nix develop path:./picasso/labs/pratico#ww3 --command env WW3GPU_IN_SHELL=1
+WW3GPU_SWITCH=switch_lab_mpi WW3GPU_KOKKOS=resident WW3GPU_MPI_RANKS=2 bash
+scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only`. The model did not run.
+⚠ Runtime parity and transfer counts are pending the validation phase.
