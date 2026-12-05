@@ -380,6 +380,12 @@ fi
 if [ "$mode" = ww3-gpu ] && [ -n "${KOKKOS_NUM_THREADS:-}" ]; then
   echo "ww3-gpu: KOKKOS_NUM_THREADS acts on the Kokkos run only; unset it (OMP_NUM_THREADS sets both)" >&2; exit 64
 fi
+mpi_release() {
+  sed -nE 's/.*Open MPI[^0-9]*([0-9]+([.][0-9]+)*).*/\1/p' <<<"$1" | head -1
+}
+mpi_path_release() {
+  sed -nE 's#.*openmpi[-_]([0-9]+([.][0-9]+)*).*#\1#p' <<<"$1" | head -1
+}
 if [ "$mode" = self-test ]; then
   unset WW3GPU_MPI_RANKS WW3GPU_SWITCH WW3GPU_MPI_PREFIX CUDA_VISIBLE_DEVICES # the cases below set their own
   out="$("${BASH_SOURCE[0]}" --help 2>&1 || true)"
@@ -418,6 +424,40 @@ if [ "$mode" = self-test ]; then
     env ${bad%%--*} "${BASH_SOURCE[0]}" --${bad#*--} </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
     [ "$rc" = 64 ] || { echo "ww3-gpu: '$bad' gave exit $rc, not 64" >&2; exit 1; }
   done
+  mpi_test="$(mktemp -d)"
+  mkdir -p "$mpi_test/missing/bin" "$mpi_test/mismatch/bin"
+  mpi_out="$(WW3GPU_IN_SHELL=1 WW3GPU_MPI_RANKS=2 WW3=/nonexistent WW3GPU_SWITCH=switch_lab_mpi WW3GPU_MPI_PREFIX="$mpi_test/missing" \
+    "${BASH_SOURCE[0]}" --ww3 smoke --cpu --build-only 2>&1)" && rc=0 || rc=$?
+  [ "$rc" = 64 ] && grep -q "WW3GPU_MPI_PREFIX needs" <<<"$mpi_out" \
+    || { rm -rf -- "$mpi_test"; echo "ww3-gpu: accepted an MPI prefix with missing tools (exit $rc)" >&2; exit 1; }
+  cat > "$mpi_test/mismatch/bin/mpirun" <<'SH'
+#!/bin/sh
+[ "${1:-}" = --version ] && echo 'mpirun (Open MPI) 5.0.11'
+SH
+  cat > "$mpi_test/mismatch/bin/ompi_info" <<'SH'
+#!/bin/sh
+[ "${1:-}" = --version ] && echo 'Open MPI v5.0.11'
+SH
+  cat > "$mpi_test/mismatch/bin/mpicc" <<'SH'
+#!/bin/sh
+case "${1:-}" in
+  --showme:command) echo gcc ;;
+  --showme:libdirs) echo /fake/openmpi-4.1.6/lib ;;
+esac
+SH
+  cat > "$mpi_test/mismatch/bin/mpifort" <<'SH'
+#!/bin/sh
+case "${1:-}" in
+  --showme:command) echo gfortran ;;
+  --showme:libdirs) echo /fake/openmpi-4.1.6/lib ;;
+esac
+SH
+  chmod +x "$mpi_test/mismatch/bin/"*
+  mpi_out="$(WW3GPU_IN_SHELL=1 WW3GPU_MPI_RANKS=2 WW3=/nonexistent WW3GPU_SWITCH=switch_lab_mpi WW3GPU_MPI_PREFIX="$mpi_test/mismatch" \
+    "${BASH_SOURCE[0]}" --ww3 smoke --cpu --build-only 2>&1)" && rc=0 || rc=$?
+  [ "$rc" = 64 ] && grep -q "MPI toolchain mismatch" <<<"$mpi_out" \
+    || { rm -rf -- "$mpi_test"; echo "ww3-gpu: accepted mismatched MPI tools (exit $rc): $mpi_out" >&2; exit 1; }
+  rm -rf -- "$mpi_test"
   # run_model uses the MPI launcher for both halves of the pair.
   # shellcheck disable=SC2016
   grep -qF '"${flags[@]}" "${launch[@]}" "$bin/ww3_shel"' "${BASH_SOURCE[0]}" \
@@ -633,6 +673,7 @@ else
 fi
 mpi_prefix="${WW3GPU_MPI_PREFIX:-}"
 mpi_run=mpirun
+mpi_cc="" mpi_fc="" mpi_exec="" mpi_provenance=""
 if [ -n "$mpi_prefix" ]; then
   if [ -n "$pre" ] || ! grep -qw MPI "$switch_path" ||
      [ ! -x "$mpi_prefix/bin/mpirun" ] || [ ! -x "$mpi_prefix/bin/mpicc" ] ||
@@ -643,6 +684,39 @@ if [ -n "$mpi_prefix" ]; then
   mpi_prefix="$(cd "$mpi_prefix" && pwd -P)"
   export WW3GPU_MPI_PREFIX="$mpi_prefix"
   mpi_run="$mpi_prefix/bin/mpirun"
+fi
+if grep -qw MPI "$switch_path"; then
+  if [ -n "$mpi_prefix" ]; then
+    mpi_cc="$mpi_prefix/bin/mpicc" mpi_fc="$mpi_prefix/bin/mpifort" mpi_exec="$mpi_prefix/bin/mpirun" mpi_info="$mpi_prefix/bin/ompi_info"
+  else
+    mpi_cc="$(command -v mpicc || true)" mpi_fc="$(command -v mpifort || true)" mpi_exec="$(command -v mpirun || true)" mpi_info="$(command -v ompi_info || true)"
+  fi
+  if [ ! -x "$mpi_cc" ] || [ ! -x "$mpi_fc" ] || [ ! -x "$mpi_exec" ] || [ ! -x "$mpi_info" ]; then
+    echo "ww3-gpu: the MPI switch needs executable mpicc, mpifort, mpirun and ompi_info from one Open MPI installation" >&2
+    exit 64
+  fi
+  # Keep wrapper names: Open MPI's opal_wrapper selects C vs Fortran by argv[0].
+  mpi_run="$mpi_exec"
+  mpi_run_version="$("$mpi_exec" --version 2>&1 | sed -n '1p')"
+  mpi_info_version="$("$mpi_info" --version 2>&1 | sed -n '1p')"
+  mpi_version="$(mpi_release "$mpi_run_version")"
+  mpi_info_release="$(mpi_release "$mpi_info_version")"
+  mpi_cc_libdirs="$("$mpi_cc" --showme:libdirs 2>&1)" || { echo "ww3-gpu: cannot resolve the MPI libraries behind mpicc" >&2; exit 64; }
+  mpi_fc_libdirs="$("$mpi_fc" --showme:libdirs 2>&1)" || { echo "ww3-gpu: cannot resolve the MPI libraries behind mpifort" >&2; exit 64; }
+  mpi_cc_lib_release="$(mpi_path_release "$mpi_cc_libdirs")"
+  mpi_fc_lib_release="$(mpi_path_release "$mpi_fc_libdirs")"
+  if [ -z "$mpi_version" ] || [ "$mpi_version" != "$mpi_info_release" ] || [ -z "$mpi_cc_libdirs" ] || [ "$mpi_cc_libdirs" != "$mpi_fc_libdirs" ] ||
+     { [ -n "$mpi_cc_lib_release" ] && [ "$mpi_cc_lib_release" != "$mpi_version" ]; } ||
+     { [ -n "$mpi_fc_lib_release" ] && [ "$mpi_fc_lib_release" != "$mpi_version" ]; }; then
+    echo "ww3-gpu: MPI toolchain mismatch: mpirun='$mpi_run_version', ompi_info='$mpi_info_version', mpicc libs='$mpi_cc_libdirs', mpifort libs='$mpi_fc_libdirs'" >&2
+    exit 64
+  fi
+  mpi_cc_command="$("$mpi_cc" --showme:command 2>&1)" || { echo "ww3-gpu: cannot resolve the compiler behind mpicc" >&2; exit 64; }
+  mpi_fc_command="$("$mpi_fc" --showme:command 2>&1)" || { echo "ww3-gpu: cannot resolve the compiler behind mpifort" >&2; exit 64; }
+  mpi_provenance="$(printf 'MPIEXEC_EXECUTABLE=%s (%s)\nMPIEXEC_VERSION=%s\nOMPI_INFO=%s (%s)\nOMPI_INFO_VERSION=%s\nMPI_C_COMPILER=%s (%s)\nMPI_C_LIBDIRS=%s\nMPI_C_COMPILER_COMMAND=%s\nMPI_C_COMPILER_SHA256=%s\nMPI_Fortran_COMPILER=%s (%s)\nMPI_Fortran_LIBDIRS=%s\nMPI_Fortran_COMPILER_COMMAND=%s\nMPI_Fortran_COMPILER_SHA256=%s\nMPIEXEC_SHA256=%s' \
+    "$mpi_exec" "$(readlink -f "$mpi_exec")" "$mpi_run_version" "$mpi_info" "$(readlink -f "$mpi_info")" "$mpi_info_version" \
+    "$mpi_cc" "$(readlink -f "$mpi_cc")" "$mpi_cc_libdirs" "$mpi_cc_command" "$(sha256sum "$mpi_cc" | cut -d' ' -f1)" \
+    "$mpi_fc" "$(readlink -f "$mpi_fc")" "$mpi_fc_libdirs" "$mpi_fc_command" "$(sha256sum "$mpi_fc" | cut -d' ' -f1)" "$(sha256sum "$mpi_exec" | cut -d' ' -f1)")"
 fi
 launch=()
 mpi_cuda_devices=""
@@ -875,8 +949,10 @@ else
   # cache links the new libraries against the old glibc. Each build directory keeps the toolchain
   # it was configured with and is rebuilt from scratch when that changes.
   toolchain="$(readlink -f "$(command -v gfortran)") $(readlink -f "$(command -v c++)") ${CMAKE_PREFIX_PATH:-}"
-  fresh_for_toolchain() { # <dir under build/ or kokkos/build/> [MPI prefix]
-    local key="$toolchain${2:+ MPI=$2}"
+  fresh_for_toolchain() { # <dir under build/ or kokkos/build/> [MPI prefix] [resolved MPI toolchain]
+    local key="$toolchain"
+    [ -z "${2:-}" ] || key+=$'\nMPI_PREFIX='"$2"
+    [ -z "${3:-}" ] || key+=$'\n'"$3"
     if [ -d "$1" ] && [ "$(cat "$1/toolchain" 2>/dev/null)" != "$key" ]; then
       [[ "$1" == "$root/build/"* || "$1" == "$root/kokkos/build/"* ]] && rm -rf -- "$1"
     fi
@@ -909,7 +985,7 @@ else
     ww3-noaa) bdir="$root/build/ww3-noaa" ;;
     *) bdir="$root/build/ww3-gpu-$backend" ;;
   esac
-  fresh_for_toolchain "$bdir" "$mpi_prefix"
+  fresh_for_toolchain "$bdir" "$mpi_prefix" "$mpi_provenance"
   switch_file="$bdir/switch"
   # build/ww3 was built from WW3-noaa/ before --ww3 moved to MetOcean's WW3: a new source needs a fresh configure.
   if [ "$(cat "$bdir/source" 2>/dev/null)" != "$ww3" ]; then
@@ -935,8 +1011,8 @@ else
       # Kokkos' CUDA package wants the compiler it was built with.
       [ "$backend" = cuda ] && args+=(-DCMAKE_CXX_COMPILER=nvcc_wrapper)
     fi
-    if [ -n "$mpi_prefix" ]; then
-      args+=("-DMPI_C_COMPILER=$mpi_prefix/bin/mpicc" "-DMPI_Fortran_COMPILER=$mpi_prefix/bin/mpifort")
+    if [ -n "$mpi_cc" ]; then
+      args+=("-DMPI_C_COMPILER=$mpi_cc" "-DMPI_Fortran_COMPILER=$mpi_fc" "-DMPIEXEC_EXECUTABLE=$mpi_exec")
     fi
     # chaceon's reference is built with contraction off (chaceon/docker/Dockerfile.reference).
     [ -z "$chaceon_ref" ] || args+=(-DCMAKE_Fortran_FLAGS=-ffp-contract=off)
