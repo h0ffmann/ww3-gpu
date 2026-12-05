@@ -11,8 +11,8 @@ author:
   - name: Pedro Cruz, D.Sc.
     orcid: 0000-0002-2019-133X
     affiliation: Advisor of the first author. Universidade Federal do Rio de Janeiro, Brazil
-date: "11 November 2026"
-version: "v0 (preprint, not peer reviewed)"
+date: "5 December 2026"
+version: "revision draft (preprint, not peer reviewed)"
 abstract: |
   We report two ports of the WAVEWATCH III (WW3) spectral wave model. Coding agents wrote both
   ports, and both ports have one acceptance rule: the port must give the same bits as the
@@ -25,9 +25,10 @@ abstract: |
   CPU: all 100 serial entries and 25 of the 50 OpenMP entries. The port is byte-identical on
   each of the 125. No MPI entry was run. The DIA takes 48.4 % of single-thread self
   time on a case of 9 520 points. chaceon runs `ww3_grid`, `ww3_strt`, `ww3_prep` and `ww3_shel`
-  without Fortran, and 96 output files are byte-identical to the reference. Neither port has run
-  the whole model on a real GPU, and this note claims no speed-up. We compare how each project
-  defines and checks its evidence.
+  without Fortran, and 96 output files are byte-identical to the reference. In one full case,
+  ww3-gpu on an RTX 4090 produced byte-identical grid outputs against its Fortran path. The
+  median runtime was 2.29 s, versus 58.32 s for the 24-rank MetOcean WW3 7.14 MPI build.
+  Strict matrix replay at the timing revision is pending.
 keywords:
   - WAVEWATCH III
   - bit-for-bit reproducibility

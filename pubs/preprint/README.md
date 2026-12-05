@@ -55,6 +55,7 @@ language model (arXiv:2606.11356), as summarised in
 the NOAA progress record and ADR-0001 at `58167d7`,
 [h0ffmann/ww3-dia-gpu-v2](https://github.com/h0ffmann/ww3-dia-gpu-v2) at `32aa2ef`, and the Lean 4
 `ocean-waves` package in [h0ffmann/proof](https://github.com/h0ffmann/proof/tree/b863c15/ocean-waves)
-at `b863c15`, whose theorems are quoted from its README (v, read 2026-11-11). Nothing was run for
-it, and it claims no speed-up and no real-GPU run. The full paper on the discrete interaction
-approximation (DIA) port is a separate document, under review on its own branch.
+at `b863c15`, whose theorems are quoted from its README (v, read 2026-11-11). The December
+revision adds the case-specific end-to-end CUDA measurements and the limits of their output
+checks. [Timing record](../../docs/WW3_FULL_MODEL_TIMING_202612.md). The full paper on the
+discrete interaction approximation (DIA) port is under review on its own branch.

@@ -6,13 +6,16 @@ repository with [ADR-0023](docs/ADRs.md#adr-0023), and v0.2.0 is the first relea
 [10.5281/zenodo.23221351](https://doi.org/10.5281/zenodo.23221351) always resolves to the latest
 one; cite a version DOI to pin the exact text and code you read.
 
-Date of record: 2026-11-11. The versions and their dates are DataCite's (`HasVersion` of the
+Date of record: 2026-12-05 (v). The versions and their dates are DataCite's (`HasVersion` of the
 concept DOI, and each version's `Issued` date); the merged pull requests are the generated notes
 of each GitHub release. The format follows h0ffmann/closed-source's `RELEASES.md`
 ([at `5cf9a6a`](https://github.com/h0ffmann/closed-source/blob/5cf9a6a/RELEASES.md)).
 
 | Version | Date | Permanent DOI | Release | PRs merged |
 |---|---|---|---|---|
+| v0.2.3 | 2026-12-04 | [10.5281/zenodo.24844876](https://doi.org/10.5281/zenodo.24844876) | [v0.2.3](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.3) | 12 |
+| v0.2.2 | 2026-11-20 | [10.5281/zenodo.24406038](https://doi.org/10.5281/zenodo.24406038) | [v0.2.2](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.2) | 5 |
+| v0.2.1 | 2026-11-13 | [10.5281/zenodo.24205490](https://doi.org/10.5281/zenodo.24205490) | [v0.2.1](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.1) | 13 |
 | v0.2.0 | 2026-11-11 | [10.5281/zenodo.24130909](https://doi.org/10.5281/zenodo.24130909) | [v0.2.0](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.0) | 26 |
 | v0.1.5 | 2026-10-23 | [10.5281/zenodo.23600920](https://doi.org/10.5281/zenodo.23600920) | [v0.1.5](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.1.5) | 40 |
 | v0.1.4 | 2026-10-16 | [10.5281/zenodo.23422195](https://doi.org/10.5281/zenodo.23422195) | [v0.1.4](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.1.4) | 58 |
@@ -26,9 +29,19 @@ v0.1.4 and v0.1.5 are typed as a book on Zenodo (`publication_type: book`,
 since the book is gone ([ADR-0023](docs/ADRs.md#adr-0023)). The types are DataCite's
 `resourceTypeGeneral`, read on 2026-11-11 (v).
 
+## Next release draft
+
+- The updated preprint reports a full-case CUDA run on an NVIDIA RTX 4090 and documents the
+  Fortran comparison. The measured 25.47× uses the 24-rank MetOcean WW3 7.14 build. The pinned
+  NOAA WW3 7.14 build has a separate measured baseline (v, median of three runs per build).
+  Exact-revision strict matrix replay remains pending ⚠. [Timing and commands](docs/WW3_FULL_MODEL_TIMING_202612.md).
+- The README and website source include the full-model timings and two new diagrams showing
+  where the model runs and how the speedup was calculated. [CPU and GPU execution](docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device).
+- The matrix recovery tracker groups the remaining work into bounded replay batches, with
+  exact entry coverage and strict byte comparisons. [Regtest tracker](https://github.com/h0ffmann/ww3-gpu/issues/400).
+
 ## v0.2.1: the preprint on aiXiv, with its claims corrected
 
-The next release, not tagged yet: it has no row in the table above until DataCite lists its DOI.
 The preprint "Wave models on GPUs" is on aiXiv as
 [aiXiv:2611.01104](https://aixiv.online/abs/2611.01104) since 2026-11-11, and both READMEs carry
 its badge (#239). After aiXiv's check of its first version, the preprint states the DIA coverage

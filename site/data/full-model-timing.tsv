@@ -1,0 +1,5 @@
+build	median_s	speedup_vs_noaa	run_1_s	run_2_s	run_3_s
+NOAA WW3 7.14 (OpenMP)	27.75	1.00×	26.89	27.75	30.15
+MetOcean WW3 7.14 (MPI)	58.32	0.48×	58.11	59.61	58.32
+ww3-gpu (Kokkos OpenMP)	13.89	2.00×	13.47	15.52	13.89
+ww3-gpu (Kokkos CUDA)	2.29	12.12×	2.36	2.27	2.29
