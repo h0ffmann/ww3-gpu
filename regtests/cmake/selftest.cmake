@@ -2,7 +2,7 @@
 # on fixtures: the matrix.base selection (serial, omp, mpi, all), the run_cmake_test argument list
 # and the expansion of $mpi, $np, $nr, $nth and $(( )), has_ounf and opt_of, the row verdict, the
 # nccmp-tol parser, the summary header backend field, the ftp script's version, URL and cp lines,
-# and the data staging. With WW3/
+# data staging, and stage.cmake's switch-word filtering. With WW3/
 # checked out it also asserts the counts at the pin, 99 serial, 50 omp, 161 mpi and 310 in all, and
 # those of the resident preset (WW3GPU_KOKKOS), 7 serial, 0 omp, 0 mpi and 7 in all.
 # Runs nothing of WW3.
@@ -341,6 +341,87 @@ foreach(tag openmp cuda)
 endforeach()
 expect("${_verdicts_openmp}" "[];[test.comp: 3/9 files differ (WW3GPU_STRICT)]" "summary.cmake: strict verdicts on synthetic openmp rows")
 expect("${_verdicts_cuda}" "${_verdicts_openmp}" "summary.cmake: strict verdicts identical for openmp and cuda")
+
+# --- stage.cmake switch-word filter --------------------------------------------------------
+set(sww3 "${t}/stage_ww3")
+file(MAKE_DIRECTORY
+  "${sww3}/model/bin"
+  "${sww3}/regtests/bin"
+  "${sww3}/regtests/case_keep/input"
+  "${sww3}/regtests/case_drop/input")
+file(WRITE "${sww3}/model/bin/ww3_from_ftp.sh" "# empty fixture\n")
+set(sw_keep "F90 DIST MPI ST4 NL1\n")
+set(sw_drop "F90 DIST MPI PDLIB ST4 NL1\n")
+file(WRITE "${sww3}/regtests/case_keep/input/switch_KEEP" "${sw_keep}")
+file(WRITE "${sww3}/regtests/case_drop/input/switch_DROP" "${sw_drop}")
+file(WRITE "${sww3}/regtests/bin/matrix.base" [=[
+    echo "$rtst -s KEEP -w work_KEEP -p $mpi -n $np $ww3 case_keep" >> matrix.body
+    echo "$rtst -s DROP -w work_DROP -p $mpi -n $np $ww3 case_drop" >> matrix.body
+]=])
+file(GLOB_RECURSE stage_src_before RELATIVE "${sww3}" "${sww3}/*")
+list(SORT stage_src_before)
+
+# Filtered fresh stage: only case_keep matches ST4;NL1;!PDLIB; case_drop is excluded.
+set(sout_f "${t}/stage_out_filtered")
+set(scfg_f "${t}/stage_cfg_filtered.cmake")
+file(WRITE "${scfg_f}"
+  "set(WW3GPU_ROOT [==[${sww3}]==])\n"
+  "set(WW3GPU_WW3 [==[${sww3}]==])\n"
+  "set(WW3GPU_DATA [==[${t}/stage_nodata]==])\n"
+  "set(WW3GPU_SELECTION [==[mpi]==])\n"
+  "set(WW3GPU_PHYSICS [==[ANY]==])\n"
+  "set(WW3GPU_WORDS [==[ST4;NL1;!PDLIB]==])\n"
+  "set(WW3GPU_LAB_SWITCH [==[OFF]==])\n"
+  "set(WW3GPU_OUT [==[${sout_f}]==])\n"
+  "set(WW3GPU_STAGE [==[${sout_f}/regtests]==])\n")
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" "-DCONFIG=${scfg_f}" -P "${CMAKE_CURRENT_LIST_DIR}/stage.cmake"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT rc EQUAL 0)
+  fail("stage.cmake (filtered) failed (${rc}): ${out}${err}")
+endif()
+if(NOT EXISTS "${sout_f}/regtests/case_keep/input/switch_KEEP_KOKKOS")
+  fail("stage.cmake (filtered): expected case_keep/input/switch_KEEP_KOKKOS to be staged")
+endif()
+file(READ "${sout_f}/regtests/case_keep/input/switch_KEEP_KOKKOS" got_keep)
+expect("${got_keep}" "F90 DIST MPI ST4 NL1 KOKKOS\n" "stage.cmake (filtered): KOKKOS switch contents")
+if(EXISTS "${sout_f}/regtests/case_drop")
+  fail("stage.cmake (filtered): excluded case_drop was staged")
+endif()
+
+# Empty filter: current behavior kept (both MPI entries are staged).
+set(sout_e "${t}/stage_out_empty")
+set(scfg_e "${t}/stage_cfg_empty.cmake")
+file(WRITE "${scfg_e}"
+  "set(WW3GPU_ROOT [==[${sww3}]==])\n"
+  "set(WW3GPU_WW3 [==[${sww3}]==])\n"
+  "set(WW3GPU_DATA [==[${t}/stage_nodata]==])\n"
+  "set(WW3GPU_SELECTION [==[mpi]==])\n"
+  "set(WW3GPU_PHYSICS [==[NL1]==])\n"
+  "set(WW3GPU_WORDS [==[]==])\n"
+  "set(WW3GPU_LAB_SWITCH [==[OFF]==])\n"
+  "set(WW3GPU_OUT [==[${sout_e}]==])\n"
+  "set(WW3GPU_STAGE [==[${sout_e}/regtests]==])\n")
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" "-DCONFIG=${scfg_e}" -P "${CMAKE_CURRENT_LIST_DIR}/stage.cmake"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+if(NOT rc EQUAL 0)
+  fail("stage.cmake (empty filter) failed (${rc}): ${out}${err}")
+endif()
+if(NOT EXISTS "${sout_e}/regtests/case_keep/input/switch_KEEP_KOKKOS"
+   OR NOT EXISTS "${sout_e}/regtests/case_drop/input/switch_DROP_KOKKOS")
+  fail("stage.cmake (empty filter): expected both case_keep and case_drop KOKKOS switches to be staged")
+endif()
+file(READ "${sout_e}/regtests/case_drop/input/switch_DROP_KOKKOS" got_drop)
+expect("${got_drop}" "F90 DIST MPI PDLIB ST4 NL1 KOKKOS\n" "stage.cmake (empty filter): case_drop KOKKOS switch contents")
+
+# Fixture sources stayed read-only.
+file(GLOB_RECURSE stage_src_after RELATIVE "${sww3}" "${sww3}/*")
+list(SORT stage_src_after)
+expect("${stage_src_after}" "${stage_src_before}" "stage.cmake: fixture source tree unchanged")
+file(READ "${sww3}/regtests/case_keep/input/switch_KEEP" src_keep_after)
+file(READ "${sww3}/regtests/case_drop/input/switch_DROP" src_drop_after)
+expect("${src_keep_after}|${src_drop_after}" "${sw_keep}|${sw_drop}" "stage.cmake: fixture switch files unchanged")
 
 # --- the pin -------------------------------------------------------------------------------
 get_filename_component(ww3 "${CMAKE_CURRENT_LIST_DIR}/../../WW3" ABSOLUTE)
