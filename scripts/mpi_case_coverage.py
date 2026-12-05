@@ -6,6 +6,7 @@ import io
 import re
 import shlex
 import sys
+import tempfile
 from pathlib import Path
 
 COMMAND = re.compile(r'''echo\s+["']\$rtst\s+(.+?)["']\s*>>\s*matrix\.body''')
@@ -136,19 +137,33 @@ def self_test():
 then
   if [ "$prop2D" = 'y' ]
   then
-    echo "$rtst -s PR1_MPI -p $mpi -n $np $ww3 ww3_tp2.1" >> matrix.body
+    echo "$rtst -s ST4 -s PR3 -p $mpi -n $np $ww3 ww3_case" >> matrix.body
   fi
 fi
 if [ "$feature" = 'y' ] && unsupported "$x"
 then
-  echo "$rtst -s PR1_MPI -p $mpi -n $np $ww3 ww3_tp2.2" >> matrix.body
+  echo "$rtst -s MPI -p $mpi -n $np $ww3 ww3_case" >> matrix.body
 fi
 '''
-    rows = parse(fixture, ".")
+    with tempfile.TemporaryDirectory() as temp:
+        root = Path(temp)
+        switch = root / "WW3/regtests/ww3_case/input/switch_ST4"
+        switch.parent.mkdir(parents=True)
+        switch.write_text("DIST MPI ST4 NL1 PR3\n")
+        (root / "WW3/regtests/ww3_case/input/switch_PR3").write_text("PR3 UQ\n")
+        parts = root / "kokkos/src/fortran_iface/parts.d"
+        parts.mkdir(parents=True)
+        (parts / "st4.txt").write_text("# ST4 implementation; opt-in\nPART SDS4\n")
+        (parts / "prop3.txt").write_text("# Propagation implementation; opt-in\nPART XYP3\nPART KTP3\n")
+        rows = parse(fixture, root)
     assert len(rows) == 2
     assert rows[0]["guards"] == "dist=y AND prop2D=y" and rows[0]["matrix_status"] == "conditional"
     assert rows[1]["matrix_status"] == "unknown-guard" and "UNRESOLVED" in rows[1]["guards"]
     assert rows[0]["ranks"] == "-p $mpi;-n $np"
+    assert rows[0]["switch_words"] == "DIST;MPI;NL1;PR3;ST4;UQ"
+    assert rows[0]["candidate_parts"] == "IOPE;KTP3;OUTG;SDS4;SIN4;SPR4;SRCE;ST4_TABLES;UPDV;XYP3"
+    assert rows[0]["opt_in_flags"] == "WW_KOKKOS_KTP3;WW_KOKKOS_SDS4;WW_KOKKOS_XYP3;WW3GPU_LAB_SWITCH"
+    assert "MPI: switch file missing or ambiguous" in rows[1]["exclusion_or_unresolved"]
     print("mpi_case_coverage self-test: PASS (nested and unresolved guards)")
 
 
