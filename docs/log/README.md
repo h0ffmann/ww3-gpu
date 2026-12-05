@@ -108,4 +108,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Verify coastal forcing inputs before MPI validation assignment](2026-12-04-verify-coastal-forcing-inputs.md) | #306, #281 |
 | 2026-12-04 | [Build-only MPI sweep driver and initial CPU evidence](2026-12-04-mpi-build-only-sweep.md) | #335 |
 | 2026-12-05 | [MPI CPU and CUDA build-only sweeps completed: all switch variants linked](2026-12-04-mpi-build-only-sweep.md#completion-update-2026-12-05) | #335 |
-| 2026-12-05 | [W3XYP3 static league scheduling, unmeasured on CUDA](2026-12-05-xyp3-static-schedule.md) | #348 |
+| 2026-12-05 | [Per-part execution evidence in MPI matrix rows](2026-12-05-mpi-part-execution-evidence.md) | #334, MPI-41 |

@@ -218,6 +218,32 @@ ww3gpu_parts_line_check(m "  Kokkos parts (K Kokkos, F Fortran): SRCE=F (0 of 1 
 expect("${m}" "ALL" "parts line, all with none on Kokkos")
 ww3gpu_parts_line_check(m "no such line" "SRCE")
 expect("${m}" "line" "no parts line")
+# Per-part execution evidence uses repeated rank counters as a sum. A part can be built and
+# selected but have no calls; absent counters stay `missing`, not zero. The parts line is the
+# banner evidence and also shows a built but unselected part.
+set(_ev_parts "  Kokkos parts (K Kokkos, F Fortran): SRCE=K XYP3=K GATH=F (2 of 3 on Kokkos)")
+set(_ev_counts
+  "ww_kokkos: W3SRCE spectra computed: 4"
+  "ww_kokkos: W3SRCE spectra computed: 6"
+  "ww_kokkos: W3XYP3 spectra computed: 0")
+ww3gpu_part_execution(ev "SRCE;XYP3" "${_ev_parts}" "${_ev_counts}")
+expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=10,positive=yes;XYP3:built=yes,selected=yes,banner=yes,count=0,positive=no"
+  "part evidence: summed MPI counters and selected no-call routine")
+ww3gpu_part_execution(ev "SRCE" "${_ev_parts}" "${_ev_counts}")
+expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=10,positive=yes" "part evidence: built but unselected excluded")
+ww3gpu_part_execution(ev "SRCE;XYP3" "${_ev_parts}" __MISSING_LOG__)
+expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=missing,positive=missing;XYP3:built=yes,selected=yes,banner=yes,count=missing,positive=missing"
+  "part evidence: missing counters are not zero")
+ww3gpu_part_execution(ev "SRCE" "" "__MISSING_LOG__")
+expect("${ev}" "SRCE:built=unknown,selected=yes,banner=no,count=missing,positive=missing" "part evidence: no banner means build state is unknown")
+ww3gpu_port_banner_only(banner_only "2c2\n<   Kokkos parts (K Kokkos, F Fortran): SRCE=F\n---\n>   Kokkos parts (K Kokkos, F Fortran): SRCE=K")
+if(NOT banner_only)
+  fail("port_banner fixture: banner-only fort difference was not classified")
+endif()
+ww3gpu_port_banner_only(banner_only "2c2\n<   Kokkos parts (K Kokkos, F Fortran): SRCE=F\n---\n> model output")
+if(banner_only)
+  fail("port_banner fixture: a model line was incorrectly classified as a banner")
+endif()
 ww3gpu_select_entries(W "${t}/rt/bin/matrix.base" "${t}/rt" all ANY "ST4;NL1;!PDLIB")
 list(LENGTH W_TESTS nw)
 expect("${nw}" "11" "selection by the words ST4 NL1 !PDLIB (NL3, NL1X, FLX5 and PDLIB out)")
@@ -281,8 +307,8 @@ expect("${n}" "0" "stage_data for a test that needs no data")
 
 # --- summary.cmake: backend header, legacy default, synthetic rows (openmp vs cuda) --------
 file(MAKE_DIRECTORY "${t}/fake_root" "${t}/fake_ww3")
-set(_syn_r1 "1\ta\tK1\tyes\tyes\tyes\t0/9\tPASS\ths,fp\t10\t7\t-\t-s K1\n")
-set(_syn_r2 "2\tb\tK2\tyes\tyes\tyes\t3/9\tPASS\ths,fp\t12\t5\t0/9\t-s K2\n")
+set(_syn_r1 "1\ta\tK1\tyes\tyes\tyes\t0/9\tPASS\ths,fp\t10\t7\t-\t-\t-s K1\n")
+set(_syn_r2 "2\tb\tK2\tyes\tyes\tyes\t3/9\tPASS\ths,fp\t12\t5\t-\t0/9\t-s K2\n")
 foreach(case_spec "openmp;openmp;openmp" "cuda;cuda;cuda" "legacy;;openmp")
   list(GET case_spec 0 tag)
   list(GET case_spec 1 cfg_backend)
