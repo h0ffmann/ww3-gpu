@@ -37,6 +37,7 @@ jobs:
           bash scripts/runner.sh --self-test
           bash scripts/runner.sh check-workflows
           bash scripts/regtest_selected.sh --self-test
+          bash scripts/regtest_top10_cuda.sh --self-test
 
       - name: Figures have headers, reading cards and current renders
         run: python3 scripts/figures.py check
