@@ -343,6 +343,12 @@ ww3-gpu-matrix-selftest:
 regtest-selected jobs="5" cases="selected":
     bash scripts/regtest_selected.sh --jobs "$1" --cases "$2"
 
+# scripts/regtest_top10_cuda.sh, regtests/README.md "Top 10 expensive regtests on CUDA":
+# the 10 slowest serial ST4+NL1 matrix.base entries through ww3-gpu-matrix-cuda (supervised GPU).
+# Pass --list or --dry-run to preview, or a job count (default 1) and extra ctest args.
+regtest-top10-cuda *args:
+    bash scripts/regtest_top10_cuda.sh "$@"
+
 # scripts/runner.sh: pinned release, SHA-256 checked, token from gh at run time, systemd user unit.
 # Register this machine as the self-hosted runner of regtest-selected.yml (`--dry-run` to preview)
 runner-register *args:

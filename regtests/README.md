@@ -224,3 +224,34 @@ cannot see a workflow that a fork's pull request adds; the ephemeral registratio
 against that. The pattern comes from
 `marola-dev/marola-devkit` (`scripts/setup-runners.sh`, `scripts/gha-runner.sh`) and the
 self-hosted rule of `marola-dev/marola`.
+
+## Top 10 expensive regtests on CUDA
+
+`just regtest-top10-cuda [jobs] [--list] [--dry-run]` runs
+[`scripts/regtest_top10_cuda.sh`](../scripts/regtest_top10_cuda.sh). It selects the 10 slowest
+serial `ST4` + `NL1` entries of `WW3/regtests/bin/matrix.base` (at `WW3@30cd0999`), ranked by
+measured `wall_s` in
+[`docs/data/hoff_matrix_2026-10-15.tsv`](../docs/data/hoff_matrix_2026-10-15.tsv) (v; total CPU
+baseline 2 818 s on i9-14900):
+
+| # | CTest entry | CPU `wall_s` (s) | Options |
+|---:|---|---:|---|
+| 1 | `004:ww3_tp2.15:default` | 1 350 | `-w work_5km -g 5km` |
+| 2 | `022:ww3_ts3:ST4_PR1_FLD1` | 248 | `-s ST4_PR1_FLD1 -w work_ST4_FLD1` |
+| 3 | `008:ww3_ts1:ST4` | 196 | `-s ST4 -w work_ST4_T500 -g ST4_T500 -N` |
+| 4 | `001:ww3_tp2.6:ST4` | 187 | `-s ST4 -w work_ST4` |
+| 5 | `002:ww3_tp2.6:ST4_ASCII` | 183 | `-s ST4_ASCII -w work_ST4_ASCII` |
+| 6 | `025:ww3_ts3:ST4_PR2_UNO` | 143 | `-s ST4_PR2_UNO -w work_ST4_PR2_UNO` |
+| 7 | `027:ww3_ts3:ST4_PR3_UNO` | 142 | `-s ST4_PR3_UNO -w work_ST4_PR3_UNO` |
+| 8 | `023:ww3_ts3:ST4_PR1_FLD2` | 130 | `-s ST4_PR1_FLD2 -w work_ST4_FLD2` |
+| 9 | `021:ww3_ts3:ST4_PR1` | 124 | `-s ST4_PR1 -w work_ST4_PR1` |
+| 10 | `024:ww3_ts3:ST4_PR2_UQ` | 115 | `-s ST4_PR2_UQ -w work_ST4_PR2_UQ` |
+
+The command delegates to `just ww3-gpu-matrix-cuda <jobs> serial` (default `jobs=1` to avoid GPU
+contention on heavy entries) with `WW3GPU_KOKKOS=all`, `WW3GPU_SWITCH_WORDS="ST4;NL1"`, and
+`WW3GPU_LAB_SWITCH=ON`. Replacing the source-term words with `switch_lab_shrd`'s lets all 10
+entries run batched CUDA `W3SRCE`, while `WW3GPU_KOKKOS=all` enables every additional CUDA part
+each entry's grid and propagation scheme supports (`XYP3` and `KTP3` on `ww3_tp2.15`, `XYPUG` on
+unstructured `ww3_tp2.6`, and `OUTG`, `IOPE`, `UPDV`, `CPRT` across all 10). The recipe asks for
+terminal GPU supervision through `scripts/gpu_supervised.sh` and never sets
+`WW3GPU_GPU_CONFIRMED`. GPU execution of all 10 entries is pending owner supervision ⚠.
