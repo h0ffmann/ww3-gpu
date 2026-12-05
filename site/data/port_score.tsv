@@ -7,4 +7,4 @@ of the run time, regtested	48.6 %	14 of 1 023 routines	WW3's regtests ran with i
 of the lines of code, translated	29.34 %	77 268 of 263 375	Fortran lines of the translated routines, of every line in WW3's model/src, in 70 of 147 files
 of the lines of code, ported	9.11 %	23 995 of 263 375	Fortran lines of the ported routines, of every line in WW3's model/src, in 35 of 147 files
 of the lines of code, regtested	1.20 %	3 151 of 263 375	Fortran lines of the regtested routines, of every line in WW3's model/src, in 7 of 147 files
-lines of Kokkos C++	74 104	in 380 files	under kokkos/src: the port itself
+lines of Kokkos C++	74 515	in 380 files	under kokkos/src: the port itself

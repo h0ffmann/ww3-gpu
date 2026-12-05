@@ -57,8 +57,20 @@ KOKKOS_INLINE_FUNCTION void w3sbt1_point(const Params& p, const Real* sig, const
   for (int is = 0; is < nspec; ++is) s[is] = d[is] * a[is];  // :255
 }
 
-/// Team-parallel W3SBT1 for CUDA: computes cbeta[0..nk-1] in sh_cbeta and fills d/s coalesced
-/// across NSPEC. Exact same arithmetic as w3sbt1_point.
+namespace bt1_detail {
+template <class T>
+KOKKOS_INLINE_FUNCTION T ldg(const T* ptr) {
+#if defined(__CUDA_ARCH__)
+  return __ldg(ptr);
+#else
+  return *ptr;
+#endif
+}
+}  // namespace bt1_detail
+
+/// Team-parallel W3SBT1 for CUDA: deep-water fast path skips single/barrier and a[is] loads
+/// (exact match to w3sbt1_point :218-221); shallow-water path computes cbeta[0..nk-1] in parallel
+/// in sh_cbeta and fills d/s coalesced across NSPEC. Exact same arithmetic as w3sbt1_point.
 template <class TeamMember>
 KOKKOS_INLINE_FUNCTION void w3sbt1_team(const TeamMember& team, const Params& p, const Real* sig,
                                         const int* mapwn, const Real* a, const Real* cg,
@@ -68,17 +80,28 @@ KOKKOS_INLINE_FUNCTION void w3sbt1_team(const TeamMember& team, const Params& p,
   const int nth = p.nth;
   const int nspec = p.nspec;
 
-  Kokkos::single(Kokkos::PerTeam(team), [&]() {
-    if (depth * wn[0] > static_cast<Real>(6)) {
-      sh_nscut[0] = static_cast<Real>(0);
-      return;
+  if (depth * bt1_detail::ldg(wn) > static_cast<Real>(6)) {
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
+      d[is] = static_cast<Real>(0);
+      s[is] = static_cast<Real>(0);
+    });
+    team.team_barrier();
+    return;
+  }
+
+  const Real factor = p.sbtc1 / depth;
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int ik0) {
+    const Real w = bt1_detail::ldg(wn + ik0);
+    if (!(w * depth > static_cast<Real>(6.))) {
+      const Real x =
+          bt1_detail::ldg(cg + ik0) * w / bt1_detail::ldg(sig + ik0) - static_cast<Real>(0.5);
+      sh_cbeta[ik0] = factor * (x > static_cast<Real>(0.) ? x : static_cast<Real>(0.));
     }
-    const Real factor = p.sbtc1 / depth;
+  });
+  Kokkos::single(Kokkos::PerTeam(team), [&]() {
     int ik = 1;
     for (; ik <= nk; ++ik) {
-      if (wn[ik - 1] * depth > static_cast<Real>(6.)) break;
-      const Real x = cg[ik - 1] * wn[ik - 1] / sig[ik - 1] - static_cast<Real>(0.5);
-      sh_cbeta[ik - 1] = factor * (x > static_cast<Real>(0.) ? x : static_cast<Real>(0.));
+      if (bt1_detail::ldg(wn + (ik - 1)) * depth > static_cast<Real>(6.)) break;
     }
     sh_nscut[0] = static_cast<Real>((ik - 1) * nth);
   });
@@ -86,7 +109,7 @@ KOKKOS_INLINE_FUNCTION void w3sbt1_team(const TeamMember& team, const Params& p,
 
   const int nscut = static_cast<int>(sh_nscut[0]);
   Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
-    const Real di = (is < nscut) ? sh_cbeta[mapwn[is] - 1] : static_cast<Real>(0);
+    const Real di = (is < nscut) ? sh_cbeta[bt1_detail::ldg(mapwn + is) - 1] : static_cast<Real>(0);
     d[is] = di;
     s[is] = di * a[is];
   });
