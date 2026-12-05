@@ -104,6 +104,7 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Trace GPU device IDs after the single-run launcher masks each rank](2026-12-04-trace-gpu-device-ids.md) | #297 |
 | 2026-12-04 | [Map explicit MPI part flags across the runner and regtest matrix](2026-12-04-map-mpi-part-flags.md) | #298 |
 | 2026-12-04 | [Verification of CPU thread division among local MPI ranks](2026-12-04-verify-cpu-threads-mpi.md) | #299 |
+| 2026-12-05 | [MPI CPU and CUDA validation handoff](2026-12-05-mpi-validation-handoff.md) | #331 |
 | 2026-12-04 | [Static check of `WW_KOKKOS_XYP3_DEVICE_MPI` visibility across both halves of a pair](2026-12-04-check-cuda-aware-flag.md) | #305 |
 | 2026-12-04 | [Verify coastal forcing inputs before MPI validation assignment](2026-12-04-verify-coastal-forcing-inputs.md) | #306, #281 |
 | 2026-12-04 | [Build-only MPI sweep driver and initial CPU evidence](2026-12-04-mpi-build-only-sweep.md) | #335 |
