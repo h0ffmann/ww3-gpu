@@ -776,6 +776,10 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
   const int nk = x.nk;
   const int nth = x.nth;
   const int nspec = x.nspec;
+  // Level-0 on-chip shared memory buffer (nw.ue, length >= max(nspecy+nth, nspec+4*nk,
+  // 2*nth+40, 2*nth+nk)) reused across all non-DIA routines; DIA owns nw.ue/con (L0) and
+  // nw.sa1..da2m (L1) exclusively during x.dia().
+  Real* const sh = nw.ue;
 
   // 1. Initialisation (:869-1179).
   Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
@@ -852,16 +856,16 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
   if (in.it != 0) {
     st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
                      x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                     st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, nw.sa1);
+                     st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, sh);
     if (x.sintail4 > static_cast<Real>(0.5))
       st4::w3sin4_team<kStandardLab>(team, q, f, x.spec, x.cg1, x.wn2, in.u10abs, o.ustar, st.drat,
                                      in.as, in.u10dir, st.z0, st.cd, o.tauwx, o.tauwy, st.tauwax,
-                                     st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, nw.sa1,
-                                     nw.sa2, nw.da1c, nw.da1p, nw.da1m);
+                                     st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, sh,
+                                     sh + nth, sh + 2 * nth, sh + 2 * nth + 16, sh + 2 * nth + 28);
   }
   st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
                    x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                   st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, nw.sa1);
+                   st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, sh);
   Kokkos::single(Kokkos::PerTeam(team), [&]() {
     o.tws = static_cast<Real>(1.) / st.fmeanws;
     st.fage = 0;
@@ -876,15 +880,15 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
   while (true) {
     Kokkos::single(Kokkos::PerTeam(team), [&]() { st.nsteps = st.nsteps + 1; });
     if (p.ln1) {
-      w3sln1_team(team, p, g.sig, g.ecos, g.esin, wn1, st.fhigh, o.ustar, in.u10dir, x.vsln,
-                  nw.sa1, nw.sa2, nw.da1c);
+      w3sln1_team(team, p, g.sig, g.ecos, g.esin, wn1, st.fhigh, o.ustar, in.u10dir, x.vsln, sh,
+                  sh + nth, sh + 2 * nth);
     } else {
       team.team_barrier();
     }
     st4::w3sin4_team<kStandardLab>(team, q, f, x.spec, x.cg1, x.wn2, in.u10abs, o.ustar, st.drat,
                                    in.as, in.u10dir, st.z0, st.cd, o.tauwx, o.tauwy, st.tauwax,
-                                   st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, nw.sa1,
-                                   nw.sa2, nw.da1c, nw.da1p, nw.da1m);
+                                   st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, sh,
+                                   sh + nth, sh + 2 * nth, sh + 2 * nth + 16, sh + 2 * nth + 28);
 
     // DIA (:1259-1263): owns nw for the duration of snl1_team.
     x.dia(team, nc, nt, nsig, nw);
@@ -898,12 +902,12 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
       }
     }
 
-    // W3SDS4 (:1303).
-    st4::w3sds4_team<kStandardLab>(team, q, f, x.sds4_args(), x.sds4_work(), nw.sa1, nw.sa2,
-                                   nw.da1c, nw.da1p, nw.da1m);
+    // W3SDS4 (:1303): keeps sh_c1..sh_bth0 and sh_brlambda in level-0 shared memory.
+    st4::w3sds4_team<kStandardLab>(team, q, f, x.sds4_args(), x.sds4_work(), sh, sh + nk,
+                                   sh + 2 * nk, sh + 3 * nk, sh + 4 * nk);
 
     // W3SDB1 (:1321).
-    w3sdb1_team(team, p, spec, st.depth, st.emean, st.fmean, o.wnmean, x.vsdb, x.vddb, nw.da1c);
+    w3sdb1_team(team, p, spec, st.depth, st.emean, st.fmean, o.wnmean, x.vsdb, x.vddb, sh);
 
     // W3SBT1 / W3SBT4 (:1339 / :1686).
     if constexpr (!kStandardLab) {
@@ -915,12 +919,11 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
         });
         team.team_barrier();
       } else {
-        w3sbt1_team(team, p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, x.vsbt, x.vdbt, nw.sa1,
-                    nw.da1c);
+        w3sbt1_team(team, p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, x.vsbt, x.vdbt, sh,
+                    sh + nk);
       }
     } else {
-      w3sbt1_team(team, p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, x.vsbt, x.vdbt, nw.sa1,
-                  nw.da1c);
+      w3sbt1_team(team, p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, x.vsbt, x.vdbt, sh, sh + nk);
     }
 
     // Optional ice source / scattering (:1732).
@@ -942,13 +945,13 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
                                  p.facti2));
       st.nkh1 = mni(nk, st.nkh + 1);
       st.nspech = st.nkh1 * nth;
-      nw.da1c[0] = mn(p.dtmax, in.dtg - st.dttot);
-      nw.da1c[1] = mx(x.dam[nspec - 1], p.xflt * st.amax);
+      sh[nspec + 0] = mn(p.dtmax, in.dtg - st.dttot);
+      sh[nspec + 1] = mx(x.dam[nspec - 1], p.xflt * st.amax);
     });
     team.team_barrier();
 
     const int nspech = st.nspech;
-    const Real afilt = nw.da1c[1];
+    const Real afilt = sh[nspec + 1];
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspech), [&](const int is) {
       if (in.inflags24) {
         x.vsnl[is] = st.icescalenl * x.vsnl[is];
@@ -982,14 +985,14 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
       const Real damax = mn(mx(p.xrel * x.specinit[is], afilt), x.dam[is]);
       const Real afac =
           static_cast<Real>(1.) / mx(Kokkos::abs(vsi / damax), static_cast<Real>(1.E-10));
-      nw.sa1[is] = afac / mx(mn(vdi, static_cast<Real>(0.)) * afac + static_cast<Real>(1.),
-                             static_cast<Real>(1.E-10));
+      sh[is] = afac / mx(mn(vdi, static_cast<Real>(0.)) * afac + static_cast<Real>(1.),
+                         static_cast<Real>(1.E-10));
     });
     team.team_barrier();
 
     Kokkos::single(Kokkos::PerTeam(team), [&]() {
-      Real dt = nw.da1c[0];
-      for (int is = 0; is < nspech; ++is) dt = mn(dt, nw.sa1[is]);
+      Real dt = sh[nspec + 0];
+      for (int is = 0; is < nspech; ++is) dt = mn(dt, sh[is]);
       dt = mx(dt, static_cast<Real>(0.5));
       o.dtdyn = o.dtdyn + dt;
       const Real rest = in.dtg - st.dttot;
@@ -1035,7 +1038,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
       const Real factor = g.dden[ik] / cg1[ik];
       nw.sa1[is] = ((x.vsin[is] * dt) * factor) / mx(static_cast<Real>(1.) - x.vdin[is] * dt, 1);
       nw.sa2[is] = ((x.vsbt[is] * dt) * factor) / mx(static_cast<Real>(1.) - x.vdbt[is] * dt, 1);
-      nw.da1c[is] = spec[is] * factor;
+      nw.da1p[is] = spec[is] * factor;
     });
     team.team_barrier();
 
@@ -1059,8 +1062,8 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
           } else {
             (void)factor;
           }
-          if (x.vsin[is] > static_cast<Real>(0.)) whitecap[2] = whitecap[2] + nw.da1c[is];
-          hstot = hstot + nw.da1c[is];
+          if (x.vsin[is] > static_cast<Real>(0.)) whitecap[2] = whitecap[2] + nw.da1p[is];
+          hstot = hstot + nw.da1p[is];
         }
       }
       whitecap[2] = Kokkos::sqrt(whitecap[2]) * static_cast<Real>(4.);
@@ -1074,7 +1077,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
 
     st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
                      x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                     st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, nw.sa1);  // :1878
+                     st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, sh);  // :1878
 
     // Post-SPR4: FAGE, FHIGH, NKH, MLIM (:1932-1965).
     Kokkos::single(Kokkos::PerTeam(team), [&]() {
@@ -1087,24 +1090,24 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
                                               dm::logf(mx(static_cast<Real>(1.E-7), st.fhigh)) +
                                           p.facti2)),
                    2);
-      nw.da1c[0] = 0;
+      sh[0] = 0;
       if (st.dttot >= in.dtg * static_cast<Real>(0.9999)) {
         const Real hm = (p.fhmax * dm::tanhf(mx(static_cast<Real>(0.), in.d_inp) * o.wnmean)) /
                         mx(o.wnmean, static_cast<Real>(9.99999974737875163555145263671875e-5));
         const Real em = (hm * hm) * static_cast<Real>(6.25e-2);
         if (st.emean > em && st.emean > static_cast<Real>(1.E-30)) {
-          nw.da1c[0] = 1;
-          nw.da1c[1] = em;
-          nw.da1c[2] = st.emean;
+          sh[0] = 1;
+          sh[1] = em;
+          sh[2] = st.emean;
           st.emean = em;
         }
       }
     });
     team.team_barrier();
 
-    if (nw.da1c[0] != static_cast<Real>(0)) {
-      const Real em = nw.da1c[1];
-      const Real old_emean = nw.da1c[2];
+    if (sh[0] != static_cast<Real>(0)) {
+      const Real em = sh[1];
+      const Real old_emean = sh[2];
       Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec),
                            [&](const int is) { spec[is] = em * (spec[is] / old_emean); });
       team.team_barrier();
@@ -1143,13 +1146,15 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
 
     st4::w3sin4_team<kStandardLab>(team, q, f, x.spec, x.cg1, x.wn2, in.u10abs, o.ustar, st.drat,
                                    in.as, in.u10dir, st.z0, st.cd, o.tauwx, o.tauwy, st.tauwax,
-                                   st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, nw.sa1,
-                                   nw.sa2, nw.da1c, nw.da1p, nw.da1m);  // :2007
+                                   st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, sh,
+                                   sh + nth, sh + 2 * nth, sh + 2 * nth + 16,
+                                   sh + 2 * nth + 28);  // :2007
 
     if (x.sintail4 < static_cast<Real>(0.5))
       st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
                        x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                       st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, nw.sa1);  // :2012
+                       st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw,
+                       sh);  // :2012
     Kokkos::single(Kokkos::PerTeam(team), [&]() {
       st.done = st.dttot >= static_cast<Real>(0.9999) * in.dtg ? 1 : 0;
     });
@@ -1167,9 +1172,9 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
       a1band = g.ecos[ith] * diff + a1band;
       b1band = g.esin[ith] * diff + b1band;
     }
-    nw.sa1[ik] = eband;
-    nw.sa2[ik] = a1band;
-    nw.da1c[ik] = b1band;
+    sh[ik] = eband;
+    sh[nk + ik] = a1band;
+    sh[2 * nk + ik] = b1band;
   });
   team.team_barrier();
 
@@ -1178,7 +1183,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
     o.fcut = st.fhigh * kTpiInv;
     Real efinish = 0, mwxfinish = 0, mwyfinish = 0;
     for (int ik = 0; ik < nk; ++ik) {
-      const Real eband = nw.sa1[ik], a1band = nw.sa2[ik], b1band = nw.da1c[ik];
+      const Real eband = sh[ik], a1band = sh[nk + ik], b1band = sh[2 * nk + ik];
       efinish = (g.dden[ik] * eband) / cg1[ik] + efinish;
       mwxfinish = (((g.dden[ik] * a1band) / cg1[ik]) * wn1[ik]) / g.sig[ik] + mwxfinish;
       mwyfinish = (wn1[ik] * ((g.dden[ik] * b1band) / cg1[ik])) / g.sig[ik] + mwyfinish;

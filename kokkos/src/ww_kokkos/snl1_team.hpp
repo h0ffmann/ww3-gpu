@@ -121,6 +121,57 @@ using ScratchRealView = Kokkos::View<Real*, Kokkos::LayoutRight, ScratchSpace,
 /// backend refused at level 0 (2026-10-14). Level 1 holds the same buffers in
 /// global memory on a GPU and in the same host memory on the CPU backends; the
 /// level changes where the buffers live, not the arithmetic.
+/// Minimum level-0 shared-memory float count for w3srce_team_device + snl1_team:
+/// holds W3SNL1's ue (NSPECY + NTH), W3SDS4's 4*NK + NSPEC scratch, W3SIN4's 2*NTH + 39
+/// scratch, and W3SLN1's 2*NTH + NK scratch (disjoint in time).
+KOKKOS_INLINE_FUNCTION int snl1_device_sh_len(const Config& c, const Tables& t) {
+  int len = t.nspecy + c.nth;
+  const int sds_need = t.nspec + 4 * t.nfr;
+  if (sds_need > len) len = sds_need;
+  const int sin_need = 2 * c.nth + 40;
+  if (sin_need > len) len = sin_need;
+  const int ln1_need = 2 * c.nth + t.nfr;
+  if (ln1_need > len) len = ln1_need;
+  return len;
+}
+
+/// Level-0 (on-chip shared memory) scratch bytes for CUDA W3SRCE: holds only ue/sh and
+/// con[NFR] (~3.6 KB at NK=25, NTH=24 vs ~29.6 KB with sa1..da2m in shared memory), raising
+/// RTX 4090 (sm_89) active teams per SM at team_size=64 from 3 to 8 (register-limited).
+template <class ExecSpace>
+std::size_t snl1_device_scratch_bytes_l0(const Config& c, const Tables& t) {
+  using ScratchReal = ScratchRealView<typename ExecSpace::scratch_memory_space>;
+  return ScratchReal::shmem_size(snl1_device_sh_len(c, t)) + ScratchReal::shmem_size(t.nfr);
+}
+
+/// Level-1 (L1/L2-cached per-active-team global) scratch bytes for CUDA W3SRCE: holds the
+/// six DIA intermediate arrays sa1, sa2, da1p, da1m, da2p, da2m (~17.8 KB/active team;
+/// da1c/da2c are folded straight into d[isp]).
+template <class ExecSpace>
+std::size_t snl1_device_scratch_bytes_l1(const Config& c, const Tables& t) {
+  using ScratchReal = ScratchRealView<typename ExecSpace::scratch_memory_space>;
+  return 6 * ScratchReal::shmem_size(t.nspecx + c.nth);
+}
+
+/// Two-level device scratch allocation matching snl1_device_scratch_bytes_l0/_l1.
+template <class TeamMember>
+KOKKOS_INLINE_FUNCTION TeamScratch snl1_device_scratch(const TeamMember& team, const int l0,
+                                                       const int l1, const Config& c,
+                                                       const Tables& t) {
+  using ScratchReal = ScratchRealView<typename TeamMember::execution_space::scratch_memory_space>;
+  const int sa_len = t.nspecx + c.nth;
+  ScratchReal ue(team.team_scratch(l0), snl1_device_sh_len(c, t));
+  ScratchReal con(team.team_scratch(l0), t.nfr);
+  ScratchReal sa1(team.team_scratch(l1), sa_len);
+  ScratchReal sa2(team.team_scratch(l1), sa_len);
+  ScratchReal da1p(team.team_scratch(l1), sa_len);
+  ScratchReal da1m(team.team_scratch(l1), sa_len);
+  ScratchReal da2p(team.team_scratch(l1), sa_len);
+  ScratchReal da2m(team.team_scratch(l1), sa_len);
+  return TeamScratch{ue.data(),   sa1.data(),  sa2.data(),  nullptr,     da1p.data(),
+                     da1m.data(), nullptr,     da2p.data(), da2m.data(), con.data(), nullptr};
+}
+
 template <class ExecSpace>
 std::size_t snl1_team_scratch_bytes(const Config& c, const Tables& t) {
   using ScratchReal = ScratchRealView<typename ExecSpace::scratch_memory_space>;
@@ -131,8 +182,8 @@ std::size_t snl1_team_scratch_bytes(const Config& c, const Tables& t) {
            ScratchReal::shmem_size((t.nfrhgh + 1) * w);
   }
   return ScratchReal::shmem_size(t.nspecy + c.nth) +
-         8 * ScratchReal::shmem_size(t.nspecx + c.nth) +
-         ScratchReal::shmem_size(t.nspec);
+         6 * ScratchReal::shmem_size(t.nspecx + c.nth) +
+         ScratchReal::shmem_size(t.nfr);
 }
 
 /// Takes W3SNL1's working arrays from `team`'s scratch at `level`. Team scratch
@@ -151,17 +202,19 @@ KOKKOS_INLINE_FUNCTION TeamScratch snl1_team_scratch(const TeamMember& team, con
   ScratchReal ue(team.team_scratch(level), ue_len);
   ScratchReal sa1(team.team_scratch(level), sa_len);
   ScratchReal sa2(team.team_scratch(level), sa_len);
-  ScratchReal da1c(team.team_scratch(level), sa_len);
+  Real* da1c = nullptr;
+  if (halo) da1c = ScratchReal(team.team_scratch(level), sa_len).data();
   ScratchReal da1p(team.team_scratch(level), sa_len);
   ScratchReal da1m(team.team_scratch(level), sa_len);
-  ScratchReal da2c(team.team_scratch(level), sa_len);
+  Real* da2c = nullptr;
+  if (halo) da2c = ScratchReal(team.team_scratch(level), sa_len).data();
   ScratchReal da2p(team.team_scratch(level), sa_len);
   ScratchReal da2m(team.team_scratch(level), sa_len);
-  ScratchReal con(team.team_scratch(level), t.nspec);
+  ScratchReal con(team.team_scratch(level), halo ? t.nspec : t.nfr);
   Real* uep = nullptr;
   if (halo) uep = ScratchReal(team.team_scratch(level), (t.nfrhgh + 1) * w).data();
-  return TeamScratch{ue.data(),   sa1.data(),  sa2.data(),  da1c.data(), da1p.data(),
-                     da1m.data(), da2c.data(), da2p.data(), da2m.data(), con.data(), uep};
+  return TeamScratch{ue.data(),   sa1.data(),  sa2.data(),  da1c,        da1p.data(),
+                     da1m.data(), da2c,        da2p.data(), da2m.data(), con.data(), uep};
 }
 
 /// Sections 3 and 4 of W3SNL1 in the halo layout (kHostHalo, t.halo > 0): the statements of
@@ -393,23 +446,25 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
                snls1 / x * (static_cast<Real>(1) - snls2 * x) * dm::expf(x2));
 
   // 2.  Prepare auxiliary spectrum and arrays ----------------------- *
+  const bool halo = kHostHalo && t.halo > 0;
   if constexpr (!Kokkos::SpaceAccessibility<typename TeamMember::execution_space,
                                             Kokkos::HostSpace>::accessible) {
     // Coalesced across spectral bins on a device: consecutive threads read consecutive a[isp]
-    // and write consecutive ue/con slots with the exact same division and multiplication.
+    // and write consecutive ue slots; con is constant per frequency row (nfr entries).
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int isp) {
       const int ifr = isp / nth;
       const Real conx = kTpiInv / sig[ifr] * cg[ifr];
       ue[isp + nth] = a[isp] / conx;
-      con[isp] = conx;
+      if (isp % nth == 0) con[ifr] = conx;
     });
   } else {
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nfr), [&](const int ifr) {
       const Real conx = kTpiInv / sig[ifr] * cg[ifr];
+      if (!halo) con[ifr] = conx;
       for (int ith = 0; ith < nth; ++ith) {
         const int isp = ith + ifr * nth;  // Fortran ISP = ITH + (IFR-1)*NTH
         ue[isp + nth] = a[isp] / conx;
-        con[isp] = conx;
+        if (halo) con[isp] = conx;
       }
     });
   }
@@ -420,12 +475,14 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
     ue[i] = zero;
     sa1[i] = zero;
     sa2[i] = zero;
-    da1c[i] = zero;
     da1p[i] = zero;
     da1m[i] = zero;
-    da2c[i] = zero;
     da2p[i] = zero;
     da2m[i] = zero;
+    if (da1c) {
+      da1c[i] = zero;
+      da2c[i] = zero;
+    }
   });
   team.team_barrier();
 
@@ -440,7 +497,7 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
     team.team_barrier();
   }
 
-  if (kHostHalo && t.halo > 0) {
+  if (halo) {
     snl1_team_halo(team, t, nth, cons, ue, w, s, d);
     return;
   }
@@ -477,11 +534,16 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
     sa1[isp + nth] = factor * sa1b;
     sa2[isp + nth] = factor * sa2b;
 
-    da1c[isp + nth] = cons * t.af11(isp) * (sa1a + sa1b);
+    // da1c/da2c are only ever read at the same isp (< nspec) as -2*(da1c+da2c) in section 4;
+    // fold that term straight into d[isp] to save two full scratch arrays without altering order.
+    if (isp < nspec) {
+      const Real d1c = cons * t.af11(isp) * (sa1a + sa1b);
+      const Real d2c = cons * t.af11(isp) * (sa2a + sa2b);
+      d[isp] = -static_cast<Real>(2) * (d1c + d2c);
+    }
     da1p[isp + nth] = factor * (dal1 * e00 - dal3 * em1);
     da1m[isp + nth] = factor * (dal2 * e00 - dal3 * ep1);
 
-    da2c[isp + nth] = cons * t.af11(isp) * (sa2a + sa2b);
     da2p[isp + nth] = factor * (dal1 * e00 - dal3 * em2);
     da2m[isp + nth] = factor * (dal2 * e00 - dal3 * ep2);
   });
@@ -489,7 +551,7 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
 
   // 4.  Put source and diagonal term together ----------------------- *
   team_bins(team, nspec, [&](const int isp) WW_SNL1_INLINE_BODY {
-    s[isp] = con[isp] * (-static_cast<Real>(2) * (sa1[isp + nth] + sa2[isp + nth]) +
+    s[isp] = con[isp / nth] * (-static_cast<Real>(2) * (sa1[isp + nth] + sa2[isp + nth]) +
                          t.awg[0] * (sa1[t.ic[0][0](isp) + nth] + sa2[t.ic[0][1](isp) + nth]) +
                          t.awg[1] * (sa1[t.ic[1][0](isp) + nth] + sa2[t.ic[1][1](isp) + nth]) +
                          t.awg[2] * (sa1[t.ic[2][0](isp) + nth] + sa2[t.ic[2][1](isp) + nth]) +
@@ -499,7 +561,7 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
                          t.awg[6] * (sa1[t.ic[6][0](isp) + nth] + sa2[t.ic[6][1](isp) + nth]) +
                          t.awg[7] * (sa1[t.ic[7][0](isp) + nth] + sa2[t.ic[7][1](isp) + nth]));
 
-    d[isp] = -static_cast<Real>(2) * (da1c[isp + nth] + da2c[isp + nth]) +
+    d[isp] = d[isp] +
              t.swg[0] * (da1p[t.ic[0][0](isp) + nth] + da2p[t.ic[0][1](isp) + nth]) +
              t.swg[1] * (da1p[t.ic[1][0](isp) + nth] + da2p[t.ic[1][1](isp) + nth]) +
              t.swg[2] * (da1p[t.ic[2][0](isp) + nth] + da2p[t.ic[2][1](isp) + nth]) +

@@ -777,6 +777,21 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
       using BoundPolicy = Kokkos::TeamPolicy<ExecSpace, Kokkos::LaunchBounds<256, 2>>;
       using UnboundPolicy = Kokkos::TeamPolicy<ExecSpace>;
       using DevMember = typename BoundPolicy::member_type;
+      // Split device scratch across L0 shared memory (~3.6 KB: ue/sh + con[NFR]) and L1
+      // per-active-team global scratch (~17.8 KB: DIA sa1..da2m, L2-resident on sm_89),
+      // raising active teams/SM at team_size=64 from 3 (smem-limited) to 8 (reg-limited).
+      const size_t s0 = snl1::snl1_device_scratch_bytes_l0<ExecSpace>(nc, nt);
+      const size_t s1 = snl1::snl1_device_scratch_bytes_l1<ExecSpace>(nc, nt);
+      const int l0 = s0 <= static_cast<size_t>(policy.scratch_size_max(0)) ? 0 : 1;
+      const int l1 = 1;
+      auto configure_dev_scratch = [&](auto& dp) {
+        if (l0 == 0) {
+          dp.set_scratch_size(0, Kokkos::PerTeam(s0));
+          dp.set_scratch_size(1, Kokkos::PerTeam(s1));
+        } else {
+          dp.set_scratch_size(1, Kokkos::PerTeam(s0 + s1));
+        }
+      };
       if (standard_lab) {
         const auto body_std = KOKKOS_LAMBDA(const DevMember& team) {
           const int i = team.league_rank();
@@ -797,7 +812,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           PointScalars& o = SC(i);
           Kokkos::single(Kokkos::PerTeam(team), [&]() { load_scalars(i); });
           team.team_barrier();
-          const snl1::TeamScratch w = snl1::snl1_team_scratch(team, level, nc, nt);
+          const snl1::TeamScratch w = snl1::snl1_device_scratch(team, l0, l1, nc, nt);
           w3srce_team_device<true>(team, p, grid, q, f, nc, nt, ns, w, in, spectrum(i),
                                    W1.data() + ii * p.nk, C1.data() + ii * p.nk, o,
                                    WC.data() + ii * 4, TB.data() + ii * 2, TI.data() + ii * 2,
@@ -808,11 +823,11 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
         };
         if (req_team <= 256) {
           BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(n);
-          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_std);
         } else {
           UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(n);
-          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_std);
         }
       } else {
@@ -823,7 +838,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           PointScalars& o = SC(i);
           Kokkos::single(Kokkos::PerTeam(team), [&]() { load_scalars(i); });
           team.team_barrier();
-          const snl1::TeamScratch w = snl1::snl1_team_scratch(team, level, nc, nt);
+          const snl1::TeamScratch w = snl1::snl1_device_scratch(team, l0, l1, nc, nt);
           w3srce_team_device<false>(team, p, grid, q, f, nc, nt, ns, w, in, spectrum(i),
                                     W1.data() + ii * p.nk, C1.data() + ii * p.nk, o,
                                     WC.data() + ii * 4, TB.data() + ii * 2, TI.data() + ii * 2,
@@ -835,11 +850,11 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
         };
         if (req_team <= 256) {
           BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(n);
-          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_gen);
         } else {
           UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(n);
-          dp.set_scratch_size(level, Kokkos::PerTeam(scratch));
+          configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_gen);
         }
       }
