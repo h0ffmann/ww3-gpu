@@ -13,11 +13,13 @@
 // Memory contract (phase 2). A reads d_va of the grid (ww::resident::device_va), so VA crosses
 // only when the host holds the newer bits, and W3WAVE makes no host read of VA for this call. On a
 // backend whose execution space reads host memory (Serial, OpenMP) every input and output is
-// WW3's own array, read and written in place, with no copy. On a device the inputs (CG, WN, DW,
-// the frequency and direction tables, MAPSF, MAPSTA) are copied in per call, which is per output
-// time, and the forty-six fields are device buffers that live for the run: only those a host
-// reader needs come back, the FLOGRD (FLOUTG) and FLOGR2 (FLOUTG2) entries W3IOGO ('WRITE') writes
-// and, when OARST, the FLOGRR entries W3IORS ('HOT') writes (w3iorsmd.F90:1044-1120 at the pin).
+// WW3's own array, read and written in place, with no copy. On a device each read-only input keeps
+// its buffer between calls and is copied again only when its shape or bits differ from a host
+// shadow (memcmp), stream-ordered on a single Exec instance; the forty-six fields are device
+// buffers that live for the run, and only those a host reader needs come back through a persistent
+// pinned staging buffer (on CUDA) with a single fence: the FLOGRD (FLOUTG) and FLOGR2 (FLOUTG2)
+// entries W3IOGO ('WRITE') writes and, when OARST, the FLOGRR entries W3IORS ('HOT') writes
+// (w3iorsmd.F90:1044-1120 at the pin).
 // No other reader of these fields runs in ww3_shel under the lab switches (PATCH.md section 15
 // has the audit). No Unified Memory.
 //
@@ -38,6 +40,7 @@
 
 #include <Kokkos_Core.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -46,6 +49,7 @@
 #include <new>
 #include <string>
 #include <type_traits>
+#include <vector>
 
 #include "ww_kokkos/iogo_w3outg.hpp"
 #include "ww_kokkos/real.hpp"
@@ -89,6 +93,21 @@ using U1 = Kokkos::View<T*, Kokkos::LayoutLeft, Mem, Kokkos::MemoryTraits<Kokkos
 template <class T>
 using U2 = Kokkos::View<T**, Kokkos::LayoutLeft, Mem, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 using U3 = Kokkos::View<const Real***, Kokkos::LayoutLeft, Mem, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+#if defined(KOKKOS_ENABLE_CUDA)
+template <class T>
+using P1 = Kokkos::View<T*, Kokkos::LayoutLeft, Kokkos::CudaHostPinnedSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+template <class T>
+using P2 =
+    Kokkos::View<T**, Kokkos::LayoutLeft, Kokkos::CudaHostPinnedSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+#endif
+
+/// The bits of a read-only input as last copied to the device: its shape and a host copy.
+struct Shadow {
+  bool valid = false;
+  size_t n0 = 0;
+  size_t n1 = 0;
+  std::vector<unsigned char> bytes;
+};
 
 // The (group, index) entries of FLOGRD that make W3IOGO ('WRITE') write each field
 // (w3iogomd.F90:3158-3683 at the pin), and of FLOGRR that make W3IORS ('HOT') write it
@@ -180,8 +199,12 @@ struct Bufs {
   D2<Real> cg, wn, ebd;
   D1<Real> dw, sig, dden, dsii, ecos, esin, ec2, es2, esc;
   D2<int> mapsf, mapsta;
+  Shadow sh_cg, sh_wn, sh_dw, sh_sig, sh_dden, sh_dsii, sh_ecos, sh_esin, sh_ec2, sh_es2, sh_esc, sh_mapsf, sh_mapsta;
   D1<Real> f1[WW_OUTG_N1D];
   D2<Real> f2[WW_OUTG_NFIELD - WW_OUTG_N1D];
+#if defined(KOKKOS_ENABLE_CUDA)
+  Kokkos::View<Real*, Kokkos::CudaHostPinnedSpace> pin_d2h;
+#endif
 };
 Bufs& bufs() {
   static auto* b = new Bufs();  // never destroyed, as every shim's state
@@ -203,19 +226,42 @@ void ensure(V& v, const char* name, size_t n0, size_t n1 = 0) {
   }
 }
 
-/// A read-only input: WW3's array itself on a host backend; else its device buffer, refreshed.
+/// A read-only input: WW3's array itself on a host backend; else its device buffer, refreshed on
+/// `exec` only when its shape or bits differ from the host shadow.
 template <class T>
-U1<const T> in1(D1<T>& buf, const char* name, const T* p, size_t n) {
+U1<const T> in1(const Exec& exec, D1<T>& buf, Shadow& sh, const char* name, const T* p, size_t n) {
   if (in_place()) return U1<const T>(p, n);
+  const size_t nbytes = n * sizeof(T);
+  if (sh.valid && sh.n0 == n && buf.extent(0) == n &&
+      (nbytes == 0 || std::memcmp(sh.bytes.data(), p, nbytes) == 0)) {
+    return U1<const T>(buf.data(), n);
+  }
+  sh.valid = false;
   ensure(buf, name, n);
-  Kokkos::deep_copy(buf, H1<const T>(p, n));
+  if (n > 0) Kokkos::deep_copy(exec, buf, H1<const T>(p, n));
+  const auto* src = reinterpret_cast<const unsigned char*>(p);
+  sh.bytes.assign(src, src + nbytes);
+  sh.n0 = n;
+  sh.n1 = 0;
+  sh.valid = true;
   return U1<const T>(buf.data(), n);
 }
 template <class T>
-U2<const T> in2(D2<T>& buf, const char* name, const T* p, size_t n0, size_t n1) {
+U2<const T> in2(const Exec& exec, D2<T>& buf, Shadow& sh, const char* name, const T* p, size_t n0, size_t n1) {
   if (in_place()) return U2<const T>(p, n0, n1);
+  const size_t nbytes = n0 * n1 * sizeof(T);
+  if (sh.valid && sh.n0 == n0 && sh.n1 == n1 && buf.extent(0) == n0 && buf.extent(1) == n1 &&
+      (nbytes == 0 || std::memcmp(sh.bytes.data(), p, nbytes) == 0)) {
+    return U2<const T>(buf.data(), n0, n1);
+  }
+  sh.valid = false;
   ensure(buf, name, n0, n1);
-  Kokkos::deep_copy(buf, H2<const T>(p, n0, n1));
+  if (n0 > 0 && n1 > 0) Kokkos::deep_copy(exec, buf, H2<const T>(p, n0, n1));
+  const auto* src = reinterpret_cast<const unsigned char*>(p);
+  sh.bytes.assign(src, src + nbytes);
+  sh.n0 = n0;
+  sh.n1 = n1;
+  sh.valid = true;
   return U2<const T>(buf.data(), n0, n1);
 }
 
@@ -302,6 +348,17 @@ int run(int igrid, const int* ipar, int nipar, const float* rpar, const int* flo
   if (floloc(6, 9) && (fields[WW_OUTG_P2SMS] == nullptr || n2[5] == 0))
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ww_outg_va: P2SMS is requested and not allocated");
 
+  bool want[WW_OUTG_NFIELD] = {};
+  for (int k = 0; k < WW_OUTG_NFIELD; ++k) {
+    bool w = false;
+    for (const Key& key : kKeys[k].grd)
+      if (key.i != 0) w = w || floloc(key.i, key.j);
+    if (oarst)
+      for (const Key& key : kKeys[k].grr)
+        if (key.i != 0) w = w || lgrd(flogrr, key.i, key.j);
+    want[k] = w;
+  }
+
   ww::timers::Region tcall("outg.call");
   ww::resident::DevVa dva;
   const int rc = ww::resident::device_va(igrid, va, nspec, nsealm, dva);
@@ -309,6 +366,7 @@ int run(int igrid, const int* ipar, int nipar, const float* rpar, const int* flo
   if (dva.stride(1) != static_cast<size_t>(nspec))
     return fail(WW_KOKKOS_ERR_BAD_SHAPE, "the resident VA is padded");
 
+  const Exec exec;
   Bufs& b = bufs();
   Args g;
   const size_t nf = static_cast<size_t>(nfld);
@@ -316,20 +374,21 @@ int run(int igrid, const int* ipar, int nipar, const float* rpar, const int* flo
     ww::timers::Region t("outg.h2d");
     g.a = U3(dva.data(), static_cast<size_t>(nth), static_cast<size_t>(nk), static_cast<size_t>(nsealm) + 1);
     const size_t nk2 = static_cast<size_t>(nk) + 2, ns1 = static_cast<size_t>(nsea) + 1;
-    g.cg = in2(b.cg, "ww_outg.cg", cg, nk2, ns1);
-    g.wn = in2(b.wn, "ww_outg.wn", wn, nk2, ns1);
-    g.dw = in1(b.dw, "ww_outg.dw", dw, ns1);
-    g.sig = in1(b.sig, "ww_outg.sig", sig, nk2);
-    g.dden = in1(b.dden, "ww_outg.dden", dden, static_cast<size_t>(nk));
-    g.dsii = in1(b.dsii, "ww_outg.dsii", dsii, static_cast<size_t>(nk));
+    g.cg = in2(exec, b.cg, b.sh_cg, "ww_outg.cg", cg, nk2, ns1);
+    g.wn = in2(exec, b.wn, b.sh_wn, "ww_outg.wn", wn, nk2, ns1);
+    g.dw = in1(exec, b.dw, b.sh_dw, "ww_outg.dw", dw, ns1);
+    g.sig = in1(exec, b.sig, b.sh_sig, "ww_outg.sig", sig, nk2);
+    g.dden = in1(exec, b.dden, b.sh_dden, "ww_outg.dden", dden, static_cast<size_t>(nk));
+    g.dsii = in1(exec, b.dsii, b.sh_dsii, "ww_outg.dsii", dsii, static_cast<size_t>(nk));
     const size_t nt = static_cast<size_t>(nth);
-    g.ecos = in1(b.ecos, "ww_outg.ecos", ecos, nt);
-    g.esin = in1(b.esin, "ww_outg.esin", esin, nt);
-    g.ec2 = in1(b.ec2, "ww_outg.ec2", ec2, nt);
-    g.es2 = in1(b.es2, "ww_outg.es2", es2, nt);
-    g.esc = in1(b.esc, "ww_outg.esc", esc, nt);
-    g.mapsf = in2(b.mapsf, "ww_outg.mapsf", mapsf, static_cast<size_t>(nsea), 3);
-    g.mapsta = in2(b.mapsta, "ww_outg.mapsta", mapsta, static_cast<size_t>(ny), static_cast<size_t>(nx));
+    g.ecos = in1(exec, b.ecos, b.sh_ecos, "ww_outg.ecos", ecos, nt);
+    g.esin = in1(exec, b.esin, b.sh_esin, "ww_outg.esin", esin, nt);
+    g.ec2 = in1(exec, b.ec2, b.sh_ec2, "ww_outg.ec2", ec2, nt);
+    g.es2 = in1(exec, b.es2, b.sh_es2, "ww_outg.es2", es2, nt);
+    g.esc = in1(exec, b.esc, b.sh_esc, "ww_outg.esc", esc, nt);
+    g.mapsf = in2(exec, b.mapsf, b.sh_mapsf, "ww_outg.mapsf", mapsf, static_cast<size_t>(nsea), 3);
+    g.mapsta = in2(exec, b.mapsta, b.sh_mapsta, "ww_outg.mapsta", mapsta, static_cast<size_t>(ny),
+                   static_cast<size_t>(nx));
     ensure(b.ebd, "ww_outg.ebd", static_cast<size_t>(nk), static_cast<size_t>(nseal));
     g.ebd = b.ebd;
     Args::V1<Real>* o1[WW_OUTG_N1D] = {&g.hs,     &g.wlm,    &g.t02,    &g.t0m1, &g.t01,  &g.fp0,  &g.thm,
@@ -342,40 +401,75 @@ int run(int igrid, const int* ipar, int nipar, const float* rpar, const int* flo
     Args::V2<Real>* o2[WW_OUTG_NFIELD - WW_OUTG_N1D] = {&g.ef, &g.th1m, &g.sth1m, &g.th2m, &g.sth2m, &g.p2sms};
     for (int k = 0; k < WW_OUTG_NFIELD - WW_OUTG_N1D; ++k)
       *o2[k] = out2(b.f2[k], fields[WW_OUTG_N1D + k], nf, n2[k]);
-    // CGE is not reset by W3OUTG (it writes sea points only): its device buffer holds the host bits.
-    if (!in_place()) Kokkos::deep_copy(g.cge, H1<const Real>(fields[WW_OUTG_CGE], nf));
+    // CGE is not reset by W3OUTG (it writes sea points only, never reads it): seed its device
+    // buffer with the host bits only when CGE will be copied back.
+    if (!in_place() && want[WW_OUTG_CGE] && nf > 0)
+      Kokkos::deep_copy(exec, g.cge, H1<const Real>(fields[WW_OUTG_CGE], nf));
   }
 
   ww::iogo::W3OutgFlags f{false, floutg, floutg2, flogrd, flogr2};
   {
     ww::timers::Region t("outg.kernel");
-    ww::iogo::w3outg(Exec(), s, f, g, ww::iogo::W3OutgHooks{});
-    Exec().fence("ww_outg_va");
+    ww::iogo::w3outg(exec, s, f, g, ww::iogo::W3OutgHooks{});
+    // When !in_place(), D2H runs on the same `exec` stream and fences after all copies;
+    // when timers are enabled, Region::~Region fences on scope exit.
+    if (in_place()) exec.fence("ww_outg_va");
   }
 
   // The fields a host reader needs, back to WW3's arrays (on a host backend they are there).
   {
     ww::timers::Region t("outg.d2h");
+#if defined(KOKKOS_ENABLE_CUDA)
+    struct Pending {
+      float* dst;
+      size_t off;
+      size_t n;
+    };
+    Pending pending[WW_OUTG_NFIELD];
+    int npending = 0;
+    size_t total = 0;
+    if (!in_place()) {
+      for (int k = 0; k < WW_OUTG_NFIELD; ++k) {
+        if (!want[k]) continue;
+        const size_t n = k < WW_OUTG_N1D ? nf : nf * n2[k - WW_OUTG_N1D];
+        if (n > 0) total += n;
+      }
+      if (b.pin_d2h.extent(0) < total) {
+        b.pin_d2h = Kokkos::View<Real*, Kokkos::CudaHostPinnedSpace>(
+            Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_outg.pin_d2h"), total);
+      }
+    }
+    size_t off = 0;
+#endif
     for (int k = 0; k < WW_OUTG_NFIELD; ++k) {
-      bool want = false;
-      for (const Key& key : kKeys[k].grd)
-        if (key.i != 0) want = want || floloc(key.i, key.j);
-      if (oarst)
-        for (const Key& key : kKeys[k].grr)
-          if (key.i != 0) want = want || lgrd(flogrr, key.i, key.j);
-      if (!want) continue;
+      if (!want[k]) continue;
       const size_t n = k < WW_OUTG_N1D ? nf : nf * n2[k - WW_OUTG_N1D];
       if (n == 0) continue;
       if (!in_place()) {
+#if defined(KOKKOS_ENABLE_CUDA)
         if (k < WW_OUTG_N1D)
-          Kokkos::deep_copy(H1<Real>(fields[k], nf), b.f1[k]);
+          Kokkos::deep_copy(exec, P1<Real>(b.pin_d2h.data() + off, nf), b.f1[k]);
         else
-          Kokkos::deep_copy(H2<Real>(fields[k], nf, n2[k - WW_OUTG_N1D]), b.f2[k - WW_OUTG_N1D]);
+          Kokkos::deep_copy(exec, P2<Real>(b.pin_d2h.data() + off, nf, n2[k - WW_OUTG_N1D]), b.f2[k - WW_OUTG_N1D]);
+        pending[npending++] = Pending{fields[k], off, n};
+        off += n;
+#else
+        if (k < WW_OUTG_N1D)
+          Kokkos::deep_copy(exec, H1<Real>(fields[k], nf), b.f1[k]);
+        else
+          Kokkos::deep_copy(exec, H2<Real>(fields[k], nf, n2[k - WW_OUTG_N1D]), b.f2[k - WW_OUTG_N1D]);
+#endif
       }
       g_back.fetch_add(1, std::memory_order_relaxed);
       g_back_bytes.fetch_add(static_cast<long long>(n * sizeof(float)), std::memory_order_relaxed);
     }
-    if (!in_place()) Exec().fence("ww_outg_va d2h");
+    if (!in_place()) {
+      exec.fence("ww_outg_va d2h");
+#if defined(KOKKOS_ENABLE_CUDA)
+      for (int i = 0; i < npending; ++i)
+        std::memcpy(pending[i].dst, b.pin_d2h.data() + pending[i].off, pending[i].n * sizeof(float));
+#endif
+    }
   }
   g_calls.fetch_add(1, std::memory_order_relaxed);
   g_points.fetch_add(nseal, std::memory_order_relaxed);
@@ -402,8 +496,12 @@ void print_part_counts() {
 struct PartBufs {
   D2<int> mapsf, mapsta, icprt;
   D2<Real> dtprt;
+  Shadow sh_mapsf, sh_mapsta, sh_icprt, sh_dtprt;
   D2<Real> f2[WW_OUTGP_N2D];
   D1<Real> f1[WW_OUTGP_NFIELD - WW_OUTGP_N2D];
+#if defined(KOKKOS_ENABLE_CUDA)
+  Kokkos::View<Real*, Kokkos::CudaHostPinnedSpace> pin_d2h;
+#endif
 };
 PartBufs& part_bufs() {
   static auto* b = new PartBufs();  // never destroyed, as every shim's state
@@ -433,6 +531,7 @@ int run_part(const int* ipar, const float* rpar, const int* flogrd, const int* f
   };
 
   ww::timers::Region tcall("outg.part");
+  const Exec exec;
   PartBufs& b = part_bufs();
   ww::iogo::W3OutgScalars s{};
   s.nseal = nseal;
@@ -441,22 +540,11 @@ int run_part(const int* ipar, const float* rpar, const int* flogrd, const int* f
   s.wscut = rpar[WW_OUTGP_WSCUT];
   Args g;
   const size_t nr = static_cast<size_t>(nrow), nc = static_cast<size_t>(noswll) + 1;
-  const auto pin2 = [&](D2<int>& buf, const char* name, const int* p, size_t n0, size_t n1) {
-    if (in_place()) return U2<const int>(p, n0, n1);
-    ensure(buf, name, n0, n1);
-    Kokkos::deep_copy(buf, H2<const int>(p, n0, n1));
-    return U2<const int>(buf.data(), n0, n1);
-  };
-  g.mapsf = pin2(b.mapsf, "ww_outg.part.mapsf", mapsf, static_cast<size_t>(nsea), 3);
-  g.mapsta = pin2(b.mapsta, "ww_outg.part.mapsta", mapsta, static_cast<size_t>(ny), static_cast<size_t>(nx));
-  g.icprt = pin2(b.icprt, "ww_outg.part.icprt", icprt, static_cast<size_t>(nicp), 2);
-  if (in_place()) {
-    g.dtprt = U2<const Real>(dtprt, 15, static_cast<size_t>(ndtp));
-  } else {
-    ensure(b.dtprt, "ww_outg.part.dtprt", 15, static_cast<size_t>(ndtp));
-    Kokkos::deep_copy(b.dtprt, H2<const Real>(dtprt, 15, static_cast<size_t>(ndtp)));
-    g.dtprt = U2<const Real>(b.dtprt.data(), 15, static_cast<size_t>(ndtp));
-  }
+  g.mapsf = in2(exec, b.mapsf, b.sh_mapsf, "ww_outg.part.mapsf", mapsf, static_cast<size_t>(nsea), 3);
+  g.mapsta = in2(exec, b.mapsta, b.sh_mapsta, "ww_outg.part.mapsta", mapsta, static_cast<size_t>(ny),
+                 static_cast<size_t>(nx));
+  g.icprt = in2(exec, b.icprt, b.sh_icprt, "ww_outg.part.icprt", icprt, static_cast<size_t>(nicp), 2);
+  g.dtprt = in2(exec, b.dtprt, b.sh_dtprt, "ww_outg.part.dtprt", dtprt, 15, static_cast<size_t>(ndtp));
   Args::V2<Real>* o2[WW_OUTGP_N2D] = {&g.phs, &g.ptp, &g.plp, &g.pdir, &g.psi, &g.pws, &g.pthp0, &g.pqp,
                                       &g.ppe, &g.pgw, &g.psw, &g.ptm1, &g.pt1, &g.pt2, &g.pep};
   for (int k = 0; k < WW_OUTGP_N2D; ++k) {
@@ -476,21 +564,58 @@ int run_part(const int* ipar, const float* rpar, const int* flogrd, const int* f
       *o1[k] = U1<Real>(b.f1[k].data(), nr);
     }
   }
-  ww::iogo::w3outg_part(Exec(), s, g);
-  Exec().fence("ww_outg_part");
+  ww::iogo::w3outg_part(exec, s, g);
+  if (in_place()) exec.fence("ww_outg_part");
+#if defined(KOKKOS_ENABLE_CUDA)
+  struct Pending {
+    float* dst;
+    size_t off;
+    size_t n;
+  };
+  Pending pending[WW_OUTGP_NFIELD];
+  int npending = 0;
+  size_t total = 0;
+  if (!in_place()) {
+    for (int k = 0; k < WW_OUTGP_NFIELD; ++k) {
+      if (!want(k + 1)) continue;
+      const size_t n = k < WW_OUTGP_N2D ? nr * nc : nr;
+      if (n > 0) total += n;
+    }
+    if (b.pin_d2h.extent(0) < total) {
+      b.pin_d2h = Kokkos::View<Real*, Kokkos::CudaHostPinnedSpace>(
+          Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_outg.part.pin_d2h"), total);
+    }
+  }
+  size_t off = 0;
+#endif
   for (int k = 0; k < WW_OUTGP_NFIELD; ++k) {
     if (!want(k + 1)) continue;
     const size_t n = k < WW_OUTGP_N2D ? nr * nc : nr;
-    if (!in_place()) {
+    if (!in_place() && n > 0) {
+#if defined(KOKKOS_ENABLE_CUDA)
       if (k < WW_OUTGP_N2D)
-        Kokkos::deep_copy(H2<Real>(fields[k], nr, nc), b.f2[k]);
+        Kokkos::deep_copy(exec, P2<Real>(b.pin_d2h.data() + off, nr, nc), b.f2[k]);
       else
-        Kokkos::deep_copy(H1<Real>(fields[k], nr), b.f1[k - WW_OUTGP_N2D]);
+        Kokkos::deep_copy(exec, P1<Real>(b.pin_d2h.data() + off, nr), b.f1[k - WW_OUTGP_N2D]);
+      pending[npending++] = Pending{fields[k], off, n};
+      off += n;
+#else
+      if (k < WW_OUTGP_N2D)
+        Kokkos::deep_copy(exec, H2<Real>(fields[k], nr, nc), b.f2[k]);
+      else
+        Kokkos::deep_copy(exec, H1<Real>(fields[k], nr), b.f1[k - WW_OUTGP_N2D]);
+#endif
     }
     g_part_back.fetch_add(1, std::memory_order_relaxed);
     g_part_back_bytes.fetch_add(static_cast<long long>(n * sizeof(float)), std::memory_order_relaxed);
   }
-  if (!in_place()) Exec().fence("ww_outg_part d2h");
+  if (!in_place()) {
+    exec.fence("ww_outg_part d2h");
+#if defined(KOKKOS_ENABLE_CUDA)
+    for (int i = 0; i < npending; ++i)
+      std::memcpy(pending[i].dst, b.pin_d2h.data() + pending[i].off, pending[i].n * sizeof(float));
+#endif
+  }
   g_part_calls.fetch_add(1, std::memory_order_relaxed);
   return WW_KOKKOS_OK;
 }
