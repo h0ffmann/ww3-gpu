@@ -1715,6 +1715,13 @@ runs exactly what it ran before.
   per-step inputs (340 bytes per point at NK = 24: `BJSEA`, `BWN1`, `BCG1`, `BPIN`, `BPSC`,
   `BWC`, `BTB`, `BTI`; 3.1 MB per step) are copied at every step again.
   A machine whose GPU drives no display can set `WW_KOKKOS_SRCE_BATCH_MIB=1024`.
+- **`WW_KOKKOS_SRCE_TEAM_SIZE`** is a CUDA-only tuning input, 1 to 1024, read once. Unset or an
+  invalid value keeps `Kokkos::AUTO`. The selected value is printed with the W3SRCE counters.
+  `W3SRCE`'s team loops assign independent bins/points to threads; each bin's arithmetic remains
+  in its existing order (v, `srce_kernel.hpp` and `snl1_team.hpp`, read 2026-12-05). The override
+  does not change host execution. No CUDA timing has compared explicit sizes yet (⚠); leave
+  `AUTO` as the default until an owner-supervised, uninstrumented three-run profile identifies a
+  faster setting. Do not use the setting to claim parity or speed before WW3 regtests.
 - **Chunks do not change the bits**: each team integrates its own point, and a chunk only
   changes which launch it is in (section 10, `WW_KOKKOS_SRCE_BATCH_MIB=64`, and below).
 
