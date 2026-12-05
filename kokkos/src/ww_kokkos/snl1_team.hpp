@@ -122,15 +122,19 @@ using ScratchRealView = Kokkos::View<Real*, Kokkos::LayoutRight, ScratchSpace,
 /// global memory on a GPU and in the same host memory on the CPU backends; the
 /// level changes where the buffers live, not the arithmetic.
 /// Minimum level-0 shared-memory float count for w3srce_team_device + snl1_team:
-/// holds W3SNL1's ue (NSPECY + NTH), W3SDS4's 4*NK + NSPEC scratch, W3SIN4's 2*NTH + 39
-/// scratch, and W3SLN1's 2*NTH + NK scratch (disjoint in time).
+/// holds W3SNL1's ue (NSPECY + NTH), W3SDS4's 4*NK + NSPEC scratch, W3SIN4's
+/// max(NK,NTH) + 3*NTH + 6*NK + 32 scratch, W3SPR4's 2*NK + 2*NTH + 4 scratch, and
+/// W3SLN1's NTH + NK + 4 scratch (disjoint in time).
 KOKKOS_INLINE_FUNCTION int snl1_device_sh_len(const Config& c, const Tables& t) {
   int len = t.nspecy + c.nth;
-  const int sds_need = t.nspec + 4 * t.nfr;
+  const int sds_need = 4 * t.nfr + t.nspec;
   if (sds_need > len) len = sds_need;
-  const int sin_need = 2 * c.nth + 40;
+  const int max_kn = t.nfr > c.nth ? t.nfr : c.nth;
+  const int sin_need = max_kn + 3 * c.nth + 6 * t.nfr + 32;
   if (sin_need > len) len = sin_need;
-  const int ln1_need = 2 * c.nth + t.nfr;
+  const int spr_need = 2 * t.nfr + 2 * c.nth + 4;
+  if (spr_need > len) len = spr_need;
+  const int ln1_need = c.nth + t.nfr + 4;
   if (ln1_need > len) len = ln1_need;
   return len;
 }

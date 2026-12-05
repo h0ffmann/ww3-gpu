@@ -1047,32 +1047,6 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
   Real* const pb = wk.pb;
 
   // 0 & 1. Pre-initialisation and uniform factors.
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int i) {
-    wk.s1[i] = zero;
-    wk.e1[i] = zero;
-    wk.ntimes[i] = 0;
-    wk.iksup[i] = 0;
-    wk.dk[i] = zero;
-    wk.hs[i] = zero;
-    wk.kbar[i] = zero;
-    wk.dck[i] = zero;
-    wk.efdf[i] = zero;
-    bth0[i] = zero;
-    sh_bth0[i] = zero;
-    wk.qb[i] = zero;
-    wk.s2[i] = zero;
-    wk.brm12[i] = zero;
-    for (int j = 0; j < 5; ++j) wk.msssum[j * nk + i] = zero;
-  });
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int i) {
-    bth[i] = zero;
-    ddiag[i] = zero;
-    srhs[i] = zero;
-    pb[i] = zero;
-    wk.pb2[i] = zero;
-  });
-  team.team_barrier();
-
   Sds4Mid mid;
   mid.facturb = (((ssdsc[4] * (pt.ustar * pt.ustar)) / kGrav) * pt.dair) / kDwat;
   mid.dikcumul = nint(p.ssdsbrf1 / (p.xfr - one));
@@ -1080,9 +1054,40 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
   const int ik1 = mid.ik1;
   const int nfreq = nk - ik1 + 1;
   const int nbins = nfreq * nth;
+  const bool need_mss = (ssdsc[7] > zero || ssdsc[10] > zero || ssdsc[17] > zero);
+  const bool need_wc = (pt.flogrd57 || pt.flogrd58);
+  const bool fast_case1 = kStandardLab && (ik1 == 1) && !need_mss;
+
+  if (!fast_case1) {
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int i) {
+      wk.s1[i] = zero;
+      wk.e1[i] = zero;
+      wk.ntimes[i] = 0;
+      wk.iksup[i] = 0;
+      wk.dk[i] = zero;
+      wk.hs[i] = zero;
+      wk.kbar[i] = zero;
+      wk.dck[i] = zero;
+      wk.efdf[i] = zero;
+      bth0[i] = zero;
+      sh_bth0[i] = zero;
+      wk.qb[i] = zero;
+      wk.s2[i] = zero;
+      wk.brm12[i] = zero;
+      for (int j = 0; j < 5; ++j) wk.msssum[j * nk + i] = zero;
+    });
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int i) {
+      bth[i] = zero;
+      ddiag[i] = zero;
+      srhs[i] = zero;
+      pb[i] = zero;
+      wk.pb2[i] = zero;
+    });
+    team.team_barrier();
+  }
 
   // 1.b MSS (skipped under default ST4 where ssdsc[7/10/17] == 0).
-  if (ssdsc[7] > zero || ssdsc[10] > zero || ssdsc[17] > zero) {
+  if (need_mss) {
     Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_mss(p, f, pt, wk, mid); });
     team.team_barrier();
   }
@@ -1090,7 +1095,9 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
   // 2. Spontaneous breaking.
   const int sds_case = kStandardLab ? 1 : nint(p.ssdsc[0]);
   if (sds_case == 1) {
-    // 2.a.1 Saturation: each (ik, ith) dot product runs independently in exact j=0..nsat-1 order.
+    // 2.a.1 Saturation: in fast_case1 keep bth in L0 shared memory (sh_brlambda, overwritten
+    //       in-place with brl in the fused loop below), eliminating global bth/pb/bth0 traffic.
+    Real* const bth_buf = fast_case1 ? sh_brlambda : bth;
     const int nsat = static_cast<int>(f.satweights.extent(0));
     if (p.ssdsdth >= static_cast<Real>(180)) {
       Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nfreq), [&](const int idx) {
@@ -1101,9 +1108,9 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
         Real asum = zero;
         for (int ith = 0; ith < nth; ++ith) asum = asum + a[is0 + ith];
         const Real b0 = asum * facsat;
-        bth0[ik - 1] = b0;
+        if (!fast_case1 || need_wc) bth0[ik - 1] = b0;
         sh_bth0[ik - 1] = b0;
-        for (int ith = 0; ith < nth; ++ith) bth[is0 + ith] = b0;
+        for (int ith = 0; ith < nth; ++ith) bth_buf[is0 + ith] = b0;
       });
       team.team_barrier();
     } else {
@@ -1122,7 +1129,7 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
           for (int j = 0; j < nsat; ++j)
             acc = acc + f.satweights(j, ith) * a[is0 + f.satindices(j, ith) - 1];
         }
-        bth[is0 + ith] = acc * facsat;
+        bth_buf[is0 + ith] = acc * facsat;
       });
       team.team_barrier();
       Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nfreq), [&](const int idx) {
@@ -1132,8 +1139,8 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
         int i = is0;
         bool found = false;
         for (; i < is0 + nth; ++i) {
-          if (bth[i] >= lim) {
-            lim = bth[i];
+          if (bth_buf[i] >= lim) {
+            lim = bth_buf[i];
             ++i;
             found = true;
             break;
@@ -1141,8 +1148,8 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
         }
         if (!found) lim = Kokkos::Experimental::quiet_NaN_v<Real>;
         for (; i < is0 + nth; ++i)
-          if (bth[i] > lim) lim = bth[i];
-        bth0[ik - 1] = lim;
+          if (bth_buf[i] > lim) lim = bth_buf[i];
+        if (!fast_case1 || need_wc) bth0[ik - 1] = lim;
         sh_bth0[ik - 1] = lim;
       });
       team.team_barrier();
@@ -1174,18 +1181,21 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
       const int ik = is / nth + 1;
       const int ith = is % nth;
+      const Real b = bth_buf[is];
       Real di = zero;
       if (ik >= ik1) {
         const Real coef1 = sh_c1[ik - 1];
-        const Real v = mvec_powf_lane(ith, nth, max_r(bth[is] - coef1, zero), ssdsp);
+        const Real v = mvec_powf_lane(ith, nth, max_r(b - coef1, zero), ssdsp);
         di = sh_sdi[ik - 1] + sh_c2[ik - 1] * v;
         ddiag[is] = di;
       }
-      const Real m = max_r(Kokkos::sqrt(bth[is]) - epsr, zero);
+      const Real m = max_r(Kokkos::sqrt(b) - epsr, zero);
       const Real pbi = (m * m) * static_cast<Real>(28.16);
-      pb[is] = pbi;
       const Real brl = pbi / sds4_detail::kTwoPiSq;
-      brlambda[is] = brl;
+      if (!fast_case1 || need_wc) {
+        pb[is] = pbi;
+        brlambda[is] = brl;
+      }
       sh_brlambda[is] = brl;
       srhs[is] = di * a[is];
     });
@@ -1231,6 +1241,7 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
     const bool has_ct = (f.cumulw_t.extent(0) == f.cumulw.extent(1)) &&
                         (f.cumulw_t.extent(1) == f.cumulw.extent(0)) &&
                         (f.cumulw_t.extent(0) > 0);
+    const size_t ct_stride = has_ct ? f.cumulw_t.stride(1) : 0;
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nbins), [&](const int idx) {
       const int ik = ik1 + idx / nth;
       const int ith0 = idx % nth;
@@ -1240,18 +1251,31 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
       const Real dvisc = -(((ssdsc[20] * static_cast<Real>(4.)) * kk) * kk);
       Real renewalfreq = (ssdsc[2] > zero && ik > mid.dikcumul) ? wk.s1[ik - 1] : zero;
       if (ssdsc[2] < zero && ik > mid.dikcumul) {
-        for (int ik2 = ik1; ik2 <= ik - mid.dikcumul; ++ik2) {
-          if (sh_bth0[ik2 - 1] > p.ssdsbr) {
-            const int is2 = (ik2 - 1) * nth;
-            Real v = zero;
-            if (has_ct) {
+        if (has_ct) {
+          const Real* const ct_row = &f.cumulw_t(is0, 0);
+          for (int ik2 = ik1; ik2 <= ik - mid.dikcumul; ++ik2) {
+            if (sh_bth0[ik2 - 1] > p.ssdsbr) {
+              const int is2 = (ik2 - 1) * nth;
+              const Real* const ct_p = ct_row + static_cast<size_t>(is2) * ct_stride;
+              const Real* const br_p = sh_brlambda + is2;
+              Real v = zero;
+#if defined(__CUDA_ARCH__)
+#pragma unroll 4
+#endif
               for (int j = 0; j < nth; ++j)
-                v = v + f.cumulw_t(is0, is2 + j) * sh_brlambda[is2 + j];
-            } else {
+                v = v + ct_p[static_cast<size_t>(j) * ct_stride] * br_p[j];
+              renewalfreq = renewalfreq + v;
+            }
+          }
+        } else {
+          for (int ik2 = ik1; ik2 <= ik - mid.dikcumul; ++ik2) {
+            if (sh_bth0[ik2 - 1] > p.ssdsbr) {
+              const int is2 = (ik2 - 1) * nth;
+              Real v = zero;
               for (int j = 0; j < nth; ++j)
                 v = v + f.cumulw(is2 + j, is0) * sh_brlambda[is2 + j];
+              renewalfreq = renewalfreq + v;
             }
-            renewalfreq = renewalfreq + v;
           }
         }
       }

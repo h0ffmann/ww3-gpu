@@ -164,7 +164,7 @@ KOKKOS_INLINE_FUNCTION void w3spr4_point(const Params& p, const Fields& f, const
 /// Team-parallel W3SPR4 for CUDA: distributes the NK independent powf evaluations and per-IK
 /// directional sums across team threads while keeping the cross-IK sums (elcs, elsn, amax,
 /// emean, fmean, fmean1, wnmean, fmeanws) in the exact Fortran (IK, ITH) and IK order.
-/// `sh_sigfac` is team scratch of length at least NK (e.g. snl1 scratch sa1, idle outside DIA).
+/// `sh` is level-0 team scratch of length at least 2*NK + 2*NTH + 4 (e.g. snl1 scratch ue).
 template <class TeamMember>
 #if defined(__CUDACC__)
 __noinline__
@@ -175,7 +175,7 @@ KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const 
                                         Real& ustar, Real& usdir, Real& emean, Real& fmean,
                                         Real& fmean1, Real& wnmean, Real& amax, Real& cd, Real& z0,
                                         Real& charn, Real& fmeanws, Real& dlwmean, Real* work,
-                                        int* iwork, Real* sh_sigfac) {
+                                        int* iwork, Real* sh) {
   (void)iwork;
   const int nk = p.nk;
   const int nth = p.nth;
@@ -184,8 +184,17 @@ KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const 
   Real* const eb2 = work + nk;
   Real* const pwsig = work + 2 * nk;
   Real* const pwwn = work + 3 * nk;
+  Real* const sh_sigfac = sh;
+  Real* const sh_amax = sh + nk;
+  Real* const sh_ecos = sh + 2 * nk;
+  Real* const sh_esin = sh + 2 * nk + nth;
+  Real* const sh_el = sh + 2 * nk + 2 * nth;
   const Real two_wtail = static_cast<Real>(2.) * p.wwnmeanptail;
 
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith) {
+    sh_ecos[ith] = f.ecos(ith);
+    sh_esin[ith] = f.esin(ith);
+  });
   Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int l) {
     const int ik = l + 1;
     sh_sigfac[l] = dm::powf(f.sig(ik), p.ssdsc[11]) * f.dden(l) / cg[l];
@@ -193,36 +202,63 @@ KOKKOS_FUNCTION void w3spr4_team(const TeamMember& team, const Params& p, const 
     pwwn[l] = mvec_powf_lane(l, nk, wn[l], p.wwnmeanp);
     Real ebk = 0;
     Real eb2k = 0;
+    Real amaxk = 0;
     const int base = l * nth;
     for (int ith = 0; ith < nth; ++ith) {
       const Real aa = a[base + ith];
       ebk = ebk + aa;
       if (llws[base + ith] != 0) eb2k = eb2k + aa;
+      amaxk = max_r(amaxk, aa);
     }
     eb[l] = ebk;
     eb2[l] = eb2k;
+    sh_amax[l] = amaxk;
   });
   team.team_barrier();
+
+  // Fold elcs and elsn concurrently on two threads in exact (IK, ITH) order using shared ecos/esin.
+  if (team.team_size() >= 2) {
+    const int tid = team.team_rank();
+    if (tid == 0) {
+      Real elcs = 0;
+      for (int ik = 0; ik < nk; ++ik) {
+        const Real sigfac = sh_sigfac[ik];
+        const int base = ik * nth;
+        for (int ith = 0; ith < nth; ++ith) elcs = elcs + a[base + ith] * sh_ecos[ith] * sigfac;
+      }
+      sh_el[0] = elcs;
+    } else if (tid == 1) {
+      Real elsn = 0;
+      for (int ik = 0; ik < nk; ++ik) {
+        const Real sigfac = sh_sigfac[ik];
+        const int base = ik * nth;
+        for (int ith = 0; ith < nth; ++ith) elsn = elsn + a[base + ith] * sh_esin[ith] * sigfac;
+      }
+      sh_el[1] = elsn;
+    }
+    team.team_barrier();
+  } else {
+    Real elcs = 0, elsn = 0;
+    for (int ik = 0; ik < nk; ++ik) {
+      const Real sigfac = sh_sigfac[ik];
+      const int base = ik * nth;
+      for (int ith = 0; ith < nth; ++ith) {
+        const Real aa = a[base + ith];
+        elcs = elcs + aa * sh_ecos[ith] * sigfac;
+        elsn = elsn + aa * sh_esin[ith] * sigfac;
+      }
+    }
+    sh_el[0] = elcs;
+    sh_el[1] = elsn;
+  }
 
   Kokkos::single(Kokkos::PerTeam(team), [&]() {
     Real unz = max_r(static_cast<Real>(0.01), u);
     ustar = max_r(static_cast<Real>(0.0001), ustar);
-    Real elcs = 0;
-    Real elsn = 0;
     Real amaxl = 0;
-    for (int ik = 1; ik <= nk; ++ik) {
-      const Real sigfac = sh_sigfac[ik - 1];
-      const int base = (ik - 1) * nth;
-      for (int ith = 0; ith < nth; ++ith) {
-        const int idx = base + ith;
-        const Real aa = a[idx];
-        elcs = elcs + aa * f.ecos(idx) * sigfac;
-        elsn = elsn + aa * f.esin(idx) * sigfac;
-        amaxl = max_r(amaxl, aa);
-      }
-    }
+    for (int ik = 0; ik < nk; ++ik) amaxl = max_r(amaxl, sh_amax[ik]);
     amax = amaxl;
-    dlwmean = dm::atan2f(elsn, elcs);
+    dlwmean = dm::atan2f(sh_el[1], sh_el[0]);
 
     Real emeanl = 0, emeanws = 0, fmeanl = 0, fmean1l = 0, wnmeanl = 0, fmeanwsl = 0;
     for (int ik = 1; ik <= nk; ++ik) {
