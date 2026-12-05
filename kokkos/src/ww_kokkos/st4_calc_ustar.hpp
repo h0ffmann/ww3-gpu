@@ -28,13 +28,28 @@ namespace calc_ustar_detail {
 KOKKOS_INLINE_FUNCTION Real fmin2(Real a, Real b) { return (b < a) ? b : a; }
 KOKKOS_INLINE_FUNCTION Real fmax2(Real a, Real b) { return (b > a) ? b : a; }
 KOKKOS_INLINE_FUNCTION int imin2(int a, int b) { return (b < a) ? b : a; }
+KOKKOS_INLINE_FUNCTION Real ldg_r(const Real* ptr) {
+#if defined(__CUDA_ARCH__)
+  return __ldg(ptr);
+#else
+  return *ptr;
+#endif
+}
 }  // namespace calc_ustar_detail
 
 /// CALC_USTAR(WINDSPEED, TAUW, USTAR, Z0, CHARN): friction velocity, roughness
 /// and Charnock coefficient from the 10 m wind and the wave-supported stress.
-/// Called by w3spr4_point (w3src4md.F90:361).
+/// Called by w3spr4_point and w3spr4_team (w3src4md.F90:361).
+/// Kept out-of-line on CUDA so the cold Newton loop (tanhf/powf/logf/expf) does
+/// not inflate register pressure in w3spr4_team for all threads.
+#if defined(__CUDACC__)
+inline __noinline__ KOKKOS_FUNCTION void calc_ustar(const Params& p, const Fields& f,
+                                                    Real windspeed, Real tauw, Real& ustar,
+                                                    Real& z0, Real& charn) {
+#else
 KOKKOS_INLINE_FUNCTION void calc_ustar(const Params& p, const Fields& f, Real windspeed,
                                        Real tauw, Real& ustar, Real& z0, Real& charn) {
+#endif
   using calc_ustar_detail::fmax2;
   using calc_ustar_detail::fmin2;
   using calc_ustar_detail::imin2;
@@ -56,8 +71,10 @@ KOKKOS_INLINE_FUNCTION void calc_ustar(const Params& p, const Fields& f, Real wi
     const Real delj1 = fmin2(static_cast<Real>(1.), xj - static_cast<Real>(j));
     const Real delj2 = static_cast<Real>(1.) - delj1;
     // :1947-1948; TAUT(0:ITAUMAX,0:JUMAX) is 0-based, so (IND,J) is f.taut(ind,j).
-    ustar = (f.taut(ind, j) * deli2 + f.taut(ind + 1, j) * deli1) * delj2 +
-            (f.taut(ind, j + 1) * deli2 + f.taut(ind + 1, j + 1) * deli1) * delj1;
+    // Read-only stress table: route through CUDA read-only cache via __ldg.
+    using calc_ustar_detail::ldg_r;
+    ustar = (ldg_r(&f.taut(ind, j)) * deli2 + ldg_r(&f.taut(ind + 1, j)) * deli1) * delj2 +
+            (ldg_r(&f.taut(ind, j + 1)) * deli2 + ldg_r(&f.taut(ind + 1, j + 1)) * deli1) * delj1;
   } else {
     Real xmin;
     if (p.capchnk[0] == static_cast<Real>(1.)) {  // :1950, Donelan (2018)

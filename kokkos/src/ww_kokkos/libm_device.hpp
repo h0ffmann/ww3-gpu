@@ -32,6 +32,14 @@ namespace ww::dm {
 // iogo_w3outg.hpp).
 namespace dev {
 #if defined(WW_KOKKOS_LIBM)
+#if defined(__CUDACC__)
+// Out-of-line on CUDA for cold CORE-MATH routines not used in hot ST4/SRCE team loops.
+// Keeping expf/logf/powf/sincosf/tanhf/log10f/atan2f/exp/tanh/mvec_* inline keeps
+// w3spr4_team, w3sin4_team, and w3sds4_team free of nested-call ABI spills.
+#define WW_DM_DEV_COLD inline __noinline__ KOKKOS_FUNCTION
+#else
+#define WW_DM_DEV_COLD KOKKOS_INLINE_FUNCTION
+#endif
 inline constexpr bool kFma = WW_LIBM_HOST_FMA != 0;
 KOKKOS_INLINE_FUNCTION float expf(float x) { return ww::libm::expf<kFma>(x); }
 KOKKOS_INLINE_FUNCTION float logf(float x) { return ww::libm::logf<kFma>(x); }
@@ -40,16 +48,17 @@ KOKKOS_INLINE_FUNCTION void sincosf(float x, float* s, float* c) { ww::libm::sin
 KOKKOS_INLINE_FUNCTION float tanhf(float x) { return ww::libm::tanhf(x); }
 KOKKOS_INLINE_FUNCTION float log10f(float x) { return ww::libm::log10f(x); }
 KOKKOS_INLINE_FUNCTION float atan2f(float y, float x) { return ww::libm::atan2f(y, x); }
-KOKKOS_INLINE_FUNCTION float coshf(float x) { return ww::libm::coshf(x); }
-KOKKOS_INLINE_FUNCTION float sinhf(float x) { return ww::libm::sinhf(x); }
-KOKKOS_INLINE_FUNCTION float asinf(float x) { return ww::libm::asinf(x); }
-KOKKOS_INLINE_FUNCTION float acosf(float x) { return ww::libm::acosf(x); }
+WW_DM_DEV_COLD float coshf(float x) { return ww::libm::coshf(x); }
+WW_DM_DEV_COLD float sinhf(float x) { return ww::libm::sinhf(x); }
+WW_DM_DEV_COLD float asinf(float x) { return ww::libm::asinf(x); }
+WW_DM_DEV_COLD float acosf(float x) { return ww::libm::acosf(x); }
 KOKKOS_INLINE_FUNCTION double exp(double x) { return ww::libm::exp<kFma>(x); }
 KOKKOS_INLINE_FUNCTION double tanh(double x) { return ww::libm::tanh(x); }
 KOKKOS_INLINE_FUNCTION float mvec_expf(float x) { return ww::libm::mvec_expf<kFma>(x); }
 KOKKOS_INLINE_FUNCTION float mvec_powf(float x, float y) { return ww::libm::mvec_powf<kFma>(x, y); }
 KOKKOS_INLINE_FUNCTION float mvec_sinf(float x) { return ww::libm::mvec_sinf<kFma>(x); }
 KOKKOS_INLINE_FUNCTION float mvec_cosf(float x) { return ww::libm::mvec_cosf<kFma>(x); }
+#undef WW_DM_DEV_COLD
 #else
 KOKKOS_INLINE_FUNCTION float expf(float x) { return Kokkos::exp(x); }
 KOKKOS_INLINE_FUNCTION float logf(float x) { return Kokkos::log(x); }

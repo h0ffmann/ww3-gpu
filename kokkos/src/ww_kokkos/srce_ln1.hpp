@@ -31,6 +31,13 @@ namespace ln1_detail {
 // build's minss/maxss (w3sln1md.o), which is not always the GIMPLE order.
 KOKKOS_INLINE_FUNCTION Real fmin2(Real a, Real b) { return (b < a) ? b : a; }
 KOKKOS_INLINE_FUNCTION Real fmax2(Real a, Real b) { return (b > a) ? b : a; }
+KOKKOS_INLINE_FUNCTION Real ldg(const Real* ptr) {
+#if defined(__CUDA_ARCH__)
+  return __ldg(ptr);
+#else
+  return *ptr;
+#endif
+}
 }  // namespace ln1_detail
 
 /// W3SLN1(K, FHIGH, USTAR, USDIR, S) for one point.
@@ -124,8 +131,9 @@ KOKKOS_INLINE_FUNCTION void w3sln1_team(const TeamMember& team, const Params& p,
     const Real u2 = ustar * ustar;
     const Real fac = p.slnc1 * (u2 * u2);
     const Real ff1 = p.fspm * kGrav / (static_cast<Real>(28.) * ustar);
-    const Real ff2 = p.fshf * fmin2(sig[nk - 1], fhigh);
-    const Real ffilt = fmin2(static_cast<Real>(2.) * sig[nk - 1], fmax2(ff2, ff1));
+    const Real signk = ln1_detail::ldg(sig + (nk - 1));
+    const Real ff2 = p.fshf * fmin2(signk, fhigh);
+    const Real ffilt = fmin2(static_cast<Real>(2.) * signk, fmax2(ff2, ff1));
     sh_sc[0] = cosu;
     sh_sc[1] = sinu;
     sh_sc[2] = fac;
@@ -137,26 +145,44 @@ KOKKOS_INLINE_FUNCTION void w3sln1_team(const TeamMember& team, const Params& p,
   const Real sinu = sh_sc[1];
   const Real fac = sh_sc[2];
   const Real ffilt = sh_sc[3];
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith0) {
-    const Real m = fmax2(static_cast<Real>(0.), ecos[ith0] * cosu + esin[ith0] * sinu);
-    const Real m2 = m * m;
-    sh_dirf[ith0] = m2 * m2;
-  });
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int ik0) {
-    const Real rfr = sig[ik0] / ffilt;
-    if (rfr < static_cast<Real>(0.5)) {
-      sh_wnf[ik0] = 0;
+  // Run sh_dirf (NTH) and sh_wnf (NK) in one team range so both warps of a 64-thread team work
+  // concurrently instead of leaving half the team idle in each loop.
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth + nk), [&](const int idx) {
+    if (idx < nth) {
+      const Real m = fmax2(static_cast<Real>(0.),
+                           ln1_detail::ldg(ecos + idx) * cosu + ln1_detail::ldg(esin + idx) * sinu);
+      const Real m2 = m * m;
+      sh_dirf[idx] = m2 * m2;
     } else {
-      const Real r2 = rfr * rfr;
-      const Real rm4 = static_cast<Real>(1.) / (r2 * r2);
-      sh_wnf[ik0] = fac / k[ik0] * dm::expf(-rm4);
+      const int ik0 = idx - nth;
+      const Real rfr = ln1_detail::ldg(sig + ik0) / ffilt;
+      if (rfr < static_cast<Real>(0.5)) {
+        sh_wnf[ik0] = 0;
+      } else {
+        const Real r2 = rfr * rfr;
+        const Real rm4 = static_cast<Real>(1.) / (r2 * r2);
+        sh_wnf[ik0] = fac / ln1_detail::ldg(k + ik0) * dm::expf(-rm4);
+      }
     }
   });
   team.team_barrier();
 
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
-    s[is] = sh_wnf[is / nth] * sh_dirf[is % nth];
-  });
+  // Incremental (ik, ith) stepping avoids per-bin integer division by runtime nth.
+  const int tid = team.team_rank();
+  const int tsz = team.team_size();
+  const int step_ik = tsz / nth;
+  const int step_ith = tsz - step_ik * nth;
+  int ik = tid / nth;
+  int ith = tid - ik * nth;
+  for (int is = tid; is < nspec; is += tsz) {
+    s[is] = sh_wnf[ik] * sh_dirf[ith];
+    ik += step_ik;
+    ith += step_ith;
+    if (ith >= nth) {
+      ith -= nth;
+      ++ik;
+    }
+  }
   team.team_barrier();
 }
 
