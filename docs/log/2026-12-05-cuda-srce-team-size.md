@@ -39,12 +39,14 @@ standalone device math sweep explain the model discrepancy?
 - The owner then ran the uninstrumented `WW3GPU_SWITCH=switch_lab_ompg
   WW3GPU_RUNS=/tmp/ww3-auto bash scripts/ww3-gpu.sh --ww3-gpu full --gpu --kokkos resident
   --repeat 3` sweep on the Intel Core i9-14900 and RTX 4090 (v, terminal output, 2026-12-05).
-  The default `AUTO` CUDA team geometry completed `ww3_shel` in a median 16.15 s across three
+  With no explicit team-size variable, CUDA `ww3_shel` completed in a median 16.15 s across three
   Kokkos runs; the pure NOAA OpenMP run median was 26.00 s. The 1-minute load average was 11.02
-  before and 14.63 after timing, above the bench table's load limit. The run reports a same-
-  executable Fortran `hs` maximum absolute difference of 2.384e-7 (tolerance pass), and bytewise
-  differences in `out_grd.ww3` and `ww3.field.nc`. This is an owner-provided baseline for choosing
-  team sizes, not an idle-machine result or a parity verdict (⚠).
+  before and 14.63 after timing, above the bench table's load limit. The terminal prompt showed
+  `main` with uncommitted changes, and the output did not include the CUDA team-size banner added
+  by this PR, so this is a reference baseline, not evidence that the PR build ran. The run reports
+  a same-executable Fortran `hs` maximum absolute difference of 2.384e-7 (tolerance pass), and
+  bytewise differences in `out_grd.ww3` and `ww3.field.nc`. This is not an idle-machine result or
+  a parity verdict (⚠).
 
 ## Result
 
@@ -53,7 +55,7 @@ the default launch shape and host execution unchanged (v, source review). Runtim
 from an explicit team size is not measured (⚠). The inference that CUDA-native differences do not
 by themselves explain the model discrepancy follows from the configured `WW_KOKKOS_LIBM=ON` cache
 and the standalone sweep (v, issue #350 evidence, 2026-12-05). The later one-run profile and the
-three-run `AUTO` baseline still report the same-executable Fortran mismatch and bytewise file
+three-run baseline still report the same-executable Fortran mismatch and bytewise file
 differences (v, owner-provided terminal output, 2026-12-05). The SRCE model discrepancy remains
 unresolved (⚠).
 
