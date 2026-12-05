@@ -93,9 +93,10 @@ KOKKOS_INLINE_FUNCTION void w3qck3_loops(const L& lp, int mx, int my, int nx, in
 
   // :1085, FLA = 0. over the whole 1-MY..MY*MX range (a memset in the object):
   // the propagation reads FLA(IXY-INC) of the lowest column, which stays 0
-  // without closure.
+  // without closure. Disjoint from Q and CFLL in closure part 1 below, so both
+  // share a single team barrier.
   const int nfla = qck3_work_reals(mx, my);
-  lp.par(0, nfla, [&](int i) { fla[i] = r0; });
+  lp.par_nobarrier(0, nfla, [&](int i) { fla[i] = r0; });
 
   // :1087-1112, closure part 1. Serial, statements in source order inside one
   // IY, because columns may alias when NX < 3. IADN1 and IADN2 are read here
@@ -107,17 +108,22 @@ KOKKOS_INLINE_FUNCTION void w3qck3_loops(const L& lp, int mx, int my, int nx, in
   const int iadn2 = iad02 + my * nx;
   // Every index of one IY is IY modulo MY, so two IY never touch the same element.
   if (close) {
-    lp.par(1, ny + 1, [&](int iy) {
+    lp.par_nobarrier(1, ny + 1, [&](int iy) {
       q[iy + iad00 + qoff] = q[iy + iadn0 + qoff];  // :1102, 1 ghost column to the left
       q[iy + iadn1 + qoff] = q[iy + qoff];          // :1103, 1st ghost column to the right
       q[iy + iadn2 + qoff] = q[iy + iad02 + qoff];  // :1104, 2nd ghost column to the right
       cfll[iy + iadn1 - 1] = cfll[iy - 1];          // :1105, CFLL extension column, persists
     });
   }
+  lp.barrier();
 
-  // :1130-1172, central points, 3rd order with the ULTIMATE limiter.
-  lp.par(1, nb0 + 1, [&](int ip) {
-    const int ixy = mapbou[ip - 1];
+  // :1130-1234, flux loops: central (1..nb0), boundary above (nb0+1..nb1),
+  // boundary below (nb1+1..nb2). W3MAP3 partitions MAPBOU by mutually exclusive
+  // MAPSTA predicates (w3pro3md.F90:268-308,332-372), so all three loops read
+  // only MAPBOU, CFLL, Q and write pairwise disjoint elements of FLA; one team
+  // barrier at the end suffices.
+  lp.par_nobarrier(1, nb0 + 1, [&](int ip) {
+    const int ixy = ro_load(mapbou + (ip - 1));
     // :1133. The sum is commutative; -O3 adds CFLL(IXY+INC) + CFLL(IXY), then * 0.5.
     const Real cfl = (cfll[ixy + inc - 1] + cfll[ixy - 1]) * r05;
     // :1134. SIGN(1.1,CFL) is copysign: CFL = -0.0 gives -1.1 and selects the
@@ -173,8 +179,8 @@ KOKKOS_INLINE_FUNCTION void w3qck3_loops(const L& lp, int mx, int my, int nx, in
   });
 
   // :1187-1204, boundary above: CFL from CFLL(IXY). MIN_EXPR <s, 0.0>, minss 0,s.
-  lp.par(nb0 + 1, nb1 + 1, [&](int ip) {
-    const int ixy = mapbou[ip - 1];
+  lp.par_nobarrier(nb0 + 1, nb1 + 1, [&](int ip) {
+    const int ixy = ro_load(mapbou + (ip - 1));
     const Real cfl = cfll[ixy - 1];
     const Real s = Kokkos::copysign(r11, cfl);
     const int ixyc = ixy - inc * fint(min_r(s, r0));
@@ -182,13 +188,14 @@ KOKKOS_INLINE_FUNCTION void w3qck3_loops(const L& lp, int mx, int my, int nx, in
   });
 
   // :1217-1234, boundary below: CFL from CFLL(IXY+INC). MIN_EXPR as above.
-  lp.par(nb1 + 1, nb2 + 1, [&](int ip) {
-    const int ixy = mapbou[ip - 1];
+  lp.par_nobarrier(nb1 + 1, nb2 + 1, [&](int ip) {
+    const int ixy = ro_load(mapbou + (ip - 1));
     const Real cfl = cfll[ixy + inc - 1];
     const Real s = Kokkos::copysign(r11, cfl);
     const int ixyc = ixy - inc * fint(min_r(s, r0));
     fla[ixy + foff] = q[ixyc + qoff] * cfl;  // :1221
   });
+  lp.barrier();
 
   // :1240-1247, closure part 2: FLA column 0 <- column NX, whole columns.
   if (close) {
@@ -200,15 +207,15 @@ KOKKOS_INLINE_FUNCTION void w3qck3_loops(const L& lp, int mx, int my, int nx, in
   // incoming flux from above (FLA(IXY) < 0), 0 otherwise; comiss, so a NaN
   // flux compares false and reads column 0 (:1261-1270).
   lp.par(1, nact + 1, [&](int ip) {
-    const int ixy = mapact[ip - 1];
+    const int ixy = ro_load(mapact + (ip - 1));
     const Real fm = fla[ixy - inc + foff];
     const Real fp = fla[ixy + foff];
     const int jn = (fm > r0) ? -1 : 0;
     const int jp = (fp < r0) ? 1 : 0;
     // :1275-1276. Q + TRANS(IXY,JN)*FLA(IXY-INC), then - TRANS(IXY,JP)*FLA(IXY),
     // then MAX_EXPR <t, 0.0>, maxss 0,t: -0.0 and NaN both become +0.0.
-    const Real t = q[ixy + qoff] + fm * trans[static_cast<long>(jn + 1) * mymx + ixy - 1];
-    const Real u = t - fp * trans[static_cast<long>(jp + 1) * mymx + ixy - 1];
+    const Real t = q[ixy + qoff] + fm * ro_load(trans + (static_cast<long>(jn + 1) * mymx + ixy - 1));
+    const Real u = t - fp * ro_load(trans + (static_cast<long>(jp + 1) * mymx + ixy - 1));
     q[ixy + qoff] = max_r(u, r0);
   });
 }
