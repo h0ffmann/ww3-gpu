@@ -13,7 +13,9 @@
 # file that differs Fortran/Kokkos and is identical Fortran/Fortran counts in test_comp. Under
 # WW3GPU_KOKKOS the Kokkos run takes that preset's flags instead (ww3gpu_kokkos_env), kokkos_log
 # is W3INIT's parts line showing each part on Kokkos, and kokkos_spectra lists every
-# "W3<R> spectra|points computed" counter. Every run sets WW_KOKKOS_ALL and unsets the parts it
+# "W3<R> spectra|points computed" counter. `kokkos_parts` records each requested part's build,
+# selection, Kokkos banner state, summed count and whether that count is positive. Every run sets
+# WW_KOKKOS_ALL and unsets the parts it
 # does not turn on, so no flag is inherited from the shell. A Kokkos run that names its parts (not
 # ALL) also sets WW_KOKKOS_STRICT=1: a part it asks for that would run the Fortran stops it, so a
 # pair never compares the Fortran with itself unseen (kokkos/src/fortran_iface/PATCH.md section
@@ -139,7 +141,7 @@ if(old)
 endif()
 file(MAKE_DIRECTORY "${WW3GPU_OUT}/rows" "${WW3GPU_OUT}/logs")
 # A placeholder, so an entry killed before its end still has a row.
-file(WRITE "${rowf}" "${N}\t${TEST}\t${swname}\tno\tno\tno\tn/a\tn/a\t-\t0\t0\t-\t${OPTS}\n")
+file(WRITE "${rowf}" "${N}\t${TEST}\t${swname}\tno\tno\tno\tn/a\tn/a\t-\t0\t0\t-\t-\t${OPTS}\n")
 
 # run(<F|K|G>): one run of the entry; F and G with the Fortran, K with the Kokkos routines of
 # WW3GPU_ROUTINES or the flags of WW3GPU_KOKKOS.
@@ -274,6 +276,20 @@ if(NOT WW3GPU_KOKKOS STREQUAL "" AND EXISTS "${log}.K.log")
     list(APPEND spectra "${nm}:${sum_${nm}}")
   endforeach()
 endif()
+set(part_evidence -)
+if(NOT WW3GPU_KOKKOS STREQUAL "")
+  set(evidence_lines "")
+  foreach(f IN LISTS klogs)
+    file(STRINGS "${f}" pl REGEX "Kokkos parts \\(K Kokkos, F Fortran\\):")
+    list(APPEND evidence_lines ${pl})
+  endforeach()
+  if(EXISTS "${log}.K.log")
+    file(STRINGS "${log}.K.log" counter_lines REGEX "^ww_kokkos: W3[A-Z0-9_]+ (spectra|points) computed: [0-9]+$")
+  else()
+    set(counter_lines __MISSING_LOG__)
+  endif()
+  ww3gpu_part_execution(part_evidence "${WW3GPU_FLAGS}" "${evidence_lines}" "${counter_lines}")
+endif()
 if(spectra STREQUAL "")
   set(spectra 0)
 endif()
@@ -315,21 +331,8 @@ if(ran STREQUAL "yes")
                                "${WW3GPU_STAGE}/${TEST}/work_K_${N}/${bf}"
                       OUTPUT_VARIABLE bd ERROR_QUIET
                       OUTPUT_STRIP_TRAILING_WHITESPACE)
-      string(REGEX REPLACE "\n" ";" bl "${bd}")
-      set(only_banner TRUE)
-      set(nbl 0)
-      foreach(dl IN LISTS bl)
-        if(dl MATCHES "^[<>] ")
-          math(EXPR nbl "${nbl} + 1")
-          string(SUBSTRING "${dl}" 2 -1 txt)
-          if(NOT txt MATCHES "^  Kokkos ")
-            set(only_banner FALSE)
-          endif()
-        elseif(NOT dl MATCHES "^[0-9]+(,[0-9]+)?[acd][0-9]+" AND NOT dl MATCHES "^---$")
-          set(only_banner FALSE)
-        endif()
-      endforeach()
-      if(only_banner AND nbl GREATER 0)
+      ww3gpu_port_banner_only(only_banner "${bd}")
+      if(only_banner)
         list(APPEND banner "${bf}")
         list(REMOVE_ITEM port "${l}")
       endif()
@@ -388,7 +391,7 @@ endif()
 
 execute_process(COMMAND date +%s OUTPUT_VARIABLE t1 OUTPUT_STRIP_TRAILING_WHITESPACE)
 math(EXPR wall "${t1} - ${t0}")
-set(row "${N}\t${TEST}\t${swname}\t${built}\t${ran}\t${klog}\t${tc}\t${nv}\t${judged}\t${wall}\t${spectra}\t${self}\t${OPTS}")
+set(row "${N}\t${TEST}\t${swname}\t${built}\t${ran}\t${klog}\t${tc}\t${nv}\t${judged}\t${wall}\t${spectra}\t${part_evidence}\t${self}\t${OPTS}")
 file(WRITE "${rowf}" "${row}\n")
 message(STATUS "entry ${N} ${TEST} ${swname}: built=${built} ran=${ran} kokkos_log=${klog} test.comp=${tc} nccmp-tol=${nv} kokkos_spectra=${spectra} ww3_self=${self} port_banner=${nbanner}; logs ${log}.*")
 ww3gpu_row_verdict(why "${row}" "${WW3GPU_STRICT}")
