@@ -20,6 +20,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #pragma once
 
+#include <cstdint>
+
 #include <Kokkos_Core.hpp>
 
 #include "libm_device.hpp"
@@ -687,6 +689,13 @@ KOKKOS_INLINE_FUNCTION void sds4_whitecap(const Params& p, const Fields& f, cons
       whitecap[0] = whitecap[0] + coef4[ik - 1] * (one - whitecap[0]);
       whitecap[3] = whitecap[3] + coef5[ik - 1];
     }
+#if defined(__CUDA_ARCH__)
+    // Match the pinned x86 Fortran encoding of the invalid WCM diagnostic.
+    // CUDA arithmetic produces its own canonical NaN in the fold above.
+    if (Kokkos::bit_cast<std::uint32_t>(whitecap[3]) == 0x7fffffffu) {
+      whitecap[3] = Kokkos::bit_cast<Real>(std::uint32_t{0xffc00000u});
+    }
+#endif
   }
   if (flogrd58) {
     // Mean foam thickness, Reul and Chapron 2003, Fig. 3 (:2620-2645).
