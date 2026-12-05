@@ -121,6 +121,7 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [H100 preset: current-pin configure and compile handoff](2026-12-05-h100-preset-handoff.md) | #301, MPI-26 |
 | 2026-12-05 | [Structured MPI CPU and CUDA executable build evidence](2026-12-05-structured-mpi-executables.md) | #277 |
 | 2026-12-05 | [CUDA W3SRCE team-size tuning hook and device libm sweep](2026-12-05-cuda-srce-team-size.md) | #347, #350 |
+| 2026-12-05 | [CUDA W3SRCE parity discrepancy: static diagnosis stopped at the output boundary](2026-12-05-cuda-srce-parity-static-diagnosis.md) | #350 |
 | 2026-12-05 | [MPI matrix summary metadata](2026-12-05-mpi-summary-metadata.md) | #330, MPI-42 |
 | 2026-12-05 | [Current interpretation of matrix execution evidence](2026-12-05-current-kokkos-execution-evidence.md) | #295, #334 |
 | 2026-12-05 | [Team-parallel CUDA W3SRCE and register/stack reduction](2026-12-05-cuda-srce-team-parallel.md) | #367 |
