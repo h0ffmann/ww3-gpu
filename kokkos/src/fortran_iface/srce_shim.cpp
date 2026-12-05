@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <new>
@@ -520,6 +521,33 @@ struct BatchStep {
   int it, inflags24, flogrd57, flogrd58;
   Real dtg;
 };
+
+/// Guard for #350: the W3SDS4 slices of the device per-point rw scratch. #350 was the W3SDS4
+/// brlambda cache (NSPEC reals) passed through the same shared `sh` buffer as four NK-strided
+/// coefficient arrays, so brlambda overran them and W3SDS4 wrote a wrong spectrum; nccmp-tol then
+/// failed hs by metres on the RTX 4090. The #394/#395 rework moved brlambda into its own
+/// NSPEC-strided slot (srce_detail::DeviceCtx::brlambda) and the ST4 work block past it, which
+/// removes the overlap but leaves it unenforced. Re-derive that layout from the real accessors on
+/// the host, before rw is allocated, and stop if a slice overruns its slot or the buffer. Both
+/// checks are identities of the current layout, so they fire only when a change reintroduces #350.
+void check_device_scratch(const Params& p, const st4::Params& q, int work_reals) {
+  srce_detail::DeviceCtx c{};
+  c.rw = reinterpret_cast<ww::Real*>(static_cast<std::uintptr_t>(16));  // aligned offset base, never read
+  const auto off = [&](ww::Real* x) -> long {
+    return (reinterpret_cast<std::uintptr_t>(x) - reinterpret_cast<std::uintptr_t>(c.rw)) /
+           sizeof(ww::Real);
+  };
+  const long brlambda_end = off(c.brlambda(p.nspec)) + p.nspec;  // (17 + 1) * nspec
+  const long st4w_off = off(c.st4w(p));
+  const long sds4_end = st4w_off + st4::sds4_work_reals(q);
+  if (brlambda_end > st4w_off)
+    throw std::runtime_error(
+        "ww_srce: W3SDS4 scratch guard (#350): the brlambda slice overruns the ST4 work block");
+  if (sds4_end > work_reals)
+    throw std::runtime_error(
+        "ww_srce: W3SDS4 scratch guard (#350): the ST4 work block exceeds the per-point rw buffer (" +
+        std::to_string(sds4_end) + " > " + std::to_string(work_reals) + ")");
+}
 
 /// Points [n0, n0+n) of a ww_srce_batch call on ExecSpace: one copy of each
 /// array in, one launch of n teams, team i on point n0+i, one copy out. With `va`
@@ -1041,6 +1069,7 @@ int ww_srce_init(int igrid, const float* rpar, int nrpar, const int* ipar, int n
     g.tauice = DevReal1D("ww_srce.tauice", 2);
     g.work_reals = srce_work_reals(g.p, q);
     g.work_ints = srce_work_ints(p, q);
+    check_device_scratch(g.p, q, g.work_reals);  // #350: W3SDS4 team scratch disjoint and in rw
     g.rw = DevReal1D("ww_srce.rw", g.work_reals);
     g.iw = DevInt1D("ww_srce.iw", g.work_ints);
     g.dw = DevDouble1D("ww_srce.dw", srce_work_doubles(p));
