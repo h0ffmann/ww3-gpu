@@ -236,9 +236,23 @@ expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=missing,positive=un
   "part evidence: missing counters are not zero")
 ww3gpu_part_execution(ev "SRCE" "" "__MISSING_LOG__")
 expect("${ev}" "SRCE:built=unknown,selected=yes,banner=no,count=missing,positive=unknown" "part evidence: no banner means build state is unknown")
-ww3gpu_part_execution(ev "XYP3;KTP3" "${_ev_parts}" "ww_kokkos: W3XYP3 spectra: 8;ww_kokkos: W3KTP3 point calls: 3")
+set(_counter_fixture "${t}/part_counters.log")
+file(WRITE "${_counter_fixture}"
+  "ww_kokkos: W3XYP3 spectra: 8\n"
+  "ww_kokkos: W3KTP3 point calls: 3\n"
+  "ww_kokkos: W3OUTG Kokkos calls: 2\n"
+  "ww_kokkos: W3SIC4 points: 4\n"
+  "ww_kokkos: W3OUTG fields copied back D2H: 9\n"
+  "ww_kokkos: unrelated diagnostic\n")
+ww3gpu_read_part_counters(extracted "${_counter_fixture}")
+expect("${extracted}"
+  "ww_kokkos: W3XYP3 spectra: 8;ww_kokkos: W3KTP3 point calls: 3;ww_kokkos: W3OUTG Kokkos calls: 2;ww_kokkos: W3SIC4 points: 4"
+  "part counter extraction: alternate shapes retained, unrelated lines dropped")
+ww3gpu_part_execution(ev "XYP3;KTP3" "${_ev_parts}" "${extracted}")
 expect("${ev}" "XYP3:built=yes,selected=yes,banner=yes,count=8,positive=yes;KTP3:built=no,selected=yes,banner=no,count=3,positive=yes"
   "part evidence: alternate counter formats")
+ww3gpu_read_part_counters(extracted "${t}/no-such-counter-log")
+expect("${extracted}" "__MISSING_LOG__" "part counter extraction: missing log")
 ww3gpu_part_execution(ev "OUTG" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
 expect("${ev}" "OUTG:built=no,selected=yes,banner=no,count=missing,positive=unknown" "part evidence: expected zero counter line is missing")
 ww3gpu_part_execution(ev "FLX1" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")

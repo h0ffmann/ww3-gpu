@@ -346,6 +346,16 @@ function(ww3gpu_part_counter out_kind out_regex out_zero_suppressed part)
   set(${out_zero_suppressed} "${suppressed}" PARENT_SCOPE)
 endfunction()
 
+# Read only the known per-part counter line shapes from one rank's combined Kokkos log.
+function(ww3gpu_read_part_counters out file)
+  if(NOT EXISTS "${file}")
+    set(${out} __MISSING_LOG__ PARENT_SCOPE)
+    return()
+  endif()
+  file(STRINGS "${file}" lines REGEX "^ww_kokkos: (W3[A-Z0-9_]+ (spectra computed|points computed|spectra|point calls|Kokkos calls|points|calls): [0-9]+|DISTAB calls: [0-9]+)$")
+  set(${out} "${lines}" PARENT_SCOPE)
+endfunction()
+
 # A differing fort.* file is a port_banner only when every changed line is a Kokkos banner.
 function(ww3gpu_port_banner_only out diff_text)
   string(REPLACE "\n" ";" lines "${diff_text}")
