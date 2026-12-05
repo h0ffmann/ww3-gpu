@@ -95,3 +95,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Per-output `VA` sync under `MPI` without blanket whole-spectrum reads](2026-12-04-mpi-m8-device-bind-resident-outputs.md) | #42, #269 |
 | 2026-12-04 | [Resident `W3ULEV` and asymmetric CPU-MPI vs GPU-CUDA comparison](2026-12-04-resident-ulev-and-compare.md) | #42 |
 | 2026-12-04 | [Resident `BT4`, `IC1`, and `IS1` in `W3SRCE` plus OpenMP and MPI vs CUDA compare recipes](2026-12-04-resident-bt4-ic1-is1-compare.md) | #42 |
+| 2026-12-04 | [Audit of output, restart and multi-grid spectrum reads under `MPI`](2026-12-04-mpi-audit-spectrum-reads.md) | #278, #42 |
