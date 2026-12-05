@@ -64,9 +64,12 @@
 # --build-only compiles for the GPU without running and needs none. --ww3-gpu --cpu is the agents' regtest: its Kokkos run is
 # compared pair to pair with --ww3-noaa, pure NOAA WW3 at the fork's base; --ww3-gpu --gpu runs
 # --ww3-noaa on the CPU too and ends with the three ww3_shel wall times (--ww3-noaa, the Kokkos
-# run, the Fortran run of the same executable) and their ratio, one run each; --repeat N then runs
-# --ww3-noaa and the Kokkos case N times each, alternated, checks every output against run 1's and
-# prints the medians.
+# run, the Fortran run of the same executable) and their ratio, one run each; --repeat N keeps that
+# run-1 parity check against --ww3-noaa, then times --ww3 (MetOcean's WW3 7.14, WW3-metocean-7.14/)
+# and the Kokkos case N times each, alternated, checks every output against run 1's and prints the
+# medians. Because MetOcean's WW3 does not compile with OMPG, --repeat defaults the --ww3 baseline
+# to switch_lab_mpi (at physical core count, or WW3GPU_MPI_RANKS) when the caller's switch has
+# OMPG; WW3GPU_PERF_REF_SWITCH and WW3GPU_PERF_REF_MPI_RANKS override the --ww3 perf baseline.
 # --timers sets WW_KOKKOS_TIMERS=1 in the Kokkos run and prints where its time went: per part, the
 # copies to the device, the kernel and the copies back, and the time outside Kokkos (never with
 # --repeat: the timers fence the device, so their run is a breakdown, not a timing).
@@ -392,8 +395,74 @@ mpi_release() {
 mpi_path_release() {
   sed -nE 's#.*openmpi[-_]([0-9]+([.][0-9]+)*).*#\1#p' <<<"$1" | head -1
 }
+physical_cores() {
+  local n=""
+  if command -v lscpu >/dev/null 2>&1; then
+    n="$(lscpu -p=CORE,SOCKET 2>/dev/null | grep -v '^#' | sort -u | wc -l | tr -d ' ')"
+  fi
+  if [[ "$n" =~ ^[1-9][0-9]*$ ]]; then
+    echo "$n"
+  else
+    nproc
+  fi
+}
+# Resolve the --ww3 (MetOcean WW3 7.14) baseline switch, rank count and description for --repeat > 1
+# perf comparisons. Prints "switch|ranks|desc" or exits 64 on invalid settings.
+resolve_perf_ref() {
+  local caller_switch="$1" caller_ranks="$2" cname="$3" prebuilt="$4"
+  local ref_sw="${WW3GPU_PERF_REF_SWITCH:-}" ref_ranks="${WW3GPU_PERF_REF_MPI_RANKS:-}" ref_path desc
+  if [ "$cname" = coast ]; then
+    echo "ww3-gpu: --repeat perf comparison uses --ww3 (MetOcean WW3 7.14), whose ww3_bounc fails on coast (ww3_bounc.F90:556); use --repeat 1 for coast parity against --ww3-noaa" >&2
+    return 64
+  fi
+  if [ -n "$prebuilt" ]; then
+    if [ ! -x "$prebuilt/ww3-metocean/bin/ww3_shel" ]; then
+      echo "ww3-gpu: --repeat perf comparison needs MetOcean WW3 (--ww3) in $prebuilt/ww3-metocean/bin" >&2
+      return 64
+    fi
+    if [ -n "$ref_ranks" ]; then
+      echo "ww3-gpu: WW3GPU_PERF_REF_MPI_RANKS needs --ww3 from source" >&2
+      return 64
+    fi
+  fi
+  if [ -n "$ref_sw" ]; then
+    [[ "$ref_sw" =~ ^switch_lab_[a-z0-9]+(_[a-z0-9]+)*$ ]] && [ -f "$root/switches/$ref_sw" ] \
+      || { echo "ww3-gpu: WW3GPU_PERF_REF_SWITCH is a switches/switch_lab_* file, not '$ref_sw'" >&2; return 64; }
+    ref_path="$root/switches/$ref_sw"
+    if grep -qw OMPG "$ref_path"; then
+      echo "ww3-gpu: WW3GPU_PERF_REF_SWITCH ($ref_sw) has OMPG, which MetOcean's WW3 7.14 does not compile (model/src/w3iogomd.F90:2374 at 92e2cf66); use switch_lab_mpi or switch_lab_shrd" >&2
+      return 64
+    fi
+  elif grep -qw OMPG "$root/switches/$caller_switch"; then
+    ref_sw="switch_lab_mpi"
+    [ -z "$prebuilt" ] || ref_sw="switch_lab_shrd"
+    ref_path="$root/switches/$ref_sw"
+  else
+    ref_sw="$caller_switch"
+    ref_path="$root/switches/$ref_sw"
+  fi
+  if grep -qw MPI "$ref_path" && [ -z "$prebuilt" ]; then
+    if [ -n "$ref_ranks" ]; then
+      [[ "$ref_ranks" =~ ^[1-9][0-9]{0,5}$ ]] \
+        || { echo "ww3-gpu: WW3GPU_PERF_REF_MPI_RANKS is a positive integer, not '$ref_ranks'" >&2; return 64; }
+    elif [ -n "$caller_ranks" ]; then
+      ref_ranks="$caller_ranks"
+    else
+      ref_ranks="$(physical_cores)"
+    fi
+    desc="CPU, MPI, $ref_ranks ranks (MetOcean WW3 7.14)"
+  else
+    if [ -n "$ref_ranks" ]; then
+      echo "ww3-gpu: WW3GPU_PERF_REF_MPI_RANKS needs an MPI perf baseline switch, and $ref_sw has no MPI" >&2
+      return 64
+    fi
+    ref_ranks=""
+    desc="CPU, one thread (MetOcean WW3 7.14)"
+  fi
+  printf '%s|%s|%s\n' "$ref_sw" "$ref_ranks" "$desc"
+}
 if [ "$mode" = self-test ]; then
-  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH WW3GPU_MPI_PREFIX CUDA_VISIBLE_DEVICES WW_KOKKOS_XYP3_DEVICE_MPI # the cases below set their own
+  unset WW3GPU_MPI_RANKS WW3GPU_SWITCH WW3GPU_MPI_PREFIX CUDA_VISIBLE_DEVICES WW_KOKKOS_XYP3_DEVICE_MPI WW3GPU_PERF_REF_SWITCH WW3GPU_PERF_REF_MPI_RANKS # the cases below set their own
   out="$("${BASH_SOURCE[0]}" --help 2>&1 || true)"
   if ! grep -q -- "--ww3" <<<"$out" || ! grep -q -- "--ww3-gpu" <<<"$out" || ! grep -q -- "--ww4" <<<"$out"; then echo "ww3-gpu: help text lost" >&2; exit 1; fi
   if "${BASH_SOURCE[0]}" --bogus >/dev/null 2>&1; then echo "ww3-gpu: accepted a bad argument" >&2; exit 1; fi
@@ -577,6 +646,43 @@ SH
   done
   WW3GPU_SWITCH=switch_lab_ompg "${BASH_SOURCE[0]}" --ww3 smoke </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
   [ "$rc" = 64 ] || { echo "ww3-gpu: --ww3 with an OMPG switch gave exit $rc, not 64" >&2; clean; exit 1; }
+  # --repeat perf baseline resolves to --ww3 (MetOcean WW3 7.14), mapping OMPG -> switch_lab_mpi.
+  pc="$(physical_cores)"
+  [[ "$pc" =~ ^[1-9][0-9]*$ ]] || { echo "ww3-gpu: physical_cores returned '$pc'" >&2; clean; exit 1; }
+  pr_out="$(resolve_perf_ref switch_lab_ompg "" full "")"
+  [ "$pr_out" = "switch_lab_mpi|$pc|CPU, MPI, $pc ranks (MetOcean WW3 7.14)" ] \
+    || { echo "ww3-gpu: resolve_perf_ref(ompg): '$pr_out'" >&2; clean; exit 1; }
+  pr_out="$(WW3GPU_PERF_REF_MPI_RANKS=8 resolve_perf_ref switch_lab_ompg "" full "")"
+  [ "$pr_out" = "switch_lab_mpi|8|CPU, MPI, 8 ranks (MetOcean WW3 7.14)" ] \
+    || { echo "ww3-gpu: resolve_perf_ref(explicit ranks): '$pr_out'" >&2; clean; exit 1; }
+  pr_out="$(WW3GPU_PERF_REF_SWITCH=switch_lab_shrd resolve_perf_ref switch_lab_ompg "" full "")"
+  [ "$pr_out" = "switch_lab_shrd||CPU, one thread (MetOcean WW3 7.14)" ] \
+    || { echo "ww3-gpu: resolve_perf_ref(shrd): '$pr_out'" >&2; clean; exit 1; }
+  pr_out="$(resolve_perf_ref switch_lab_mpi 4 full "")"
+  [ "$pr_out" = "switch_lab_mpi|4|CPU, MPI, 4 ranks (MetOcean WW3 7.14)" ] \
+    || { echo "ww3-gpu: resolve_perf_ref(mpi 4): '$pr_out'" >&2; clean; exit 1; }
+  mkdir -p "$t/pre_ok/ww3-metocean/bin" "$t/pre_no"
+  printf '#!/bin/sh\nexit 0\n' > "$t/pre_ok/ww3-metocean/bin/ww3_shel"
+  chmod +x "$t/pre_ok/ww3-metocean/bin/ww3_shel"
+  pr_out="$(resolve_perf_ref switch_lab_ompg "" full "$t/pre_ok")"
+  [ "$pr_out" = "switch_lab_shrd||CPU, one thread (MetOcean WW3 7.14)" ] \
+    || { echo "ww3-gpu: resolve_perf_ref(prebuilt): '$pr_out'" >&2; clean; exit 1; }
+  resolve_perf_ref switch_lab_ompg "" full "$t/pre_no" >/dev/null 2>&1 && rc=0 || rc=$?
+  [ "$rc" = 64 ] || { echo "ww3-gpu: resolve_perf_ref(prebuilt missing metocean) gave $rc, not 64" >&2; clean; exit 1; }
+  WW3GPU_PERF_REF_MPI_RANKS=4 resolve_perf_ref switch_lab_ompg "" full "$t/pre_ok" >/dev/null 2>&1 && rc=0 || rc=$?
+  [ "$rc" = 64 ] || { echo "ww3-gpu: resolve_perf_ref(prebuilt with ranks) gave $rc, not 64" >&2; clean; exit 1; }
+  for bad_pr in "WW3GPU_PERF_REF_SWITCH=switch_lab_ompg --ww3-gpu full --repeat 3" \
+                "WW3GPU_PERF_REF_SWITCH=switch_lab_shrd WW3GPU_PERF_REF_MPI_RANKS=4 --ww3-gpu full --repeat 3" \
+                "WW3GPU_PERF_REF_MPI_RANKS=0 --ww3-gpu full --repeat 3" \
+                "--ww3-gpu coast --repeat 3"; do
+    # shellcheck disable=SC2086
+    if [[ "$bad_pr" == --* ]]; then
+      "${BASH_SOURCE[0]}" $bad_pr </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
+    else
+      env ${bad_pr%%--*} "${BASH_SOURCE[0]}" --${bad_pr#*--} </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
+    fi
+    [ "$rc" = 64 ] || { echo "ww3-gpu: '$bad_pr' gave exit $rc, not 64" >&2; clean; exit 1; }
+  done
   if [ -z "${WW3GPU_PREBUILT:-}" ]; then
     for five in "--chaceon smoke --gpu" "--cceon full --gpu" "--chaceon --case $t/unst"; do
       # shellcheck disable=SC2086
@@ -699,6 +805,11 @@ if grep -qw OMPG "$switch_path"; then
   base_desc="CPU, OpenMP, ${OMP_NUM_THREADS:-$(nproc)} threads"
 else
   base_desc="CPU, one thread"
+fi
+perf_ref_switch="" perf_ref_ranks="" perf_base_desc=""
+if [ "$mode" = ww3-gpu ] && [ "$repeat" -gt 1 ]; then
+  perf_ref_spec="$(resolve_perf_ref "$lab_switch" "${WW3GPU_MPI_RANKS:-}" "$case_name" "$pre")" || exit $?
+  IFS='|' read -r perf_ref_switch perf_ref_ranks perf_base_desc <<<"$perf_ref_spec"
 fi
 mpi_prefix="${WW3GPU_MPI_PREFIX:-}"
 mpi_run=mpirun
@@ -1375,18 +1486,31 @@ else
   w3="$(cat "$runs/ww3-noaa-$case_name/ww3_shel.wall")"
   echo ">> ww3_shel wall time, $case_name, one run each: --ww3-noaa ${w3} s ($base_desc); --ww3-gpu ($backend) ${w1} s with $kname, ${w0} s with the Fortran"
   awk -v a="$w3" -v b="$w1" -v c="$backend" -v t="$base_desc" 'BEGIN { if (b > 0) printf ">> --ww3-noaa (%s) / --ww3-gpu (%s): %.2fx (above 1: the Kokkos run is faster; NOAA runs WW3 on many cores under MPI)\n", t, c, a / b }'
-  # --repeat N: after the parity above, N runs of each, alternated so a drift of the machine hits
-  # both, every output byte-identical to run 1's, and the medians (bench/README.md: a timing for a
-  # table is the median of three runs after a passed regtest replay on the same commit).
+  # --repeat N: after the parity above against --ww3-noaa, time N runs of --ww3 (MetOcean's WW3
+  # 7.14) and N runs of the Kokkos case, alternated for runs 2..N so a drift of the machine hits
+  # both, every output byte-identical to its run 1's, and write perf.tsv (bench/README.md).
   if [ "$repeat" -gt 1 ]; then
-    cp "$ref" "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc"
-    w1s=("$w1") w3s=("$w3")
+    run_perf_ref() {
+      if [ -n "$perf_ref_ranks" ]; then
+        WW3GPU_SWITCH="$perf_ref_switch" WW3GPU_MPI_RANKS="$perf_ref_ranks" \
+          bash "${BASH_SOURCE[0]}" --ww3 "${ref_args[@]}" --cpu
+      else
+        env -u WW3GPU_MPI_RANKS -u WW3GPU_MPI_PREFIX WW3GPU_SWITCH="$perf_ref_switch" \
+          bash "${BASH_SOURCE[0]}" --ww3 "${ref_args[@]}" --cpu
+      fi
+    }
     load0="$(cut -d' ' -f1 /proc/loadavg)"
+    run_perf_ref
+    ref_mo="$runs/ww3-$case_name/$nc0"
+    [ -f "$ref_mo" ] || { echo "ww3-gpu: the --ww3 perf baseline wrote no $nc0" >&2; exit 1; }
+    cp "$ref_mo" "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc"
+    w3_mo="$(cat "$runs/ww3-$case_name/ww3_shel.wall")"
+    w1s=("$w1") w3s=("$w3_mo")
     for i in $(seq 2 "$repeat"); do
-      bash "${BASH_SOURCE[0]}" --ww3-noaa "${ref_args[@]}" --cpu >/dev/null
-      cmp -s "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc" "$ref" \
-        || { echo "ww3-gpu: --ww3-noaa run $i wrote a different $nc0 from run 1" >&2; exit 1; }
-      w3s+=("$(cat "$runs/ww3-noaa-$case_name/ww3_shel.wall")")
+      run_perf_ref >/dev/null
+      cmp -s "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc" "$ref_mo" \
+        || { echo "ww3-gpu: --ww3 run $i wrote a different $nc0 from run 1" >&2; exit 1; }
+      w3s+=("$(cat "$runs/ww3-$case_name/ww3_shel.wall")")
       di="$runs/ww3-gpu-$case_name-$backend/kokkos-$i"
       prepare "$di"
       w1s+=("$(run_model "$di" 1)")
@@ -1397,10 +1521,10 @@ else
     load1="$(cut -d' ' -f1 /proc/loadavg)"
     # Unset is libgomp's default; run_model makes OMP_PROC_BIND false when it is unset.
     omp_env="OMP_PROC_BIND=${OMP_PROC_BIND:-false} OMP_PLACES=${OMP_PLACES:-unset} OMP_WAIT_POLICY=${OMP_WAIT_POLICY:-unset} GOMP_SPINCOUNT=${GOMP_SPINCOUNT:-unset}"
-    echo ">> $repeat runs each, every output byte-identical to run 1's: --ww3-noaa ${w3s[*]} s, median ${m3} s; --ww3-gpu ($backend, $kname) ${w1s[*]} s, median ${m1} s"
-    awk -v a="$m3" -v b="$m1" -v c="$backend" -v t="$base_desc" 'BEGIN { if (b > 0) printf ">> median --ww3-noaa (%s) / median --ww3-gpu (%s): %.2fx (above 1: the Kokkos run is faster; NOAA runs WW3 on many cores under MPI)\n", t, c, a / b }'
+    echo ">> $repeat runs each, every output byte-identical to run 1's: --ww3 ${w3s[*]} s, median ${m3} s ($perf_base_desc, $perf_ref_switch); --ww3-gpu ($backend, $kname) ${w1s[*]} s, median ${m1} s"
+    awk -v a="$m3" -v b="$m1" -v c="$backend" -v t="$perf_base_desc" 'BEGIN { if (b > 0) printf ">> median --ww3 (%s) / median --ww3-gpu (%s): %.2fx (above 1: the Kokkos run is faster)\n", t, c, a / b }'
     cpu_name="$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //')"
-    echo ">> machine: $cpu_name, $(nproc) threads${dev_name:+; $dev_name}; $lab_switch, OMP_NUM_THREADS=${OMP_NUM_THREADS:-unset, all threads}, $omp_env; load average (1 min) $load0 before the timed runs, $load1 after"
+    echo ">> machine: $cpu_name, $(nproc) threads${dev_name:+; $dev_name}; $lab_switch (perf ref: $perf_ref_switch${perf_ref_ranks:+, $perf_ref_ranks ranks}), OMP_NUM_THREADS=${OMP_NUM_THREADS:-unset, all threads}, $omp_env; load average (1 min) $load0 before the timed runs, $load1 after"
     # Written only here, after the parity above and the per-run output checks passed:
     # `python3 scripts/results.py record <file>` turns it into a bench/results/ record.
     perf="$runs/ww3-gpu-$case_name-$backend/perf.tsv"
@@ -1418,15 +1542,17 @@ else
     info="${pre:+$(dirname "$pre")/BUILD_INFO}"
     c_gpu="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || sed -n 's/^ww3-gpu //p' "${info:-/dev/null}" 2>/dev/null || true)"
     c_ww3="$(git -C "${ww3:-$root/WW3}" rev-parse --short HEAD 2>/dev/null || sed -n 's/^WW3 \([^ ]*\).*/\1/p' "${info:-/dev/null}" 2>/dev/null || true)"
+    c_mo="$(git -C "$root/WW3-metocean-7.14" rev-parse --short HEAD 2>/dev/null || echo prebuilt)"
     {
       printf 'case\t%s\nbackend\t%s\nparts\t%s\nrepeat\t%s\n' "$case_name" "$backend" "$kname" "$repeat"
+      printf 'perf_ref\tww3\nperf_ref_switch\t%s\nperf_ref_ranks\t%s\nperf_ref_commit\t%s\n' "$perf_ref_switch" "$perf_ref_ranks" "$c_mo"
       printf 'ww3_s\t%s\nww3gpu_s\t%s\nww3_median_s\t%s\nww3gpu_median_s\t%s\n' "${w3s[*]}" "${w1s[*]}" "$m3" "$m1"
-      printf 'baseline\t%s\nswitch\t%s\nomp_num_threads\t%s\n' "$base_desc" "$lab_switch" "${OMP_NUM_THREADS:-}"
+      printf 'baseline\t%s\nswitch\t%s\nomp_num_threads\t%s\n' "$perf_base_desc" "$lab_switch" "${OMP_NUM_THREADS:-}"
       printf 'omp_env\t%s\nload_1min\t%s %s\n' "$omp_env" "$load0" "$load1"
       printf 'cpu\t%s\nthreads\t%s\ngpu\t%s\ndriver\t%s\n' "$cpu_name" "$(nproc)" "$gpu_model" "$driver"
       printf 'toolchain\t%s\nkokkos\t%s\n' "$tool" "$kver"
       printf 'commit\t%s\nww3_commit\t%s\ndirty\t%s\ndate\t%s\n' "$c_gpu" "$c_ww3" "$dirty" "$(date -u +%F)"
-      printf 'command\t%s\n' "${WW_KOKKOS_XYP3_DEVICE_MPI:+WW_KOKKOS_XYP3_DEVICE_MPI=$WW_KOKKOS_XYP3_DEVICE_MPI }${mpi_cuda_devices:+CUDA_VISIBLE_DEVICES=$mpi_cuda_devices }${mpi_prefix:+WW3GPU_MPI_PREFIX=$mpi_prefix }${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
+      printf 'command\t%s\n' "${WW3GPU_PERF_REF_SWITCH:+WW3GPU_PERF_REF_SWITCH=$WW3GPU_PERF_REF_SWITCH }${WW3GPU_PERF_REF_MPI_RANKS:+WW3GPU_PERF_REF_MPI_RANKS=$WW3GPU_PERF_REF_MPI_RANKS }${WW_KOKKOS_XYP3_DEVICE_MPI:+WW_KOKKOS_XYP3_DEVICE_MPI=$WW_KOKKOS_XYP3_DEVICE_MPI }${mpi_cuda_devices:+CUDA_VISIBLE_DEVICES=$mpi_cuda_devices }${mpi_prefix:+WW3GPU_MPI_PREFIX=$mpi_prefix }${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
     } > "$perf"
     echo ">> perf summary: $perf (python3 scripts/results.py record $perf writes the bench/results/ record)"
   fi
