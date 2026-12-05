@@ -58,6 +58,10 @@ using DevReal1D = Kokkos::View<Real*, DeviceSpace>;
 using DevInt1D = Kokkos::View<int*, DeviceSpace>;
 using DevDouble1D = Kokkos::View<double*, DeviceSpace>;
 using DevInt8_1D = Kokkos::View<std::int8_t*, DeviceSpace>;
+#if defined(KOKKOS_ENABLE_CUDA)
+using PinnedReal1D = Kokkos::View<Real*, Kokkos::CudaHostPinnedSpace>;
+using PinnedInt1D = Kokkos::View<int*, Kokkos::CudaHostPinnedSpace>;
+#endif
 
 /// The per-step inputs of ww_srce_batch_va, in the order run_batch stages them (WFIP-0005
 /// unit 4). PSC, WC, TB, TI are inout: the kernel writes them, and they are copied back.
@@ -104,6 +108,12 @@ struct GridCtx {
   DevDouble1D b_dw;
   Kokkos::View<PointScalars*, DeviceSpace> b_scal;
   Kokkos::View<State*, DeviceSpace> b_state;
+#if defined(KOKKOS_ENABLE_CUDA)
+  // Persistent pinned host staging buffers for async D2H DMA on CUDA (WW3's Fortran output
+  // arrays are pageable, so direct deep_copy(ex, HostUnmanaged, dev) blocks per array).
+  PinnedReal1D h_spec, h_psc, h_whitecap, h_taubbl, h_tauice, h_bedform;
+  PinnedInt1D h_shave;
+#endif
   // ww_srce_batch_va, a step in one launch: the bits each b_* input buffer holds (BatchIn).
   // Invalidated when the buffers are reallocated or another path writes them.
   std::array<Shadow, kNumIn> shadow;
@@ -199,12 +209,13 @@ int srce_device_team_size() {
 }
 
 template <class ExecSpace, class Policy>
-Policy srce_policy(int league_size) {
+Policy srce_policy(const ExecSpace& ex, int league_size) {
   if constexpr (Kokkos::SpaceAccessibility<ExecSpace, Kokkos::HostSpace>::accessible) {
-    return Policy(league_size, Kokkos::AUTO);
+    return Policy(ex, league_size, Kokkos::AUTO);
   } else {
     const int team_size = srce_device_team_size();
-    return team_size == 0 ? Policy(league_size, Kokkos::AUTO) : Policy(league_size, team_size);
+    return team_size == 0 ? Policy(ex, league_size, Kokkos::AUTO)
+                          : Policy(ex, league_size, team_size);
   }
 }
 
@@ -303,6 +314,10 @@ void batch_reserve(GridCtx& g, int n, bool spec) {
   const size_t m = static_cast<size_t>(n);
   if (spec && n > g.spec_cap) {
     g.b_spec = DevReal1D("ww_srce.b_spec", m * p.nspec);
+#if defined(KOKKOS_ENABLE_CUDA)
+    g.h_spec = PinnedReal1D(Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_srce.h_spec"),
+                            m * p.nspec);
+#endif
     g.spec_cap = n;
   }
   if (n <= g.batch_cap) return;
@@ -331,6 +346,20 @@ void batch_reserve(GridCtx& g, int n, bool spec) {
     g.b_bedform = DevReal1D("ww_srce.b_bedform", m * 3);
   }
   if (p.ic1) g.b_ic1 = DevReal1D("ww_srce.b_ic1", m);
+#if defined(KOKKOS_ENABLE_CUDA)
+  g.h_psc = PinnedReal1D(Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_srce.h_psc"),
+                         m * WW_SRCE_NPSC);
+  g.h_whitecap =
+      PinnedReal1D(Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_srce.h_whitecap"), m * 4);
+  g.h_taubbl =
+      PinnedReal1D(Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_srce.h_taubbl"), m * 2);
+  g.h_tauice =
+      PinnedReal1D(Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_srce.h_tauice"), m * 2);
+  g.h_shave = PinnedInt1D(Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_srce.h_shave"), m);
+  if (p.bt4)
+    g.h_bedform =
+        PinnedReal1D(Kokkos::view_alloc(Kokkos::WithoutInitializing, "ww_srce.h_bedform"), m * 3);
+#endif
   g.batch_cap = n;
 }
 
@@ -391,7 +420,7 @@ void run(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl1::Con
   using Policy = Kokkos::TeamPolicy<ExecSpace>;
   using Member = typename Policy::member_type;
   const size_t scratch = snl1::snl1_team_scratch_bytes<ExecSpace>(nc, nt);
-  Policy policy(1, Kokkos::AUTO);
+  Policy policy(ex, 1, Kokkos::AUTO);
   const int level = scratch <= static_cast<size_t>(policy.scratch_size_max(0)) ? 0 : 1;
   if (scratch > static_cast<size_t>(policy.scratch_size_max(level)))
     throw std::runtime_error("ww_srce: W3SNL1 needs " + std::to_string(scratch) +
@@ -416,7 +445,7 @@ void run(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl1::Con
                     SC(0), WC.data(), TB.data(), TI.data(), ST(0), RW.data(), IW.data(),
                     DW.data());
       });
-  ex.fence();
+  // Stream ex serializes the D2H copies below after the kernel; t_k.stop() fences when timers are on.
   t_k.stop();
 
   ww::timers::Region t_out("srce.d2h", fence);
@@ -575,7 +604,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
   using Policy = Kokkos::TeamPolicy<ExecSpace, Kokkos::Schedule<Kokkos::Dynamic>>;
   using Member = typename Policy::member_type;
   const size_t scratch = snl1::snl1_team_scratch_bytes<ExecSpace>(nc, nt);
-  Policy policy = srce_policy<ExecSpace, Policy>(n);
+  Policy policy = srce_policy<ExecSpace, Policy>(ex, n);
   const int level = scratch <= static_cast<size_t>(policy.scratch_size_max(0)) ? 0 : 1;
   if (scratch > static_cast<size_t>(policy.scratch_size_max(level)))
     throw std::runtime_error("ww_srce_batch: W3SNL1 needs " + std::to_string(scratch) +
@@ -751,7 +780,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           for (int l = 0; l < nl; ++l) store_scalars(i0 + l);
         });
       };
-      Policy lp = srce_policy<ExecSpace, Policy>(league);
+      Policy lp = srce_policy<ExecSpace, Policy>(ex, league);
       lp.set_scratch_size(level, Kokkos::PerTeam(scratch));
       lp.set_chunk_size(1);
       if (league > ex.concurrency())
@@ -822,11 +851,11 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           Kokkos::single(Kokkos::PerTeam(team), [&]() { store_scalars(i); });
         };
         if (req_team <= 256) {
-          BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(n);
+          BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(ex, n);
           configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_std);
         } else {
-          UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(n);
+          UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(ex, n);
           configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_std);
         }
@@ -849,11 +878,11 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           Kokkos::single(Kokkos::PerTeam(team), [&]() { store_scalars(i); });
         };
         if (req_team <= 256) {
-          BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(n);
+          BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(ex, n);
           configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_gen);
         } else {
-          UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(n);
+          UnboundPolicy dp = srce_policy<ExecSpace, UnboundPolicy>(ex, n);
           configure_dev_scratch(dp);
           Kokkos::parallel_for("ww_srce_batch", dp, body_gen);
         }
@@ -865,25 +894,50 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
         Kokkos::parallel_for("ww_srce_batch", Kokkos::TeamPolicy<ExecSpace>(policy), body);
     }
   }
-  ex.fence();
+  // Stream ex serializes the D2H copies below after ww_srce_batch; t_k.stop() fences when
+  // WW_KOKKOS_TIMERS=1 so kernel vs D2H timings stay accurate.
   t_k.stop();
 
   ww::timers::Region t_out("srce.batch.d2h", fence);
   if (!(resident && st.in_place)) {
-    if (!resident)
-      Kokkos::deep_copy(ex, HostUnmanaged<float>(spec + o0 * nspec, m * nspec),
-                        head(g.b_spec, m * nspec));
-    Kokkos::deep_copy(ex, HostUnmanaged<float>(psc + o0 * WW_SRCE_NPSC, m * WW_SRCE_NPSC),
-                      head(g.b_psc, m * WW_SRCE_NPSC));
-    Kokkos::deep_copy(ex, HostUnmanaged<float>(whitecap + o0 * 4, m * 4), head(g.b_whitecap, m * 4));
-    Kokkos::deep_copy(ex, HostUnmanaged<float>(taubbl + o0 * 2, m * 2), head(g.b_taubbl, m * 2));
-    Kokkos::deep_copy(ex, HostUnmanaged<float>(tauice + o0 * 2, m * 2), head(g.b_tauice, m * 2));
-    if (bedform)
-      Kokkos::deep_copy(ex, HostUnmanaged<float>(bedform + o0 * 3, m * 3),
-                        head(g.b_bedform, m * 3));
-    Kokkos::deep_copy(ex, HostUnmanaged<int>(shave + o0, m), head(g.b_shave, m));
+#if defined(KOKKOS_ENABLE_CUDA)
+    if constexpr (std::is_same_v<ExecSpace, Kokkos::Cuda>) {
+      if (!resident) Kokkos::deep_copy(ex, head(g.h_spec, m * nspec), head(g.b_spec, m * nspec));
+      Kokkos::deep_copy(ex, head(g.h_psc, m * WW_SRCE_NPSC), head(g.b_psc, m * WW_SRCE_NPSC));
+      Kokkos::deep_copy(ex, head(g.h_whitecap, m * 4), head(g.b_whitecap, m * 4));
+      Kokkos::deep_copy(ex, head(g.h_taubbl, m * 2), head(g.b_taubbl, m * 2));
+      Kokkos::deep_copy(ex, head(g.h_tauice, m * 2), head(g.b_tauice, m * 2));
+      if (bedform) Kokkos::deep_copy(ex, head(g.h_bedform, m * 3), head(g.b_bedform, m * 3));
+      Kokkos::deep_copy(ex, head(g.h_shave, m), head(g.b_shave, m));
+      ex.fence("ww_srce_batch.d2h");
+      if (!resident) std::memcpy(spec + o0 * nspec, g.h_spec.data(), m * nspec * sizeof(float));
+      std::memcpy(psc + o0 * WW_SRCE_NPSC, g.h_psc.data(), m * WW_SRCE_NPSC * sizeof(float));
+      std::memcpy(whitecap + o0 * 4, g.h_whitecap.data(), m * 4 * sizeof(float));
+      std::memcpy(taubbl + o0 * 2, g.h_taubbl.data(), m * 2 * sizeof(float));
+      std::memcpy(tauice + o0 * 2, g.h_tauice.data(), m * 2 * sizeof(float));
+      if (bedform) std::memcpy(bedform + o0 * 3, g.h_bedform.data(), m * 3 * sizeof(float));
+      std::memcpy(shave + o0, g.h_shave.data(), m * sizeof(int));
+    } else
+#endif
+    {
+      if (!resident)
+        Kokkos::deep_copy(ex, HostUnmanaged<float>(spec + o0 * nspec, m * nspec),
+                          head(g.b_spec, m * nspec));
+      Kokkos::deep_copy(ex, HostUnmanaged<float>(psc + o0 * WW_SRCE_NPSC, m * WW_SRCE_NPSC),
+                        head(g.b_psc, m * WW_SRCE_NPSC));
+      Kokkos::deep_copy(ex, HostUnmanaged<float>(whitecap + o0 * 4, m * 4),
+                        head(g.b_whitecap, m * 4));
+      Kokkos::deep_copy(ex, HostUnmanaged<float>(taubbl + o0 * 2, m * 2), head(g.b_taubbl, m * 2));
+      Kokkos::deep_copy(ex, HostUnmanaged<float>(tauice + o0 * 2, m * 2), head(g.b_tauice, m * 2));
+      if (bedform)
+        Kokkos::deep_copy(ex, HostUnmanaged<float>(bedform + o0 * 3, m * 3),
+                          head(g.b_bedform, m * 3));
+      Kokkos::deep_copy(ex, HostUnmanaged<int>(shave + o0, m), head(g.b_shave, m));
+      ex.fence("ww_srce_batch.d2h");
+    }
+  } else {
+    ex.fence("ww_srce_batch");
   }
-  ex.fence();
   t_out.stop();
   if (p.ic4) {
     long long exercised = 0;
