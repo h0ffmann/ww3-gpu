@@ -81,7 +81,7 @@ run_sweep() {
       if [[ -x "$exe" ]]; then
         hash="$(sha256sum "$exe" | awk '{print $1}')"
         if "$ldd_cmd" "$exe" > "$link_file" 2>&1; then
-          link_evidence="$(awk '/^[[:space:]]*lib(mpi|cuda|cudart)[^[:space:]]*[[:space:]]*=>/ {gsub(/[[:space:]]+/, " "); printf "%s;", $0} END {sub(/;$/, ""); print}' "$link_file")"
+          link_evidence="$(awk '$1 ~ /^lib(mpi|cuda|cudart)/ {printf "%s %s %s;", $1, $2, $3} END {sub(/;$/, ""); print}' "$link_file")"
           [[ -n "$link_evidence" ]] || link_evidence=none-of-libmpi-libcuda-libcudart
         else
           link_evidence=ldd-failed
