@@ -37,7 +37,8 @@ limits:
 ## Design
 
 Keep host backends (`Kokkos::Serial`, `Kokkos::OpenMP`, `w3srce_lanes`), the Fortran path, the
-resident `VA` memory contract, and `WW_KOKKOS_SRCE_TEAM_SIZE` (`AUTO` default) unchanged:
+resident `VA` memory contract, and `WW_KOKKOS_SRCE_TEAM_SIZE` (64 default; `AUTO` is an explicit
+request) unchanged:
 
 1. Transpose `CUMULW` once at grid upload (`st4_arrays.hpp`, `st4_shim.cpp`) into `cumulw_t`
    (`LayoutLeft`, `(MSPEC, MSPEC)`) so a CUDA warp parallelising `sds4_turb` over target bins `is`
