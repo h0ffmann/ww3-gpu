@@ -191,6 +191,11 @@ set(_expected_NL1_ST4_serial 105)
 set(_expected_NL1_ST4_omp 50)
 set(_expected_NL1_ST4_mpi 164)
 set(_expected_NL1_ST4_all 318)
+# Explicit ST4 and NL1 switch words at WW3@cd057c92, independent of the backend.
+set(_expected_ANY_ST4_NL1_serial 41)
+set(_expected_ANY_ST4_NL1_omp 10)
+set(_expected_ANY_ST4_NL1_mpi 77)
+set(_expected_ANY_ST4_NL1_all 128)
 # The resident preset's default words at WW3@80644ba9 (scripts/ww3-gpu.sh --kokkos resident), after the
 # ST4 with FLX5 exclusion (ww3_tp2.15 -i input_rho). No OpenMP or MPI entry has them: the PR3 UQ
 # OpenMP entries are moving-grid (MGP MGG) and W3XYP3's Kokkos path needs SHRD.
