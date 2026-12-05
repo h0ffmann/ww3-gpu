@@ -103,3 +103,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Static check of PDLIB implicit solver callback signatures across the Fortran and C++ boundary](2026-12-04-pdlib-callback-signatures.md) | #296 |
 | 2026-12-04 | [Trace GPU device IDs after the single-run launcher masks each rank](2026-12-04-trace-gpu-device-ids.md) | #297 |
 | 2026-12-04 | [Map explicit MPI part flags across the runner and regtest matrix](2026-12-04-map-mpi-part-flags.md) | #298 |
+| 2026-12-04 | [Verification of CPU thread division among local MPI ranks](2026-12-04-verify-cpu-threads-mpi.md) | #299 |
