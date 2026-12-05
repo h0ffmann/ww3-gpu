@@ -31,8 +31,11 @@ standalone device math sweep explain the model discrepancy?
   --timers` on the RTX 4090 (v, terminal output, 2026-12-05). It reports 15.44 s for CUDA
   `ww3_shel`, 14.025 s for `srce.batch.call` and 13.967 s for `srce.batch.kernel`, across 100
   launches; the same executable's Fortran path took 26.32 s. Pure NOAA Fortran took 33.64 s with
-  OpenMP, 32 threads. This was one run with fenced CUDA timers, not an uninstrumented three-run
-  median; the reported speed ratio is not a validated benchmark (⚠).
+  OpenMP, 32 threads. The source checkout was `main` at `6c55203` with WW3 pin `30cd0999` (v,
+  `git -C /home/hoffmann/code/ww3-gpu rev-parse --short HEAD` and `git -C
+  /home/hoffmann/code/ww3-gpu -C WW3 rev-parse --short HEAD`, checked 2026-12-05). This was one
+  run with fenced CUDA timers, not an uninstrumented three-run median; the reported speed ratio is
+  not a validated benchmark (⚠).
 
 ## Result
 
