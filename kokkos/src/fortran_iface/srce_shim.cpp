@@ -176,10 +176,11 @@ int srce_lanes() {
 }
 
 /// Default CUDA threads per W3SRCE team: 64 (2 warps/team; up to 8 teams/SM on sm_89 under
-/// LaunchBounds<256, 2>; owner-supervised RTX 4090 --repeat 3 sweep on PR #374 measured 3.98 s
-/// median at 64 vs 4.54 s at AUTO). WW_KOKKOS_SRCE_TEAM_SIZE accepts 1 to 1024, or 0 / AUTO for
-/// Kokkos::AUTO; unset or invalid uses this default. This changes only how independent work is
-/// assigned within a team, never the order of operations within a point.
+/// LaunchBounds<256, 2>). The logged RTX 4090 team-size sweep ran under high host load, so it does
+/// not establish a speedup (docs/log/2026-12-05-cuda-srce-team-parallel.md). WW_KOKKOS_SRCE_TEAM_SIZE
+/// accepts 1 to 1024, or 0 / AUTO for Kokkos::AUTO; unset or invalid uses this default. This changes
+/// only how independent work is assigned within a team, never the order of operations within a
+/// point.
 constexpr int kSrceDeviceTeamSizeDefault = 64;
 
 int srce_device_team_size() {
