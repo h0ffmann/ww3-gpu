@@ -114,12 +114,15 @@ matrix replay remain pending until the owner opens the validation phase
    integration ⚠. It reports 342 MPI command templates, including 181 with
    unknown guards (v, `python3 scripts/mpi_case_coverage.py`, report at the
    PR's commit); these are source-template inventory rows, not runtime matrix
-   selections. Per-part execution evidence is in
-   [PR #349](https://github.com/h0ffmann/ww3-gpu/pull/349), with its report at
-   `docs/log/2026-12-05-mpi-part-execution-evidence.md` (v, draft PR checked
-   2026-12-05). Until those changes
-   are integrated, treat the static map as a candidate list, not proof that a
-   part ran.
+   selections. Per-part execution evidence from
+   [PR #349](https://github.com/h0ffmann/ww3-gpu/pull/349) is now on `main`, with
+   its report at `docs/log/2026-12-05-mpi-part-execution-evidence.md` (v, main
+   history checked 2026-12-05). It records per-part build, selection, banner,
+   and count evidence; runtime entries remain pending the owner validation
+   phase. The generated coverage inventory in draft
+   [PR #351](https://github.com/h0ffmann/ww3-gpu/pull/351) is still pending
+   integration ⚠. Until it lands, treat the static map as a candidate list,
+   not proof of runtime matrix selection.
 3. **Read the memory and transport checks.** The
    [spectrum-write audit](log/2026-12-04-mpi-audit-spectrum-writes.md) and
    [spectrum-read audit](log/2026-12-04-mpi-audit-spectrum-reads.md) identify
