@@ -117,3 +117,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [CUDA W3SRCE team-size tuning hook and device libm sweep](2026-12-05-cuda-srce-team-size.md) | #347, #350 |
 | 2026-12-05 | [MPI matrix summary metadata](2026-12-05-mpi-summary-metadata.md) | #330, MPI-42 |
 | 2026-12-05 | [Current interpretation of matrix execution evidence](2026-12-05-current-kokkos-execution-evidence.md) | #295, #334 |
+| 2026-12-05 | [Multi-grid point output binds and syncs the resident grid only when needed](2026-12-05-mpi37-resident-va-read-fix.md) | #328, #278 |
