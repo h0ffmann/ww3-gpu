@@ -114,6 +114,8 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [TR1 MPI build audit and shallow-water case](2026-12-05-mpi-tr1-build-audit.md) | #288 |
 | 2026-12-05 | [MPI BT4 build and case-input audit](2026-12-05-mpi-bt4-build-audit.md) | #290 |
 | 2026-12-05 | [Per-part execution evidence in MPI matrix rows](2026-12-05-mpi-part-execution-evidence.md) | #334, MPI-41 |
+| 2026-12-05 | [W3XYP3 static league scheduling, unmeasured on CUDA](2026-12-05-xyp3-static-schedule.md) | #348, PR #354 |
+| 2026-12-05 | [W3XYP3 copies and clears with one team barrier, CUDA timing pending](2026-12-05-xyp3-copy-clear-fusion.md) | #348 |
 | 2026-12-05 | [MPI case coverage manifest](2026-12-05-mpi-coverage-manifest.md) | #339 |
 | 2026-12-05 | [CUDA architecture preset outcomes](2026-12-05-cuda-architecture-presets.md) | #341, MPI-48 |
 | 2026-12-05 | [Structured MPI CPU and CUDA executable build evidence](2026-12-05-structured-mpi-executables.md) | #277 |
