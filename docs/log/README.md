@@ -104,13 +104,18 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Trace GPU device IDs after the single-run launcher masks each rank](2026-12-04-trace-gpu-device-ids.md) | #297 |
 | 2026-12-04 | [Map explicit MPI part flags across the runner and regtest matrix](2026-12-04-map-mpi-part-flags.md) | #298 |
 | 2026-12-04 | [Verification of CPU thread division among local MPI ranks](2026-12-04-verify-cpu-threads-mpi.md) | #299 |
+| 2026-12-05 | [IC4 under MPI: build evidence and runtime eligibility](2026-12-05-ic4-mpi-build-audit.md) | #289 |
 | 2026-12-05 | [MPI CPU and CUDA validation handoff](2026-12-05-mpi-validation-handoff.md) | #331 |
 | 2026-12-04 | [Static check of `WW_KOKKOS_XYP3_DEVICE_MPI` visibility across both halves of a pair](2026-12-04-check-cuda-aware-flag.md) | #305 |
 | 2026-12-05 | [XYP3 device MPI opt-in: current runner trace and synthetic rank check](2026-12-05-xyp3-device-mpi-runner.md) | #337 |
 | 2026-12-04 | [Verify coastal forcing inputs before MPI validation assignment](2026-12-04-verify-coastal-forcing-inputs.md) | #306, #281 |
 | 2026-12-04 | [Build-only MPI sweep driver and initial CPU evidence](2026-12-04-mpi-build-only-sweep.md) | #335 |
 | 2026-12-05 | [MPI CPU and CUDA build-only sweeps completed: all switch variants linked](2026-12-04-mpi-build-only-sweep.md#completion-update-2026-12-05) | #335 |
+| 2026-12-05 | [TR1 MPI build audit and shallow-water case](2026-12-05-mpi-tr1-build-audit.md) | #288 |
+| 2026-12-05 | [MPI BT4 build and case-input audit](2026-12-05-mpi-bt4-build-audit.md) | #290 |
 | 2026-12-05 | [Per-part execution evidence in MPI matrix rows](2026-12-05-mpi-part-execution-evidence.md) | #334, MPI-41 |
+| 2026-12-05 | [W3XYP3 static league scheduling, unmeasured on CUDA](2026-12-05-xyp3-static-schedule.md) | #348, PR #354 |
+| 2026-12-05 | [W3XYP3 copies and clears with one team barrier, CUDA timing pending](2026-12-05-xyp3-copy-clear-fusion.md) | #348 |
 | 2026-12-05 | [MPI case coverage manifest](2026-12-05-mpi-coverage-manifest.md) | #339 |
 | 2026-12-05 | [CUDA architecture preset outcomes](2026-12-05-cuda-architecture-presets.md) | #341, MPI-48 |
 | 2026-12-05 | [Structured MPI CPU and CUDA executable build evidence](2026-12-05-structured-mpi-executables.md) | #277 |
@@ -118,3 +123,8 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [MPI matrix summary metadata](2026-12-05-mpi-summary-metadata.md) | #330, MPI-42 |
 | 2026-12-05 | [Current interpretation of matrix execution evidence](2026-12-05-current-kokkos-execution-evidence.md) | #295, #334 |
 | 2026-12-05 | [Team-parallel CUDA W3SRCE and register/stack reduction](2026-12-05-cuda-srce-team-parallel.md) | #367 |
+| 2026-12-05 | [MPI REF1 build and resident-source audit](2026-12-05-mpi-ref1-build-audit.md) | #287 |
+| 2026-12-05 | [Multi-grid point output binds and syncs the resident grid only when needed](2026-12-05-mpi37-resident-va-read-fix.md) | #328, #278 |
+| 2026-12-05 | [IC1/IS1 MPI build evidence and source gates](2026-12-05-mpi-ic1-is1-build-audit.md) | #291 |
+| 2026-12-04 | [Arithmetic flags in the OpenMP and CUDA MPI builds](2026-12-04-mpi-arithmetic-compiler-flags.md) | #303 |
+| 2026-12-05 | [Arithmetic flags in the OpenMP and CUDA MPI builds: current-pin refresh](2026-12-05-mpi-arithmetic-compiler-flags-refresh.md) | #303 |

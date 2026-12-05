@@ -152,10 +152,10 @@ Deterministic: the selection at a given pin; the runs, up to the OpenMP backend'
 CMake/CTest project, [`regtests/CMakeLists.txt`](../../regtests/CMakeLists.txt) with the scripts in
 `regtests/cmake/`, and `scripts/hoff_matrix.sh` was removed. Configure reads `matrix.base` with the
 selection of step 1 and registers one CTest test per entry, `NNN:<test>:<switch>`, labelled `entry`
-and `serial` or `omp`, around the fixtures `setup:kokkos` and `setup:stage` (steps 2 and 3) and
+and `serial`, `omp` or `mpi`, around the fixtures `setup:kokkos` and `setup:stage` (steps 2 and 3) and
 `record:summary` (step 6, `<build>/summary.tsv`); `selection:count` fails when a WW3 pin changes the
 number of entries (100 serial, 25 `omp` at `WW3@6d1bcdfe`). Each entry test is steps 4 and 5 for one
-entry. The configure options are `WW3GPU_SELECTION` (`serial`, the default, or `omp`), `WW3GPU_WW3`,
+entry. The configure options are `WW3GPU_SELECTION` (`serial`, the default, `omp` or `mpi`), `WW3GPU_WW3`,
 `WW3GPU_DATA` (WW3's ftp data), `WW3GPU_STRICT` (default `ON`: a file `test.comp` finds different
 fails the entry, the answer to the first question of §11 now that the DIA is byte-identical) and
 `WW3GPU_OMP_THREADS` (`OMP_NUM_THREADS` of each run and `matrix.base`'s `$np`; the recipe sets it to
@@ -169,6 +169,20 @@ selection, as in `just ww3-gpu-matrix 8 serial -R ww3_ts1` (v) (`justfile`, read
 runner: every test it runs is one of WW3's regtests, with the Fortran DIA and with the Kokkos DIA,
 so this is not a test of the port's own and ADR-0010 holds. The tables of 2026-10-14 and 2026-10-15
 were written by the shell script; no table from the CTest driver is committed yet ⚠.
+
+For a single-node CUDA MPI selection, set `WW3GPU_CUDA_DEVICES` to an ordered, comma-separated
+list of distinct GPU ordinals or full GPU UUIDs, with one item for every `WW3GPU_MPI_RANKS` rank.
+The entry driver rejects malformed or short lists and caller overrides of `CUDA_VISIBLE_DEVICES`
+or `WW_KOKKOS_DEVICE_ID` (v, `just ww3-gpu-matrix-selftest`,
+`regtests/cmake/ww3gpu_common.cmake`, and `regtests/cmake/run_entry.cmake`). It substitutes a
+launcher wrapper for `run_cmake_test`'s `-p mpirun`; the wrapper starts one local MPI process per
+ordered device and sets that process's `CUDA_VISIBLE_DEVICES` to the chosen GPU and
+`WW_KOKKOS_DEVICE_ID=0` (v, `WW3/regtests/bin/run_cmake_test:1491-1514` and source inspection of
+`regtests/cmake/run_entry.cmake`; the wrapper was not launched, so MPI behavior remains ⚠). The
+same wrapper is used for the F, K and G runs, so each rank gets the same GPU assignment (v,
+`regtests/cmake/run_entry.cmake`). Starting the CUDA matrix still goes through
+`just ww3-gpu-matrix-cuda` and its supervised GPU confirmation (v,
+`regtests/cmake/ww3gpu_common.cmake`).
 
 *Update, 2026-10-18:* for the CPU validation of the resident preset
 ([`docs/plans/2026-10-18-001-cpu-resident-validation-plan.md`](../plans/2026-10-18-001-cpu-resident-validation-plan.md)),
