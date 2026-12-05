@@ -225,17 +225,30 @@ set(_ev_parts "  Kokkos parts (K Kokkos, F Fortran): SRCE=K XYP3=K GATH=F (2 of 
 set(_ev_counts
   "ww_kokkos: W3SRCE spectra computed: 4"
   "ww_kokkos: W3SRCE spectra computed: 6"
-  "ww_kokkos: W3XYP3 spectra computed: 0")
+  "ww_kokkos: W3XYP3 spectra: 0")
 ww3gpu_part_execution(ev "SRCE;XYP3" "${_ev_parts}" "${_ev_counts}")
 expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=10,positive=yes;XYP3:built=yes,selected=yes,banner=yes,count=0,positive=no"
   "part evidence: summed MPI counters and selected no-call routine")
 ww3gpu_part_execution(ev "SRCE" "${_ev_parts}" "${_ev_counts}")
 expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=10,positive=yes" "part evidence: built but unselected excluded")
 ww3gpu_part_execution(ev "SRCE;XYP3" "${_ev_parts}" __MISSING_LOG__)
-expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=missing,positive=missing;XYP3:built=yes,selected=yes,banner=yes,count=missing,positive=missing"
+expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=missing,positive=unknown;XYP3:built=yes,selected=yes,banner=yes,count=missing,positive=unknown"
   "part evidence: missing counters are not zero")
 ww3gpu_part_execution(ev "SRCE" "" "__MISSING_LOG__")
-expect("${ev}" "SRCE:built=unknown,selected=yes,banner=no,count=missing,positive=missing" "part evidence: no banner means build state is unknown")
+expect("${ev}" "SRCE:built=unknown,selected=yes,banner=no,count=missing,positive=unknown" "part evidence: no banner means build state is unknown")
+ww3gpu_part_execution(ev "XYP3;KTP3" "${_ev_parts}" "ww_kokkos: W3XYP3 spectra: 8;ww_kokkos: W3KTP3 point calls: 3")
+expect("${ev}" "XYP3:built=yes,selected=yes,banner=yes,count=8,positive=yes;KTP3:built=no,selected=yes,banner=no,count=3,positive=yes"
+  "part evidence: alternate counter formats")
+ww3gpu_part_execution(ev "OUTG" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+expect("${ev}" "OUTG:built=no,selected=yes,banner=no,count=missing,positive=unknown" "part evidence: expected zero counter line is missing")
+ww3gpu_part_execution(ev "FLX1" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+expect("${ev}" "FLX1:built=no,selected=yes,banner=no,count=0,positive=no" "part evidence: FLX suppresses its zero counter line")
+foreach(part PDLIB IOPE UPDV)
+  ww3gpu_part_execution(ev "${part}" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+  expect("${ev}" "${part}:built=no,selected=yes,banner=no,count=unsupported,positive=unknown" "part evidence: ${part} has no per-part printer")
+endforeach()
+ww3gpu_part_execution(ev "UNKNOWN" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+expect("${ev}" "UNKNOWN:built=no,selected=yes,banner=no,count=unreadable,positive=unknown" "part evidence: unrecognized counter format")
 ww3gpu_port_banner_only(banner_only "2c2\n<   Kokkos parts (K Kokkos, F Fortran): SRCE=F\n---\n>   Kokkos parts (K Kokkos, F Fortran): SRCE=K")
 if(NOT banner_only)
   fail("port_banner fixture: banner-only fort difference was not classified")
