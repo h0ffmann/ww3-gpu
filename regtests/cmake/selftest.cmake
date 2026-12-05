@@ -235,7 +235,7 @@ ww3gpu_part_execution(ev "SRCE;XYP3" "${_ev_parts}" __MISSING_LOG__)
 expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=missing,positive=missing;XYP3:built=yes,selected=yes,banner=yes,count=missing,positive=missing"
   "part evidence: missing counters are not zero")
 ww3gpu_part_execution(ev "SRCE" "" "__MISSING_LOG__")
-expect("${ev}" "SRCE:built=no,selected=yes,banner=no,count=missing,positive=missing" "part evidence: missing banner and log")
+expect("${ev}" "SRCE:built=unknown,selected=yes,banner=no,count=missing,positive=missing" "part evidence: no banner means build state is unknown")
 ww3gpu_port_banner_only(banner_only "2c2\n<   Kokkos parts (K Kokkos, F Fortran): SRCE=F\n---\n>   Kokkos parts (K Kokkos, F Fortran): SRCE=K")
 if(NOT banner_only)
   fail("port_banner fixture: banner-only fort difference was not classified")

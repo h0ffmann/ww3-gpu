@@ -19,3 +19,7 @@ Added self-test fixtures in `regtests/cmake/selftest.cmake` for summed rank coun
 ## What it changes
 
 Each explicit Kokkos-parts run now reports per-part execution evidence in `summary.tsv`. Strict parity verdict, tolerances, default flags, and WW3 sources are unchanged (v, diff inspection). Runtime behavior is unverified until the owner opens validation (⚠).
+
+## Update (2026-12-05)
+
+Review of the pinned W3INIT parts-banner contract found that a missing banner cannot establish per-part build status: W3KOKKOS_REPORT emits its inventory after setup, and only a present inventory lists the build's available parts as K/F (v, `WW3/model/src/w3initmd.F90:868-871` and `w3kokkosmd.F90:1454-1547`). The parser now reports `built=unknown` when the banner is absent; the existing global executable `built` column remains unchanged. A missing per-part counter in an existing log is zero calls because counter printers report zero, with FLX suppressing zero lines; a missing log remains `count=missing` (v, `kokkos/src/fortran_iface/snl1_shim.cpp:108-110`, `flx_shim.cpp:136-140`). No parity verdict logic changed.
