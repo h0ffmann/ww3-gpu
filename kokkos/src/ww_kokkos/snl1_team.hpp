@@ -24,6 +24,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 #include <Kokkos_Core.hpp>
 
@@ -87,7 +88,21 @@ struct TeamScratch {
   Real* da2m;
   Real* con;   ///< NSPEC
   Real* uep;   ///< UE in the halo layout, (NFRHGH+1) rows of NTH+2*halo; host halo path only
+  std::uint64_t* dev_ctx;  ///< Team-uniform L0 context for w3srce_team_device (device path only)
 };
+
+/// 64-bit words reserved in L0 shared memory for w3srce_team_device's team-uniform context
+/// (TeamScratch + ST4 team-arg structs + base pointers, written once by thread 0).
+inline constexpr int kDeviceCtxWords = 80;
+
+template <class T>
+KOKKOS_FORCEINLINE_FUNCTION T ldg(const T* p) {
+#if defined(__CUDA_ARCH__)
+  return __ldg(p);
+#else
+  return *p;
+#endif
+}
 
 /// The host kernel reads the DIA's arrays in a halo layout when the tables allow it: row r of
 /// the Fortran array (the bins (r-1)*NTH+1 .. r*NTH, row 0 the zero bins 1-NTH..0) holds its NTH
@@ -139,13 +154,17 @@ KOKKOS_INLINE_FUNCTION int snl1_device_sh_len(const Config& c, const Tables& t) 
   return len;
 }
 
-/// Level-0 (on-chip shared memory) scratch bytes for CUDA W3SRCE: holds only ue/sh and
-/// con[NFR] (~3.6 KB at NK=25, NTH=24 vs ~29.6 KB with sa1..da2m in shared memory), raising
-/// RTX 4090 (sm_89) active teams per SM at team_size=64 from 3 to 8 (register-limited).
+/// Level-0 (on-chip shared memory) scratch bytes for CUDA W3SRCE: holds ue/sh, con[NFR],
+/// and the team-uniform device context (~4.2 KB at NK=25, NTH=24 vs ~29.6 KB with sa1..da2m
+/// in shared memory), keeping Ada 8.9 SM occupancy register-limited rather than smem-limited.
 template <class ExecSpace>
 std::size_t snl1_device_scratch_bytes_l0(const Config& c, const Tables& t) {
   using ScratchReal = ScratchRealView<typename ExecSpace::scratch_memory_space>;
-  return ScratchReal::shmem_size(snl1_device_sh_len(c, t)) + ScratchReal::shmem_size(t.nfr);
+  using ScratchU64 = Kokkos::View<std::uint64_t*, Kokkos::LayoutRight,
+                                  typename ExecSpace::scratch_memory_space,
+                                  Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+  return ScratchReal::shmem_size(snl1_device_sh_len(c, t)) + ScratchReal::shmem_size(t.nfr) +
+         ScratchU64::shmem_size(kDeviceCtxWords);
 }
 
 /// Level-1 (L1/L2-cached per-active-team global) scratch bytes for CUDA W3SRCE: holds the
@@ -163,9 +182,13 @@ KOKKOS_INLINE_FUNCTION TeamScratch snl1_device_scratch(const TeamMember& team, c
                                                        const int l1, const Config& c,
                                                        const Tables& t) {
   using ScratchReal = ScratchRealView<typename TeamMember::execution_space::scratch_memory_space>;
+  using ScratchU64 = Kokkos::View<std::uint64_t*, Kokkos::LayoutRight,
+                                  typename TeamMember::execution_space::scratch_memory_space,
+                                  Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
   const int sa_len = t.nspecx + c.nth;
   ScratchReal ue(team.team_scratch(l0), snl1_device_sh_len(c, t));
   ScratchReal con(team.team_scratch(l0), t.nfr);
+  ScratchU64 dev_ctx(team.team_scratch(l0), kDeviceCtxWords);
   ScratchReal sa1(team.team_scratch(l1), sa_len);
   ScratchReal sa2(team.team_scratch(l1), sa_len);
   ScratchReal da1p(team.team_scratch(l1), sa_len);
@@ -173,7 +196,8 @@ KOKKOS_INLINE_FUNCTION TeamScratch snl1_device_scratch(const TeamMember& team, c
   ScratchReal da2p(team.team_scratch(l1), sa_len);
   ScratchReal da2m(team.team_scratch(l1), sa_len);
   return TeamScratch{ue.data(),   sa1.data(),  sa2.data(),  nullptr,     da1p.data(),
-                     da1m.data(), nullptr,     da2p.data(), da2m.data(), con.data(), nullptr};
+                     da1m.data(), nullptr,     da2p.data(), da2m.data(), con.data(), nullptr,
+                     dev_ctx.data()};
 }
 
 template <class ExecSpace>
@@ -218,7 +242,8 @@ KOKKOS_INLINE_FUNCTION TeamScratch snl1_team_scratch(const TeamMember& team, con
   Real* uep = nullptr;
   if (halo) uep = ScratchReal(team.team_scratch(level), (t.nfrhgh + 1) * w).data();
   return TeamScratch{ue.data(),   sa1.data(),  sa2.data(),  da1c,        da1p.data(),
-                     da1m.data(), da2c,        da2p.data(), da2m.data(), con.data(), uep};
+                     da1m.data(), da2c,        da2p.data(), da2m.data(), con.data(), uep,
+                     nullptr};
 }
 
 /// Sections 3 and 4 of W3SNL1 in the halo layout (kHostHalo, t.halo > 0): the statements of
@@ -490,13 +515,16 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
   });
   team.team_barrier();
 
-  // The parametric tail, DO IFR=NFR+1,NFRHGH. Row IFR reads row IFR-1, so
-  // the frequency loop stays sequential and each row ends in a barrier.
-  for (int ifr = nfr; ifr < nfrhgh; ++ifr) {
+  // The parametric tail, DO IFR=NFR+1,NFRHGH. Each direction ith depends only on its own
+  // previous frequency row (ith + (ifr-1)*nth), so parallelising over ith and marching ifr
+  // inside keeps the exact multiplication sequence with one barrier instead of (nfrhgh-nfr).
+  if (nfr < nfrhgh) {
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith) {
-      const int isp = ith + ifr * nth;
-      // UE(ISP) = UE(ISP-NTH) * FACHFE; (isp-nth) + nth == isp.
-      ue[isp + nth] = ue[isp] * fachfe;
+      Real prev = ue[ith + nfr * nth];
+      for (int ifr = nfr; ifr < nfrhgh; ++ifr) {
+        prev = prev * fachfe;
+        ue[ith + (ifr + 1) * nth] = prev;
+      }
     });
     team.team_barrier();
   }
@@ -510,25 +538,26 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
   team_bins(team, nspecx, [&](const int isp) WW_SNL1_INLINE_BODY {
     // 3.a Energy at interacting bins
     const Real e00 = ue[isp + nth];
-    const Real ep1 = t.awg[0] * ue[t.ip[0][0](isp) + nth] +
-                     t.awg[1] * ue[t.ip[0][1](isp) + nth] +
-                     t.awg[2] * ue[t.ip[0][2](isp) + nth] +
-                     t.awg[3] * ue[t.ip[0][3](isp) + nth];
-    const Real em1 = t.awg[4] * ue[t.im[0][0](isp) + nth] +
-                     t.awg[5] * ue[t.im[0][1](isp) + nth] +
-                     t.awg[6] * ue[t.im[0][2](isp) + nth] +
-                     t.awg[7] * ue[t.im[0][3](isp) + nth];
-    const Real ep2 = t.awg[0] * ue[t.ip[1][0](isp) + nth] +
-                     t.awg[1] * ue[t.ip[1][1](isp) + nth] +
-                     t.awg[2] * ue[t.ip[1][2](isp) + nth] +
-                     t.awg[3] * ue[t.ip[1][3](isp) + nth];
-    const Real em2 = t.awg[4] * ue[t.im[1][0](isp) + nth] +
-                     t.awg[5] * ue[t.im[1][1](isp) + nth] +
-                     t.awg[6] * ue[t.im[1][2](isp) + nth] +
-                     t.awg[7] * ue[t.im[1][3](isp) + nth];
+    const Real ep1 = t.awg[0] * ue[ldg(&t.ip[0][0](isp)) + nth] +
+                     t.awg[1] * ue[ldg(&t.ip[0][1](isp)) + nth] +
+                     t.awg[2] * ue[ldg(&t.ip[0][2](isp)) + nth] +
+                     t.awg[3] * ue[ldg(&t.ip[0][3](isp)) + nth];
+    const Real em1 = t.awg[4] * ue[ldg(&t.im[0][0](isp)) + nth] +
+                     t.awg[5] * ue[ldg(&t.im[0][1](isp)) + nth] +
+                     t.awg[6] * ue[ldg(&t.im[0][2](isp)) + nth] +
+                     t.awg[7] * ue[ldg(&t.im[0][3](isp)) + nth];
+    const Real ep2 = t.awg[0] * ue[ldg(&t.ip[1][0](isp)) + nth] +
+                     t.awg[1] * ue[ldg(&t.ip[1][1](isp)) + nth] +
+                     t.awg[2] * ue[ldg(&t.ip[1][2](isp)) + nth] +
+                     t.awg[3] * ue[ldg(&t.ip[1][3](isp)) + nth];
+    const Real em2 = t.awg[4] * ue[ldg(&t.im[1][0](isp)) + nth] +
+                     t.awg[5] * ue[ldg(&t.im[1][1](isp)) + nth] +
+                     t.awg[6] * ue[ldg(&t.im[1][2](isp)) + nth] +
+                     t.awg[7] * ue[ldg(&t.im[1][3](isp)) + nth];
 
     // 3.b Contribution to interactions
-    const Real factor = cons * t.af11(isp) * e00;
+    const Real af = ldg(&t.af11(isp));
+    const Real factor = cons * af * e00;
 
     const Real sa1a = e00 * (ep1 * dal1 + em1 * dal2);
     const Real sa1b = sa1a - ep1 * em1 * dal3;
@@ -541,8 +570,8 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
     // da1c/da2c are only ever read at the same isp (< nspec) as -2*(da1c+da2c) in section 4;
     // fold that term straight into d[isp] to save two full scratch arrays without altering order.
     if (isp < nspec) {
-      const Real d1c = cons * t.af11(isp) * (sa1a + sa1b);
-      const Real d2c = cons * t.af11(isp) * (sa2a + sa2b);
+      const Real d1c = cons * af * (sa1a + sa1b);
+      const Real d2c = cons * af * (sa2a + sa2b);
       d[isp] = -static_cast<Real>(2) * (d1c + d2c);
     }
     da1p[isp + nth] = factor * (dal1 * e00 - dal3 * em1);
@@ -554,26 +583,25 @@ KOKKOS_FUNCTION void snl1_team(const TeamMember& team, const Config& c, const Ta
   team.team_barrier();
 
   // 4.  Put source and diagonal term together ----------------------- *
+  // Pair the j=0..7 index loads for s[isp] and d[isp] in exact left-to-right order so each
+  // ic[j][0..1](isp) is read once via __ldg() with only two live index registers.
   team_bins(team, nspec, [&](const int isp) WW_SNL1_INLINE_BODY {
-    s[isp] = con[isp / nth] * (-static_cast<Real>(2) * (sa1[isp + nth] + sa2[isp + nth]) +
-                         t.awg[0] * (sa1[t.ic[0][0](isp) + nth] + sa2[t.ic[0][1](isp) + nth]) +
-                         t.awg[1] * (sa1[t.ic[1][0](isp) + nth] + sa2[t.ic[1][1](isp) + nth]) +
-                         t.awg[2] * (sa1[t.ic[2][0](isp) + nth] + sa2[t.ic[2][1](isp) + nth]) +
-                         t.awg[3] * (sa1[t.ic[3][0](isp) + nth] + sa2[t.ic[3][1](isp) + nth]) +
-                         t.awg[4] * (sa1[t.ic[4][0](isp) + nth] + sa2[t.ic[4][1](isp) + nth]) +
-                         t.awg[5] * (sa1[t.ic[5][0](isp) + nth] + sa2[t.ic[5][1](isp) + nth]) +
-                         t.awg[6] * (sa1[t.ic[6][0](isp) + nth] + sa2[t.ic[6][1](isp) + nth]) +
-                         t.awg[7] * (sa1[t.ic[7][0](isp) + nth] + sa2[t.ic[7][1](isp) + nth]));
-
-    d[isp] = d[isp] +
-             t.swg[0] * (da1p[t.ic[0][0](isp) + nth] + da2p[t.ic[0][1](isp) + nth]) +
-             t.swg[1] * (da1p[t.ic[1][0](isp) + nth] + da2p[t.ic[1][1](isp) + nth]) +
-             t.swg[2] * (da1p[t.ic[2][0](isp) + nth] + da2p[t.ic[2][1](isp) + nth]) +
-             t.swg[3] * (da1p[t.ic[3][0](isp) + nth] + da2p[t.ic[3][1](isp) + nth]) +
-             t.swg[4] * (da1m[t.ic[4][0](isp) + nth] + da2m[t.ic[4][1](isp) + nth]) +
-             t.swg[5] * (da1m[t.ic[5][0](isp) + nth] + da2m[t.ic[5][1](isp) + nth]) +
-             t.swg[6] * (da1m[t.ic[6][0](isp) + nth] + da2m[t.ic[6][1](isp) + nth]) +
-             t.swg[7] * (da1m[t.ic[7][0](isp) + nth] + da2m[t.ic[7][1](isp) + nth]);
+    Real sa = -static_cast<Real>(2) * (sa1[isp + nth] + sa2[isp + nth]);
+    Real da = d[isp];
+    for (int j = 0; j < 4; ++j) {
+      const int c0 = ldg(&t.ic[j][0](isp)) + nth;
+      const int c1 = ldg(&t.ic[j][1](isp)) + nth;
+      sa = sa + t.awg[j] * (sa1[c0] + sa2[c1]);
+      da = da + t.swg[j] * (da1p[c0] + da2p[c1]);
+    }
+    for (int j = 4; j < 8; ++j) {
+      const int c0 = ldg(&t.ic[j][0](isp)) + nth;
+      const int c1 = ldg(&t.ic[j][1](isp)) + nth;
+      sa = sa + t.awg[j] * (sa1[c0] + sa2[c1]);
+      da = da + t.swg[j] * (da1m[c0] + da2m[c1]);
+    }
+    s[isp] = con[isp / nth] * sa;
+    d[isp] = da;
   });
 }
 

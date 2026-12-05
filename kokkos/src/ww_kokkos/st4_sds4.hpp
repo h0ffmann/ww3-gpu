@@ -24,6 +24,7 @@
 
 #include "libm_device.hpp"
 #include "real.hpp"
+#include "snl1_team.hpp"
 #include "st4_arrays.hpp"
 #include "st4_libmvec.hpp"
 #include "st4_params.hpp"
@@ -1014,19 +1015,39 @@ inline void w3sds4_lanes(const Params& p, const Fields& f, const int n, const Sd
   for (int l = 0; l < n; ++l) sds4_whitecap(p, f, pt[l], w[l], mid[l]);
 }
 
+/// Team-uniform argument packet for w3sds4_team, stored once in L0 team scratch so
+/// w3srce_team_device passes one pointer instead of per-thread Sds4Args and Sds4Work structs.
+struct Sds4TeamArgs {
+  const Real* a;
+  const Real* k;
+  const Real* cg;
+  const Real* ustar;
+  const Real* usdir;
+  const Real* depth;
+  const Real* dlwmean;
+  Real* srhs;
+  Real* ddiag;
+  Real* brlambda;
+  Real* whitecap;
+  Real* work;
+  int* iwork;
+  Real dair;
+  int flogrd57;
+  int flogrd58;
+};
+
 /// Team-parallel W3SDS4 for CUDA: distributes pre-initialisation, saturation (sds4_sat),
 /// spontaneous breaking (sds4_case1), and the O(NK^2 * NTH^2) cumulative breaking loop
 /// (sds4_turb) across team threads over independent spectral bins. Reads transposed cumulw_t
-/// for coalesced warp loads and caches brlambda/bth0 in snl1 team scratch (sh1..sh5, idle
-/// outside DIA) for broadcast shared-memory reads. Every bin's reduction order (j=0..nsat-1,
+/// via __ldg() for coalesced read-only warp loads and caches brlambda/bth0 in level-0 team
+/// scratch `sh` (length >= 4*NK + NSPEC). Every bin's reduction order (j=0..nsat-1,
 /// ik2=ik1..ik-dikcumul, j=0..nth-1) and every libm call match w3sds4_point bit for bit.
 template <bool kStandardLab, class TeamMember>
 #if defined(__CUDACC__)
 __noinline__
 #endif
 KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const Fields& f,
-                                        const Sds4Args& pt, const Sds4Work& wk, Real* sh_brlambda,
-                                        Real* sh_bth0, Real* sh_c1, Real* sh_sdi, Real* sh_c2) {
+                                 const Sds4TeamArgs& arg, Real* sh) {
   using ww::st4::max_r;
   using ww::st4::min_r;
   using ww::st4::nint;
@@ -1037,25 +1058,39 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
   const int nspec = p.nspec;
   const Real dth = p.dth;
   const Real* const ssdsc = p.ssdsc;
-  const Real* const a = pt.a;
-  const Real* const k = pt.k;
-  Real* const srhs = pt.srhs;
-  Real* const ddiag = pt.ddiag;
-  Real* const brlambda = pt.brlambda;
+  const Real* const a = arg.a;
+  const Real* const k = arg.k;
+  const Real ustar = *arg.ustar;
+  const Real usdir = *arg.usdir;
+  const Real depth = *arg.depth;
+  Real* const srhs = arg.srhs;
+  Real* const ddiag = arg.ddiag;
+  Real* const brlambda = arg.brlambda;
+  Real* const sh_bth0 = sh;
+  Real* const sh_c1 = sh + nk;
+  Real* const sh_sdi = sh + 2 * nk;
+  Real* const sh_c2 = sh + 3 * nk;
+  Real* const sh_brlambda = sh + 4 * nk;
+  const Sds4Work wk = sds4_layout(p, arg.work, arg.iwork);
   Real* const bth0 = wk.bth0;
   Real* const bth = wk.bth;
   Real* const pb = wk.pb;
+  auto make_pt = [&]() -> Sds4Args {
+    return Sds4Args{arg.a,  arg.k,        arg.cg,       ustar,        usdir,
+                    depth,  arg.dair,     *arg.dlwmean, arg.flogrd57, arg.flogrd58,
+                    srhs,   ddiag,        brlambda,     arg.whitecap};
+  };
 
   // 0 & 1. Pre-initialisation and uniform factors.
   Sds4Mid mid;
-  mid.facturb = (((ssdsc[4] * (pt.ustar * pt.ustar)) / kGrav) * pt.dair) / kDwat;
+  mid.facturb = (((ssdsc[4] * (ustar * ustar)) / kGrav) * arg.dair) / kDwat;
   mid.dikcumul = nint(p.ssdsbrf1 / (p.xfr - one));
   mid.ik1 = p.ig1 ? (nint(p.igpars5) + 1) : 1;
   const int ik1 = mid.ik1;
   const int nfreq = nk - ik1 + 1;
   const int nbins = nfreq * nth;
   const bool need_mss = (ssdsc[7] > zero || ssdsc[10] > zero || ssdsc[17] > zero);
-  const bool need_wc = (pt.flogrd57 || pt.flogrd58);
+  const bool need_wc = (arg.flogrd57 || arg.flogrd58);
   const bool fast_case1 = kStandardLab && (ik1 == 1) && !need_mss;
 
   if (!fast_case1) {
@@ -1088,7 +1123,7 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
 
   // 1.b MSS (skipped under default ST4 where ssdsc[7/10/17] == 0).
   if (need_mss) {
-    Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_mss(p, f, pt, wk, mid); });
+    Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_mss(p, f, make_pt(), wk, mid); });
     team.team_barrier();
   }
 
@@ -1124,10 +1159,12 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
         Real acc = zero;
         if (tr) {
           for (int j = 0; j < nsat; ++j)
-            acc = acc + f.satweights_t(ith, j) * a[is0 + f.satindices_t(ith, j) - 1];
+            acc = acc + snl1::ldg(&f.satweights_t(ith, j)) *
+                            a[is0 + snl1::ldg(&f.satindices_t(ith, j)) - 1];
         } else {
           for (int j = 0; j < nsat; ++j)
-            acc = acc + f.satweights(j, ith) * a[is0 + f.satindices(j, ith) - 1];
+            acc = acc + snl1::ldg(&f.satweights(j, ith)) *
+                            a[is0 + snl1::ldg(&f.satindices(j, ith)) - 1];
         }
         bth_buf[is0 + ith] = acc * facsat;
       });
@@ -1162,7 +1199,7 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
       if (p.ssdsbm[0] == one) {
         miche = one;
       } else {
-        const Real x = dm::tanhf(min_r(k[ik - 1] * pt.depth, static_cast<Real>(10.)));
+        const Real x = dm::tanhf(min_r(k[ik - 1] * depth, static_cast<Real>(10.)));
         const Real t =
             x * (p.ssdsbm[1] + x * (p.ssdsbm[2] + x * (p.ssdsbm[3] + x * p.ssdsbm[4])));
         miche = t * t;
@@ -1202,9 +1239,9 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
     team.team_barrier();
   } else if constexpr (!kStandardLab) {
     if (sds_case == 2) {
-      Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_case2(p, f, pt, wk, mid); });
+      Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_case2(p, f, make_pt(), wk, mid); });
     } else if (sds_case == 3) {
-      Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_case3(p, f, pt, wk, mid); });
+      Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_case3(p, f, make_pt(), wk, mid); });
     }
     team.team_barrier();
     Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk),
@@ -1217,7 +1254,7 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
   // 3. Wave-turbulence interaction and O(NK^2 * NTH^2) cumulative breaking across NSPEC bins.
   if ((ssdsc[2] != zero) || (ssdsc[4] != zero) || (ssdsc[20] != zero)) {
     Real cu = zero, su = zero;
-    dm::sincosf(pt.usdir, su, cu);
+    dm::sincosf(usdir, su, cu);
     if (ssdsc[2] > zero) {
       Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nfreq), [&](const int idx) {
         const int ik = ik1 + idx;
@@ -1263,7 +1300,7 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
 #pragma unroll 4
 #endif
               for (int j = 0; j < nth; ++j)
-                v = v + ct_p[static_cast<size_t>(j) * ct_stride] * br_p[j];
+                v = v + snl1::ldg(&ct_p[static_cast<size_t>(j) * ct_stride]) * br_p[j];
               renewalfreq = renewalfreq + v;
             }
           }
@@ -1273,7 +1310,7 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
               const int is2 = (ik2 - 1) * nth;
               Real v = zero;
               for (int j = 0; j < nth; ++j)
-                v = v + f.cumulw(is2 + j, is0) * sh_brlambda[is2 + j];
+                v = v + snl1::ldg(&f.cumulw(is2 + j, is0)) * sh_brlambda[is2 + j];
               renewalfreq = renewalfreq + v;
             }
           }
@@ -1289,8 +1326,8 @@ KOKKOS_FUNCTION void w3sds4_team(const TeamMember& team, const Params& p, const 
   }
 
   // 4. Whitecap parameters (early-return when neither FLOGRD(5,7) nor FLOGRD(5,8) is requested).
-  if (pt.flogrd57 || pt.flogrd58) {
-    Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_whitecap(p, f, pt, wk, mid); });
+  if (need_wc) {
+    Kokkos::single(Kokkos::PerTeam(team), [&]() { sds4_whitecap(p, f, make_pt(), wk, mid); });
     team.team_barrier();
   }
 }

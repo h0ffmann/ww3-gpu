@@ -31,6 +31,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #pragma once
 
+#include <new>
+#include <type_traits>
+
 #include <Kokkos_Core.hpp>
 
 #include "libm_device.hpp"
@@ -751,6 +754,300 @@ KOKKOS_INLINE_FUNCTION void w3srce_team(const TeamMember& team, const Params& p,
   Kokkos::single(Kokkos::PerTeam(team), [&]() { x.finish(); });
 }
 
+namespace srce_detail {
+
+/// Team-uniform context stored once in level-0 shared memory (nw.dev_ctx) by
+/// w3srce_team_device so per-point pointers and ST4 argument packets do not spill onto every
+/// thread's local stack across __noinline__ device calls.
+struct DeviceCtx {
+  snl1::TeamScratch nw;
+  st4::Spr4TeamArgs spr4;
+  st4::Sin4TeamArgs sin4;
+  st4::Sds4TeamArgs sds4;
+  Real* rw;
+  int* iw;
+  double* dw;
+  Real* spec;
+  const Real* wn1;
+  const Real* cg1;
+  PointScalars* o;
+  State* st;
+  Real* whitecap;
+  Real* taubbl;
+  Real* tauice;
+  Real* bedform;
+  Real d_inp, ice, dtg, coef, sintail4;
+  int it, inflags24;
+
+  KOKKOS_INLINE_FUNCTION Real* dam() const { return rw; }
+  KOKKOS_INLINE_FUNCTION Real* wn2(int nspec) const { return rw + nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vsln(int nspec) const { return rw + 2 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vsin(int nspec) const { return rw + 3 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vdin(int nspec) const { return rw + 4 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vsnl(int nspec) const { return rw + 5 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vdnl(int nspec) const { return rw + 6 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vsds(int nspec) const { return rw + 7 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vdds(int nspec) const { return rw + 8 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vsbt(int nspec) const { return rw + 9 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vdbt(int nspec) const { return rw + 10 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vs(int nspec) const { return rw + 11 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vd(int nspec) const { return rw + 12 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vsdb(int nspec) const { return rw + 13 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vddb(int nspec) const { return rw + 14 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* specinit(int nspec) const { return rw + 15 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* spec2(int nspec) const { return rw + 16 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* brlambda(int nspec) const { return rw + 17 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vref(int nspec) const { return rw + 18 * nspec; }
+  KOKKOS_INLINE_FUNCTION Real* vsic(const Params& p) const {
+    return rw + (18 + (p.ref1 ? 1 : 0)) * p.nspec + p.nth + 2 * p.nk;
+  }
+  KOKKOS_INLINE_FUNCTION Real* vdic(const Params& p) const {
+    const int has_ic = (p.ic4 || p.ic1) ? 1 : 0;
+    return vsic(p) + (has_ic ? p.nspec : 0);
+  }
+  KOKKOS_INLINE_FUNCTION Real* vstr(const Params& p) const {
+    const int has_ic = (p.ic4 || p.ic1) ? 1 : 0;
+    return vdic(p) + (has_ic ? p.nspec : 0) + has_ic * p.nk + p.is1 * p.nspec;
+  }
+  KOKKOS_INLINE_FUNCTION Real* vdtr(const Params& p) const { return vstr(p) + p.tr1 * p.nspec; }
+  KOKKOS_INLINE_FUNCTION Real* st4w(const Params& p) const {
+    return vdtr(p) + p.tr1 * (p.nspec + 2 * p.nk + kTr1SaCols * p.nth);
+  }
+  KOKKOS_INLINE_FUNCTION int* llws() const { return iw; }
+  KOKKOS_INLINE_FUNCTION int* st4iw(int nspec) const { return iw + nspec; }
+};
+static_assert(sizeof(DeviceCtx) <= sizeof(std::uint64_t) * snl1::kDeviceCtxWords,
+              "srce_detail::DeviceCtx must fit in snl1::kDeviceCtxWords L0 scratch words");
+static_assert(alignof(DeviceCtx) <= alignof(std::uint64_t),
+              "srce_detail::DeviceCtx alignment must not exceed uint64_t L0 scratch alignment");
+static_assert(std::is_trivially_copyable_v<DeviceCtx>,
+              "srce_detail::DeviceCtx must be trivially copyable");
+
+/// Single-thread post-SPR4 update (FAGE, FHIGH, NKH, MLIM threshold), outlined on CUDA so
+/// dm::tanhf's local table and libm registers stay out of w3srce_team_device's main loop.
+#if defined(__CUDACC__)
+__noinline__
+#endif
+KOKKOS_FUNCTION inline void srce_post_spr4_single(const Params& p, const Grid& g, DeviceCtx* ctx) {
+  const int nk = p.nk;
+  PointScalars& oc = *ctx->o;
+  State& stc = *ctx->st;
+  Real* const sh = ctx->nw.ue;
+  stc.fage = p.ffxfa * dm::tanhf((((ctx->spr4.u * static_cast<Real>(0.3)) * stc.fmeanws) * kTpi) /
+                                 kGrav);
+  const Real fh1 = (p.ffxfm + stc.fage) * stc.fmean1;
+  const Real fh2 = p.ffxpm / oc.ustar;
+  stc.fhigh = mn(mx(fh1, fh2), g.sig[nk - 1]);
+  stc.nkh = mxi(mni(stc.nkh1, st4::fint(p.facti1 *
+                                            dm::logf(mx(static_cast<Real>(1.E-7), stc.fhigh)) +
+                                        p.facti2)),
+                2);
+  sh[0] = 0;
+  if (stc.dttot >= ctx->dtg * static_cast<Real>(0.9999)) {
+    const Real hm = (p.fhmax * dm::tanhf(mx(static_cast<Real>(0.), ctx->d_inp) * oc.wnmean)) /
+                    mx(oc.wnmean, static_cast<Real>(9.99999974737875163555145263671875e-5));
+    const Real em = (hm * hm) * static_cast<Real>(6.25e-2);
+    if (stc.emean > em && stc.emean > static_cast<Real>(1.E-30)) {
+      sh[0] = 1;
+      sh[1] = em;
+      sh[2] = stc.emean;
+      stc.emean = em;
+    }
+  }
+}
+
+/// Single-thread finish epilogue for kStandardLab, outlined on CUDA so sincos_r and the rare
+/// non-dispersive ice block stay out of w3srce_team_device's register allocation.
+#if defined(__CUDACC__)
+__noinline__
+#endif
+KOKKOS_FUNCTION inline void srce_finish_single_std(const Params& p, const Grid& g, DeviceCtx* ctx) {
+  const int nk = p.nk, nth = p.nth, nspec = p.nspec;
+  PointScalars& oc = *ctx->o;
+  State& stc = *ctx->st;
+  Real* const sh = ctx->nw.ue;
+  Real* const spec_p = ctx->spec;
+  const Real* const cg1_p = ctx->cg1;
+  const Real* const wn1_p = ctx->wn1;
+  Real* const tbbl = ctx->taubbl;
+  Real* const tice = ctx->tauice;
+  oc.dtdyn = oc.dtdyn / static_cast<Real>(mxi(stc.nsteps, 1));
+  oc.fcut = stc.fhigh * kTpiInv;
+  Real efinish = 0, mwxfinish = 0, mwyfinish = 0;
+  for (int ik = 0; ik < nk; ++ik) {
+    const Real eband = sh[ik], a1band = sh[nk + ik], b1band = sh[2 * nk + ik];
+    efinish = (g.dden[ik] * eband) / cg1_p[ik] + efinish;
+    mwxfinish = (((g.dden[ik] * a1band) / cg1_p[ik]) * wn1_p[ik]) / g.sig[ik] + mwxfinish;
+    mwyfinish = (wn1_p[ik] * ((g.dden[ik] * b1band) / cg1_p[ik])) / g.sig[ik] + mwyfinish;
+  }
+  const Real dtg = ctx->dtg;
+  oc.tauox = ((oc.tauwix + mwxfinish * kGrav) - tbbl[0]) / dtg;
+  oc.tauoy = ((oc.tauwiy + mwyfinish * kGrav) - tbbl[1]) / dtg;
+  oc.tauwix = oc.tauwix / dtg;
+  oc.tauwiy = oc.tauwiy / dtg;
+  oc.tauwnx = oc.tauwnx / dtg;
+  oc.tauwny = oc.tauwny / dtg;
+  tbbl[0] = tbbl[0] / dtg;
+  tbbl[1] = tbbl[1] / dtg;
+  Real c = 0, s = 0;
+  sincos_r(oc.ustdir, s, c);
+  const Real k = oc.ustar * (oc.ustar * (ctx->coef * (ctx->sds4.dair * ctx->coef)));
+  oc.tauocx = k * c + (oc.tauox - oc.tauwix) * kDwat;
+  oc.tauocy = k * s + (oc.tauoy - oc.tauwiy) * kDwat;
+  const Real dg = kDwat * kGrav;
+  oc.phioc = (((oc.phiaw + efinish) - oc.phibbl) * dg) / dtg;
+  oc.phiaw = (oc.phiaw * dg) / dtg;
+  oc.phibbl = (oc.phibbl * dg) / dtg;
+
+  // Ice block without Liu's dispersion (:2124-2259), kept for signed zeros even on standard lab.
+  if (ctx->inflags24 && ctx->ice > static_cast<Real>(0.) && !p.ic_numerics) {
+    Real* const spec2_p = ctx->spec2(nspec);
+    for (int is = 0; is < nspec; ++is) spec2_p[is] = spec_p[is];
+    tice[0] = 0;
+    tice[1] = 0;
+    oc.phice = 0;
+    for (int ik = 0; ik < nk; ++ik) {
+      constexpr double att = 1.;
+      for (int ith = 0; ith < nth; ++ith)
+        spec_p[ith + ik * nth] =
+            static_cast<Real>(att * static_cast<double>(spec2_p[ith + ik * nth]));
+      const Real factor = g.dden[ik] / cg1_p[ik];
+      const Real factor2 = ((factor * kGrav) * wn1_p[ik]) / g.sig[ik];
+      for (int ith = 0; ith < nth; ++ith) {
+        const int is = ith + ik * nth;
+        oc.phice = oc.phice + (spec_p[is] - spec2_p[is]) * factor;
+        tice[0] = tice[0] - ((spec_p[is] - spec2_p[is]) * factor2) * g.ecos[is];
+        tice[1] = tice[1] - ((spec_p[is] - spec2_p[is]) * factor2) * g.esin[is];
+      }
+    }
+    oc.phice = (((static_cast<Real>(-1.) * kDwat) * kGrav) * oc.phice) / dtg;
+    tice[0] = tice[0] / dtg;
+    tice[1] = tice[1] / dtg;
+  }
+}
+
+/// Single-thread finish epilogue for the general (!kStandardLab) path, outlined on CUDA.
+#if defined(__CUDACC__)
+__noinline__
+#endif
+KOKKOS_FUNCTION inline void srce_finish_single_gen(const Params& p, const Grid& g,
+                                                   const st4::Params& q, const st4::Fields& f,
+                                                   const PointIn& in, DeviceCtx* ctx) {
+  const int nk = p.nk, nth = p.nth, nspec = p.nspec;
+  PointScalars& oc = *ctx->o;
+  State& stc = *ctx->st;
+  Real* const sh = ctx->nw.ue;
+  Real* const spec_p = ctx->spec;
+  const Real* const cg1_p = ctx->cg1;
+  const Real* const wn1_p = ctx->wn1;
+  Real* const tbbl = ctx->taubbl;
+  Real* const tice = ctx->tauice;
+  auto make_point = [&]() -> SrcePoint {
+    return SrcePoint(p, g, q, f, in, ctx->spec, ctx->wn1, ctx->cg1, *ctx->o, ctx->whitecap,
+                     ctx->taubbl, ctx->tauice, *ctx->st, ctx->rw, ctx->iw, ctx->dw, ctx->bedform);
+  };
+  oc.dtdyn = oc.dtdyn / static_cast<Real>(mxi(stc.nsteps, 1));
+  oc.fcut = stc.fhigh * kTpiInv;
+  Real efinish = 0, mwxfinish = 0, mwyfinish = 0;
+  for (int ik = 0; ik < nk; ++ik) {
+    const Real eband = sh[ik], a1band = sh[nk + ik], b1band = sh[2 * nk + ik];
+    efinish = (g.dden[ik] * eband) / cg1_p[ik] + efinish;
+    mwxfinish = (((g.dden[ik] * a1band) / cg1_p[ik]) * wn1_p[ik]) / g.sig[ik] + mwxfinish;
+    mwyfinish = (wn1_p[ik] * ((g.dden[ik] * b1band) / cg1_p[ik])) / g.sig[ik] + mwyfinish;
+  }
+  const Real dtg = ctx->dtg;
+  oc.tauox = ((oc.tauwix + mwxfinish * kGrav) - tbbl[0]) / dtg;
+  oc.tauoy = ((oc.tauwiy + mwyfinish * kGrav) - tbbl[1]) / dtg;
+  if ((p.ic4 || p.ic1) && p.ic_numerics) {
+    tice[0] = tice[0] / dtg;
+    tice[1] = tice[1] / dtg;
+    oc.tauox = oc.tauox - tice[0];
+    oc.tauoy = oc.tauoy - tice[1];
+  }
+  oc.tauwix = oc.tauwix / dtg;
+  oc.tauwiy = oc.tauwiy / dtg;
+  oc.tauwnx = oc.tauwnx / dtg;
+  oc.tauwny = oc.tauwny / dtg;
+  tbbl[0] = tbbl[0] / dtg;
+  tbbl[1] = tbbl[1] / dtg;
+  Real c = 0, s = 0;
+  sincos_r(oc.ustdir, s, c);
+  const Real k = oc.ustar * (oc.ustar * (ctx->coef * (ctx->sds4.dair * ctx->coef)));
+  oc.tauocx = k * c + (oc.tauox - oc.tauwix) * kDwat;
+  oc.tauocy = k * s + (oc.tauoy - oc.tauwiy) * kDwat;
+  const Real dg = kDwat * kGrav;
+  oc.phioc = (((oc.phiaw + efinish) - oc.phibbl) * dg) / dtg;
+  oc.phiaw = (oc.phiaw * dg) / dtg;
+  oc.phibbl = (oc.phibbl * dg) / dtg;
+
+  if ((p.ic4 || p.ic1) && p.ic_numerics)
+    oc.phice = (((static_cast<Real>(-1.) * kDwat) * kGrav) * oc.phice) / dtg;
+
+  if (ctx->inflags24 && ctx->ice > static_cast<Real>(0.) && !p.ic_numerics) {
+    const SrcePoint x = make_point();
+    if (p.ic4 || p.ic1) x.ice_source();
+    if (p.is1) w3sis1_point(p, g.is1, spec_p, ctx->ice, x.vsir);
+    Real* const spec2_p = ctx->spec2(nspec);
+    for (int is = 0; is < nspec; ++is) spec2_p[is] = spec_p[is];
+    tice[0] = 0;
+    tice[1] = 0;
+    oc.phice = 0;
+    for (int ik = 0; ik < nk; ++ik) {
+      double att = 1.;
+      if (p.ic4 || p.ic1) att = dm::expf((ctx->ice * ctx->vdic(p)[ik * nth]) * dtg);
+      for (int ith = 0; ith < nth; ++ith)
+        spec_p[ith + ik * nth] =
+            static_cast<Real>(att * static_cast<double>(spec2_p[ith + ik * nth]));
+      const Real factor = g.dden[ik] / cg1_p[ik];
+      const Real factor2 = ((factor * kGrav) * wn1_p[ik]) / g.sig[ik];
+      for (int ith = 0; ith < nth; ++ith) {
+        const int is = ith + ik * nth;
+        oc.phice = oc.phice + (spec_p[is] - spec2_p[is]) * factor;
+        tice[0] = tice[0] - ((spec_p[is] - spec2_p[is]) * factor2) * g.ecos[is];
+        tice[1] = tice[1] - ((spec_p[is] - spec2_p[is]) * factor2) * g.esin[is];
+      }
+    }
+    oc.phice = (((static_cast<Real>(-1.) * kDwat) * kGrav) * oc.phice) / dtg;
+    tice[0] = tice[0] / dtg;
+    tice[1] = tice[1] / dtg;
+  }
+
+  if (p.fld2) {
+    const SrcePoint x = make_point();
+    calc_fpi(spec_p, cg1_p, oc.fpi, x.vsin, nk, nth, q.xfr, g.sig, g.dden, q.fte, p.fttr, x.wnf);
+    if (ctx->spr4.u > static_cast<Real>(10.) && stc.hstot > static_cast<Real>(0.5)) {
+      const Real fpia = mn(oc.fpi / kTpi, static_cast<Real>(2.));
+      Real su = 0, cu = 0;
+      sincos_r(ctx->spr4.udir, su, cu);
+      const Real cw = ctx->spr4.u * ctx->coef;
+      oc.fld2_status = ww::fld2::w3fld2(spec_p, fpia, cw * cu, cw * su, q.zzwnd, stc.depth,
+                                        ctx->sds4.dair, nk, nth, q.xfr, q.dth, g.sig, f.th,
+                                        p.tail_id, p.tail_lev, p.tail_tran1, p.tail_tran2,
+                                        oc.ustar, oc.ustdir, oc.charn, x.st4w, p.nktmax);
+    } else {
+      oc.charn = p.fldalpha;
+    }
+  }
+  if (in.use_ref1 &&
+      (in.reflc[0] > 0 || in.reflc[1] > 0 || (in.reflc[3] > 0 && in.berg > 0))) {
+    const Ref1Params& rp = g.ref1;
+    Real* const vref_p = ctx->vref(nspec);
+    w3sref_point(rp, g.sig_ref1, g.dden, g.ecos, g.esin, in.iobpd, in.clats, in.hpfac, in.hqfac,
+                 in.si, spec_p, cg1_p, in.reflc, in.refld, in.trnx, in.trny, in.berg, dtg, vref_p);
+    if (rp.gtype == kUngType && rp.refpars[2] < static_cast<Real>(0.5) && in.iobp == 0) {
+      for (int ik = 0; ik < nk; ++ik)
+        for (int ith = 0; ith < nth; ++ith) {
+          const int is = ith + ik * nth;
+          if (in.iobpd[ith] == 0) spec_p[is] = dtg * vref_p[is];
+        }
+    } else {
+      for (int is = 0; is < nspec; ++is) spec_p[is] = spec_p[is] + dtg * vref_p[is];
+    }
+  }
+}
+
+}  // namespace srce_detail
+
 /// Team-parallel W3SRCE for CUDA: distributes every independent spectral and frequency loop
 /// across team threads (init, W3SPR4, W3SLN1, W3SIN4, W3SNL1, W3SDS4, W3SDB1, W3SBT1, source
 /// sums, time-step candidates, spectrum updates, diagnostic division terms, MLIM/SEED/tail,
@@ -766,51 +1063,89 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
     const snl1::TeamScratch& nw, const PointIn& in, Real* spec, const Real* wn1, const Real* cg1,
     PointScalars& o, Real* whitecap, Real* taubbl, Real* tauice, State& st, Real* rw, int* iw,
     double* dw, Real* bedform = nullptr) {
+  using srce_detail::DeviceCtx;
   using srce_detail::mn;
   using srce_detail::mni;
   using srce_detail::mx;
   using srce_detail::mxi;
 
-  const SrcePoint x(p, g, q, f, in, spec, wn1, cg1, o, whitecap, taubbl, tauice, st, rw, iw, dw,
-                    bedform);
-  const int nk = x.nk;
-  const int nth = x.nth;
-  const int nspec = x.nspec;
-  // Level-0 on-chip shared memory buffer (nw.ue, length >= max(nspecy+nth, nspec+4*nk,
-  // 2*nth+40, 2*nth+nk)) reused across all non-DIA routines; DIA owns nw.ue/con (L0) and
-  // nw.sa1..da2m (L1) exclusively during x.dia().
-  Real* const sh = nw.ue;
+  const int nk = p.nk;
+  const int nth = p.nth;
+  const int nspec = p.nspec;
+  DeviceCtx* const ctx = reinterpret_cast<DeviceCtx*>(nw.dev_ctx);
 
-  // 1. Initialisation (:869-1179).
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
-    x.vd[is] = 0;
-    if constexpr (!kStandardLab) {
-      if (p.tr1) {
-        x.vstr[is] = 0;
-        x.vdtr[is] = 0;
+  // 1. Initialisation (:869-1179). Populate the L0 shared-memory DeviceCtx once on thread 0
+  //    alongside the parallel zeroing of per-point scratch arrays, then synchronize once.
+  {
+    const int has_ic = (p.ic4 || p.ic1) ? 1 : 0;
+    Real* const vstr_init =
+        rw + (18 + (p.ref1 ? 1 : 0) + 2 * has_ic + p.is1) * nspec + nth + (2 + has_ic) * nk;
+    Real* const vdtr_init = vstr_init + p.tr1 * nspec;
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
+      rw[12 * nspec + is] = 0;  // vd
+      if constexpr (!kStandardLab) {
+        if (p.tr1) {
+          vstr_init[is] = 0;
+          vdtr_init[is] = 0;
+        }
       }
-    }
-    x.vs[is] = 0;
-    x.vsbt[is] = 0;
-    x.vdbt[is] = 0;
-    x.vsln[is] = 0;
-    x.vsin[is] = 0;
-    x.vdin[is] = 0;
-    x.vsnl[is] = 0;
-    x.vdnl[is] = 0;
-    x.vsds[is] = 0;
-    x.vdds[is] = 0;
-    x.vsdb[is] = 0;
-    x.vddb[is] = 0;
-    x.brlambda[is] = 0;
-    const int ik = is / nth;
-    const Real w = wn1[ik];
-    x.dam[is] = p.facp / (g.sig[ik] * (w * (w * w)));
-    x.wn2[is] = w;
-    x.specinit[is] = spec[is];
-    if (in.it == 0) x.llws[is] = 1;
-  });
+      rw[11 * nspec + is] = 0;  // vs
+      rw[9 * nspec + is] = 0;   // vsbt
+      rw[10 * nspec + is] = 0;  // vdbt
+      rw[2 * nspec + is] = 0;   // vsln
+      rw[3 * nspec + is] = 0;   // vsin
+      rw[4 * nspec + is] = 0;   // vdin
+      rw[5 * nspec + is] = 0;   // vsnl
+      rw[6 * nspec + is] = 0;   // vdnl
+      rw[7 * nspec + is] = 0;   // vsds
+      rw[8 * nspec + is] = 0;   // vdds
+      rw[13 * nspec + is] = 0;  // vsdb
+      rw[14 * nspec + is] = 0;  // vddb
+      rw[17 * nspec + is] = 0;  // brlambda
+      const int ik = is / nth;
+      const Real w = wn1[ik];
+      rw[is] = p.facp / (g.sig[ik] * (w * (w * w)));  // dam
+      rw[nspec + is] = w;                             // wn2
+      rw[15 * nspec + is] = spec[is];                 // specinit
+      if (in.it == 0) iw[is] = 1;                     // llws
+    });
+  }
   Kokkos::single(Kokkos::PerTeam(team), [&]() {
+    const int has_ic = (p.ic4 || p.ic1) ? 1 : 0;
+    Real* const st4w_p = rw + (18 + (p.ref1 ? 1 : 0) + 2 * has_ic + p.is1 + 2 * p.tr1) * nspec +
+                         nth + (2 + has_ic) * nk + p.tr1 * (2 * nk + kTr1SaCols * nth);
+    const Real sintail4 = q.sintailpar[3];
+    new (nw.dev_ctx) DeviceCtx{
+        nw,
+        st4::Spr4TeamArgs{spec,      cg1,       wn1,       iw,         st4w_p,     in.u10abs,
+                          in.u10dir, &o.tauwx,  &o.tauwy,  &o.ustar,   &o.ustdir,  &st.emean,
+                          &st.fmean, &st.fmean1, &o.wnmean, &st.amax,  &st.cd,     &st.z0,
+                          &o.charn,  &st.fmeanws, &st.dlwmean},
+        st4::Sin4TeamArgs{spec,      cg1,        rw + nspec, &o.ustar,  &st.drat,   &st.z0,
+                          &o.tauwx,  &o.tauwy,   &st.tauwax, &st.tauway, rw + 3 * nspec,
+                          rw + 4 * nspec, st4w_p, iw,        in.u10abs, in.as,      in.u10dir},
+        st4::Sds4TeamArgs{spec,      wn1,        cg1,       &o.ustar,   &o.ustdir,  &st.depth,
+                          &st.dlwmean, rw + 7 * nspec, rw + 8 * nspec, rw + 17 * nspec, whitecap,
+                          st4w_p,    iw + nspec, in.dair,   in.flogrd57, in.flogrd58},
+        rw,
+        iw,
+        dw,
+        spec,
+        wn1,
+        cg1,
+        &o,
+        &st,
+        whitecap,
+        taubbl,
+        tauice,
+        bedform,
+        in.d_inp,
+        in.ice,
+        in.dtg,
+        in.coef,
+        sintail4,
+        in.it,
+        in.inflags24};
     st.depth = mx(in.d_inp, p.dmin);
     st.drat = in.dair / kDwat;
     st.icescaleln = mx(mn(static_cast<Real>(1.) - in.ice * p.icescales[0], 1), 0);
@@ -840,7 +1175,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
     o.wnmean = 0;
     st.dlwmean = 0;
     for (int j = 0; j < 4; ++j) whitecap[j] = 0;
-    if (x.sintail4 > static_cast<Real>(0.5)) {
+    if (sintail4 > static_cast<Real>(0.5)) {
       o.tauwx = 0;
       o.tauwy = 0;
     }
@@ -853,493 +1188,522 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
   });
   team.team_barrier();
 
-  if (in.it != 0) {
-    st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
-                     x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                     st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, sh);
-    if (x.sintail4 > static_cast<Real>(0.5))
-      st4::w3sin4_team<kStandardLab>(team, q, f, x.spec, x.cg1, x.wn2, in.u10abs, o.ustar, st.drat,
-                                     in.as, in.u10dir, st.z0, st.cd, o.tauwx, o.tauwy, st.tauwax,
-                                     st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, sh);
+  // Helper to construct a temporary SrcePoint on demand for rare non-standard single-thread calls.
+  auto make_point = [&]() -> SrcePoint {
+    return SrcePoint(p, g, q, f, in, ctx->spec, ctx->wn1, ctx->cg1, *ctx->o, ctx->whitecap,
+                     ctx->taubbl, ctx->tauice, *ctx->st, ctx->rw, ctx->iw, ctx->dw, ctx->bedform);
+  };
+
+  if (ctx->it != 0) {
+    st4::w3spr4_team(team, q, f, ctx->spr4, ctx->nw.ue);
+    if (ctx->sintail4 > static_cast<Real>(0.5))
+      st4::w3sin4_team<kStandardLab>(team, q, f, ctx->sin4, ctx->nw.ue);
   }
-  st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
-                   x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                   st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, sh);
+  st4::w3spr4_team(team, q, f, ctx->spr4, ctx->nw.ue);
   Kokkos::single(Kokkos::PerTeam(team), [&]() {
-    o.tws = static_cast<Real>(1.) / st.fmeanws;
-    st.fage = 0;
-    st.fhigh = mx((p.ffxfm + static_cast<Real>(0.)) * mx(st.fmeanws, st.fmean1),
-                  p.ffxpm / o.ustar);
-    st.done = 0;
+    PointScalars& oc = *ctx->o;
+    State& stc = *ctx->st;
+    oc.tws = static_cast<Real>(1.) / stc.fmeanws;
+    stc.fage = 0;
+    stc.fhigh = mx((p.ffxfm + static_cast<Real>(0.)) * mx(stc.fmeanws, stc.fmean1),
+                   p.ffxpm / oc.ustar);
+    stc.done = 0;
   });
   team.team_barrier();
 
   // 2. Dynamic integration loop (:1210-2042).
-  const bool ice_step = (!kStandardLab) && (p.ic4 || p.ic1) && p.ic_numerics && in.ice > 0;
+  const bool ice_step = (!kStandardLab) && (p.ic4 || p.ic1) && p.ic_numerics && ctx->ice > 0;
   while (true) {
-    Kokkos::single(Kokkos::PerTeam(team), [&]() { st.nsteps = st.nsteps + 1; });
+    Kokkos::single(Kokkos::PerTeam(team), [&]() { ctx->st->nsteps = ctx->st->nsteps + 1; });
     if (p.ln1) {
-      w3sln1_team(team, p, g.sig, g.ecos, g.esin, wn1, st.fhigh, o.ustar, in.u10dir, x.vsln, sh,
-                  sh + nth, sh + nth + nk);
+      Real* const sh = ctx->nw.ue;
+      w3sln1_team(team, p, g.sig, g.ecos, g.esin, ctx->wn1, ctx->st->fhigh, ctx->o->ustar,
+                  ctx->sin4.usdir, ctx->vsln(nspec), sh, sh + nth, sh + nth + nk);
     } else {
       team.team_barrier();
     }
-    st4::w3sin4_team<kStandardLab>(team, q, f, x.spec, x.cg1, x.wn2, in.u10abs, o.ustar, st.drat,
-                                   in.as, in.u10dir, st.z0, st.cd, o.tauwx, o.tauwy, st.tauwax,
-                                   st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw, sh);
+    st4::w3sin4_team<kStandardLab>(team, q, f, ctx->sin4, ctx->nw.ue);
 
     // DIA (:1259-1263): owns nw for the duration of snl1_team.
-    x.dia(team, nc, nt, nsig, nw);
+    snl1::snl1_team(team, nc, nt, nsig, ctx->spec, ctx->cg1, ctx->o->wnmean * ctx->st->depth,
+                    ctx->vsnl(nspec), ctx->vdnl(nspec), ctx->nw);
     team.team_barrier();
 
     // Triads (:1280, optional).
     if constexpr (!kStandardLab) {
       if (p.tr1) {
-        Kokkos::single(Kokkos::PerTeam(team), [&]() { x.triads(); });
+        Kokkos::single(Kokkos::PerTeam(team), [&]() { make_point().triads(); });
         team.team_barrier();
       }
     }
 
-    // W3SDS4 (:1303): sh_brlambda = sh + 4*nk (length nspec), sh_bth0..sh_c2 = sh..sh+3*nk (disjoint).
-    st4::w3sds4_team<kStandardLab>(team, q, f, x.sds4_args(), x.sds4_work(), sh + 4 * nk, sh,
-                                   sh + nk, sh + 2 * nk, sh + 3 * nk);
+    // W3SDS4 (:1303): sh_brlambda = sh + 4*nk (length nspec), sh_bth0..sh_c2 = sh..sh+3*nk.
+    st4::w3sds4_team<kStandardLab>(team, q, f, ctx->sds4, ctx->nw.ue);
 
     // W3SDB1 (:1321).
-    w3sdb1_team(team, p, spec, st.depth, st.emean, st.fmean, o.wnmean, x.vsdb, x.vddb, sh);
+    w3sdb1_team(team, p, ctx->spec, ctx->st->depth, ctx->st->emean, ctx->st->fmean,
+                ctx->o->wnmean, ctx->vsdb(nspec), ctx->vddb(nspec), ctx->nw.ue);
 
     // W3SBT1 / W3SBT4 (:1339 / :1686).
     if constexpr (!kStandardLab) {
       if (p.bt4) {
         Kokkos::single(Kokkos::PerTeam(team), [&]() {
-          w3sbt4_point(g.bt4, g.sig, g.dden, g.ecos, g.esin, g.bt4_fwtable, g.bt4_erftable, spec,
-                       cg1, wn1, st.depth, in.d50, in.psic, taubbl, bedform, x.vsbt, x.vdbt,
-                       x.cbeta);
+          const SrcePoint x = make_point();
+          w3sbt4_point(g.bt4, g.sig, g.dden, g.ecos, g.esin, g.bt4_fwtable, g.bt4_erftable,
+                       x.spec, x.cg1, x.wn1, x.st.depth, in.d50, in.psic, x.taubbl, x.bedform,
+                       x.vsbt, x.vdbt, x.cbeta);
         });
         team.team_barrier();
       } else {
-        w3sbt1_team(team, p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, x.vsbt, x.vdbt, sh,
-                    sh + nk);
+        Real* const sh = ctx->nw.ue;
+        w3sbt1_team(team, p, g.sig, g.mapwn, ctx->spec, ctx->cg1, ctx->wn1, ctx->st->depth,
+                    ctx->vsbt(nspec), ctx->vdbt(nspec), sh, sh + nk);
       }
     } else {
-      w3sbt1_team(team, p, g.sig, g.mapwn, spec, cg1, wn1, st.depth, x.vsbt, x.vdbt, sh, sh + nk);
+      Real* const sh = ctx->nw.ue;
+      w3sbt1_team(team, p, g.sig, g.mapwn, ctx->spec, ctx->cg1, ctx->wn1, ctx->st->depth,
+                  ctx->vsbt(nspec), ctx->vdbt(nspec), sh, sh + nk);
     }
 
     // Optional ice source / scattering (:1732).
     if constexpr (!kStandardLab) {
-      if (ice_step && o.ic4_status != 201 && o.ic1_status != ic1_detail::kExtcde) {
-        Kokkos::single(Kokkos::PerTeam(team), [&]() { x.ice_source(); });
+      if (ice_step && ctx->o->ic4_status != 201 && ctx->o->ic1_status != ic1_detail::kExtcde) {
+        Kokkos::single(Kokkos::PerTeam(team), [&]() { make_point().ice_source(); });
         team.team_barrier();
       }
-      if (p.is1 && p.ic_numerics && in.ice > 0) {
-        Kokkos::single(Kokkos::PerTeam(team),
-                       [&]() { w3sis1_point(p, g.is1, spec, in.ice, x.vsir); });
+      if (p.is1 && p.ic_numerics && ctx->ice > 0) {
+        Kokkos::single(Kokkos::PerTeam(team), [&]() {
+          const SrcePoint x = make_point();
+          w3sis1_point(p, g.is1, x.spec, ctx->ice, x.vsir);
+        });
         team.team_barrier();
       }
     }
 
     // Dynamic time step (:1427-1564).
     Kokkos::single(Kokkos::PerTeam(team), [&]() {
-      st.nkh = mni(nk, st4::fint(p.facti1 * dm::logf(mx(static_cast<Real>(1.E-7), st.fhigh)) +
-                                 p.facti2));
-      st.nkh1 = mni(nk, st.nkh + 1);
-      st.nspech = st.nkh1 * nth;
-      sh[nspec + 0] = mn(p.dtmax, in.dtg - st.dttot);
-      sh[nspec + 1] = mx(x.dam[nspec - 1], p.xflt * st.amax);
+      State& stc = *ctx->st;
+      Real* const sh = ctx->nw.ue;
+      stc.nkh = mni(nk, st4::fint(p.facti1 * dm::logf(mx(static_cast<Real>(1.E-7), stc.fhigh)) +
+                                  p.facti2));
+      stc.nkh1 = mni(nk, stc.nkh + 1);
+      stc.nspech = stc.nkh1 * nth;
+      sh[nspec + 0] = mn(p.dtmax, ctx->dtg - stc.dttot);
+      sh[nspec + 1] = mx(ctx->dam()[nspec - 1], p.xflt * stc.amax);
     });
     team.team_barrier();
 
-    const int nspech = st.nspech;
-    const Real dt_init = sh[nspec + 0];
-    const Real afilt = sh[nspec + 1];
-    // Parallel source sum + per-thread strided min for dt (mn is associative on positive floats).
-    const int tid_dt = team.team_rank();
-    const int tsz_dt = team.team_size();
-    Real dt_loc = dt_init;
-    for (int is = tid_dt; is < nspech; is += tsz_dt) {
-      if (in.inflags24) {
-        x.vsnl[is] = st.icescalenl * x.vsnl[is];
-        x.vdnl[is] = st.icescalenl * x.vdnl[is];
-        x.vsln[is] = st.icescaleln * x.vsln[is];
-        x.vsin[is] = st.icescalein * x.vsin[is];
-        x.vdin[is] = st.icescalein * x.vdin[is];
-        x.vsds[is] = st.icescaleds * x.vsds[is];
-        x.vdds[is] = st.icescaleds * x.vdds[is];
-        if constexpr (!kStandardLab) {
-          if (ice_step) {
-            x.vsic[is] = in.ice * x.vsic[is];
-            x.vdic[is] = in.ice * x.vdic[is];
+    {
+      Real* const sh = ctx->nw.ue;
+      const State& stc = *ctx->st;
+      const int nspech = stc.nspech;
+      const Real dt_init = sh[nspec + 0];
+      const Real afilt = sh[nspec + 1];
+      Real* const dam_p = ctx->dam();
+      Real* const vsln_p = ctx->vsln(nspec);
+      Real* const vsin_p = ctx->vsin(nspec);
+      Real* const vdin_p = ctx->vdin(nspec);
+      Real* const vsnl_p = ctx->vsnl(nspec);
+      Real* const vdnl_p = ctx->vdnl(nspec);
+      Real* const vsds_p = ctx->vsds(nspec);
+      Real* const vdds_p = ctx->vdds(nspec);
+      Real* const vsbt_p = ctx->vsbt(nspec);
+      Real* const vdbt_p = ctx->vdbt(nspec);
+      Real* const vs_p = ctx->vs(nspec);
+      Real* const vd_p = ctx->vd(nspec);
+      Real* const specinit_p = ctx->specinit(nspec);
+      const int inflags24 = ctx->inflags24;
+      // Parallel source sum + per-thread strided min for dt (mn is associative on positive floats).
+      const int tid_dt = team.team_rank();
+      const int tsz_dt = team.team_size();
+      Real dt_loc = dt_init;
+      for (int is = tid_dt; is < nspech; is += tsz_dt) {
+        if (inflags24) {
+          vsnl_p[is] = stc.icescalenl * vsnl_p[is];
+          vdnl_p[is] = stc.icescalenl * vdnl_p[is];
+          vsln_p[is] = stc.icescaleln * vsln_p[is];
+          vsin_p[is] = stc.icescalein * vsin_p[is];
+          vdin_p[is] = stc.icescalein * vdin_p[is];
+          vsds_p[is] = stc.icescaleds * vsds_p[is];
+          vdds_p[is] = stc.icescaleds * vdds_p[is];
+          if constexpr (!kStandardLab) {
+            if (ice_step) {
+              Real* const vsic_p = ctx->vsic(p);
+              Real* const vdic_p = ctx->vdic(p);
+              vsic_p[is] = ctx->ice * vsic_p[is];
+              vdic_p[is] = ctx->ice * vdic_p[is];
+            }
           }
         }
-      }
-      Real vsi = (((x.vsln[is] + x.vsin[is]) + x.vsnl[is]) + x.vsds[is]) + x.vsbt[is];
-      Real vdi = ((x.vdin[is] + x.vdnl[is]) + x.vdds[is]) + x.vdbt[is];
-      if constexpr (!kStandardLab) {
-        if (p.tr1) {
-          vsi = vsi + x.vstr[is];
-          vdi = vdi + x.vdtr[is];
+        Real vsi = (((vsln_p[is] + vsin_p[is]) + vsnl_p[is]) + vsds_p[is]) + vsbt_p[is];
+        Real vdi = ((vdin_p[is] + vdnl_p[is]) + vdds_p[is]) + vdbt_p[is];
+        if constexpr (!kStandardLab) {
+          if (p.tr1) {
+            vsi = vsi + ctx->vstr(p)[is];
+            vdi = vdi + ctx->vdtr(p)[is];
+          }
+          if (ice_step) {
+            vsi = vsi + ctx->vsic(p)[is];
+            vdi = vdi + ctx->vdic(p)[is];
+          }
         }
-        if (ice_step) {
-          vsi = vsi + x.vsic[is];
-          vdi = vdi + x.vdic[is];
+        vs_p[is] = vsi;
+        vd_p[is] = vdi;
+        const Real damax = mn(mx(p.xrel * specinit_p[is], afilt), dam_p[is]);
+        const Real afac =
+            static_cast<Real>(1.) / mx(Kokkos::abs(vsi / damax), static_cast<Real>(1.E-10));
+        const Real cand =
+            afac / mx(mn(vdi, static_cast<Real>(0.)) * afac + static_cast<Real>(1.),
+                      static_cast<Real>(1.E-10));
+        dt_loc = mn(dt_loc, cand);
+      }
+      const int nt_active = mni(tsz_dt, nspech);
+      if (tid_dt < nt_active) sh[tid_dt] = dt_loc;
+      team.team_barrier();
+
+      Kokkos::single(Kokkos::PerTeam(team), [&]() {
+        PointScalars& oc = *ctx->o;
+        State& stm = *ctx->st;
+        Real dt = dt_init;
+        for (int r = 0; r < nt_active; ++r) dt = mn(dt, sh[r]);
+        dt = mx(dt, static_cast<Real>(0.5));
+        oc.dtdyn = oc.dtdyn + dt;
+        const Real rest = ctx->dtg - stm.dttot;
+        const int idt = 1 + st4::fint((rest * static_cast<Real>(0.99)) / dt);
+        dt = rest / static_cast<Real>(idt);
+        const bool shave = dt < p.dtmin && dt < rest;
+        oc.shave = shave ? 1 : 0;
+        dt = mx(mn(p.dtmin, rest), dt);
+        stm.dt = dt;
+        stm.hdt = dt;
+        stm.dttot = stm.dttot + dt;
+      });
+      team.team_barrier();
+
+      // Fused spectrum update (:1761-1808 + DB1 + optional TR1).
+      const Real dt = ctx->st->dt;
+      const Real hdt = ctx->st->hdt;
+      const bool shave = ctx->o->shave != 0;
+      Real* const spec_p = ctx->spec;
+      Real* const vsdb_p = ctx->vsdb(nspec);
+      Real* const vddb_p = ctx->vddb(nspec);
+      Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspech), [&](const int is) {
+        Real sp = spec_p[is];
+        const Real einc1 = (dt * vs_p[is]) / mx(static_cast<Real>(1.) - hdt * vd_p[is], 1);
+        if (shave) {
+          const Real einc2 = Kokkos::copysign(mn(Kokkos::abs(einc1), dam_p[is]), einc1);
+          sp = mx(sp + einc2, static_cast<Real>(0.));
+        } else {
+          sp = mx(sp + einc1, static_cast<Real>(0.));
         }
-      }
-      x.vs[is] = vsi;
-      x.vd[is] = vdi;
-      const Real damax = mn(mx(p.xrel * x.specinit[is], afilt), x.dam[is]);
-      const Real afac =
-          static_cast<Real>(1.) / mx(Kokkos::abs(vsi / damax), static_cast<Real>(1.E-10));
-      const Real cand =
-          afac / mx(mn(vdi, static_cast<Real>(0.)) * afac + static_cast<Real>(1.),
-                    static_cast<Real>(1.E-10));
-      dt_loc = mn(dt_loc, cand);
-    }
-    const int nt_active = mni(tsz_dt, nspech);
-    if (tid_dt < nt_active) sh[tid_dt] = dt_loc;
-    team.team_barrier();
-
-    Kokkos::single(Kokkos::PerTeam(team), [&]() {
-      Real dt = dt_init;
-      for (int r = 0; r < nt_active; ++r) dt = mn(dt, sh[r]);
-      dt = mx(dt, static_cast<Real>(0.5));
-      o.dtdyn = o.dtdyn + dt;
-      const Real rest = in.dtg - st.dttot;
-      const int idt = 1 + st4::fint((rest * static_cast<Real>(0.99)) / dt);
-      dt = rest / static_cast<Real>(idt);
-      const bool shave = dt < p.dtmin && dt < rest;
-      o.shave = shave ? 1 : 0;
-      dt = mx(mn(p.dtmin, rest), dt);
-      st.dt = dt;
-      st.hdt = dt;
-      st.dttot = st.dttot + dt;
-    });
-    team.team_barrier();
-
-    // Fused spectrum update (:1761-1808 + DB1 + optional TR1).
-    const Real dt = st.dt;
-    const Real hdt = st.hdt;
-    const bool shave = o.shave != 0;
-    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspech), [&](const int is) {
-      Real sp = spec[is];
-      const Real einc1 = (dt * x.vs[is]) / mx(static_cast<Real>(1.) - hdt * x.vd[is], 1);
-      if (shave) {
-        const Real einc2 = Kokkos::copysign(mn(Kokkos::abs(einc1), x.dam[is]), einc1);
-        sp = mx(sp + einc2, static_cast<Real>(0.));
-      } else {
-        sp = mx(sp + einc1, static_cast<Real>(0.));
-      }
-      const Real einc_db = (dt * x.vsdb[is]) / mx(static_cast<Real>(1.) - hdt * x.vddb[is], 1);
-      sp = mx(sp + einc_db, static_cast<Real>(0.));
-      if constexpr (!kStandardLab) {
-        if (p.tr1) {
-          const Real einc_tr = (x.vstr[is] * dt) / mx(static_cast<Real>(1.) - hdt * x.vdtr[is], 1);
-          sp = mx(sp + einc_tr, static_cast<Real>(0.));
+        const Real einc_db = (dt * vsdb_p[is]) / mx(static_cast<Real>(1.) - hdt * vddb_p[is], 1);
+        sp = mx(sp + einc_db, static_cast<Real>(0.));
+        if constexpr (!kStandardLab) {
+          if (p.tr1) {
+            const Real einc_tr =
+                (ctx->vstr(p)[is] * dt) / mx(static_cast<Real>(1.) - hdt * ctx->vdtr(p)[is], 1);
+            sp = mx(sp + einc_tr, static_cast<Real>(0.));
+          }
         }
-      }
-      spec[is] = sp;
-    });
-    team.team_barrier();
+        spec_p[is] = sp;
+      });
+      team.team_barrier();
 
-    // Diagnostics (:1815-1851): compute per-bin divisions in parallel, fold in exact (IK, ITH) order.
-    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
-      const int ik = is / nth;
-      const Real factor = g.dden[ik] / cg1[ik];
-      nw.sa1[is] = ((x.vsin[is] * dt) * factor) / mx(static_cast<Real>(1.) - x.vdin[is] * dt, 1);
-      nw.sa2[is] = ((x.vsbt[is] * dt) * factor) / mx(static_cast<Real>(1.) - x.vdbt[is] * dt, 1);
-      nw.da1p[is] = spec[is] * factor;
-    });
-    team.team_barrier();
+      // Diagnostics (:1815-1851): compute per-bin divisions in parallel, fold in exact (IK, ITH)
+      // order.
+      Real* const sa1 = ctx->nw.sa1;
+      Real* const sa2 = ctx->nw.sa2;
+      Real* const da1p = ctx->nw.da1p;
+      const Real* const cg1_p = ctx->cg1;
+      Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
+        const int ik = is / nth;
+        const Real factor = g.dden[ik] / cg1_p[ik];
+        sa1[is] = ((vsin_p[is] * dt) * factor) / mx(static_cast<Real>(1.) - vdin_p[is] * dt, 1);
+        sa2[is] = ((vsbt_p[is] * dt) * factor) / mx(static_cast<Real>(1.) - vdbt_p[is] * dt, 1);
+        da1p[is] = spec_p[is] * factor;
+      });
+      team.team_barrier();
 
-    if constexpr (kStandardLab) {
-      // Fold the 4 independent diagnostic sums concurrently on 4 threads in exact (IK, ITH) order.
-      if (team.team_size() >= 4) {
+      if constexpr (kStandardLab) {
+        // Fold the 4 independent diagnostic sums concurrently across independent warps on CUDA
+        // (or 4 threads on host), keeping exact (IK, ITH) summation order for every sum.
+#if defined(__CUDA_ARCH__)
+        const int tsz = team.team_size();
         const int tid = team.team_rank();
-        if (tid == 0) {
-          Real ph = o.phiaw;
-          for (int is = 0; is < nspec; ++is) ph = nw.sa1[is] + ph;
-          o.phiaw = ph;
-          o.tauwix = o.tauwix + (o.tauwx * st.drat) * dt;
-          o.tauwiy = o.tauwiy + (o.tauwy * st.drat) * dt;
-          o.tauwnx = o.tauwnx + (st.drat * st.tauwax) * dt;
-          o.tauwny = o.tauwny + (st.drat * st.tauway) * dt;
-        } else if (tid == 1) {
-          Real pb = o.phibbl;
-          for (int is = 0; is < nspec; ++is) pb = pb - nw.sa2[is];
-          o.phibbl = pb;
-        } else if (tid == 2) {
-          Real wc2 = 0;
-          for (int is = 0; is < nspec; ++is)
-            if (x.vsin[is] > static_cast<Real>(0.)) wc2 = wc2 + nw.da1p[is];
-          whitecap[2] = Kokkos::sqrt(wc2) * static_cast<Real>(4.);
-        } else if (tid == 3) {
-          Real hs = 0;
-          for (int is = 0; is < nspec; ++is) hs = hs + nw.da1p[is];
-          st.hstot = Kokkos::sqrt(hs) * static_cast<Real>(4.);
+        if (tsz >= 128) {
+          if (tid == 0) {
+            PointScalars& oc = *ctx->o;
+            const State& stm = *ctx->st;
+            Real ph = oc.phiaw;
+            for (int is = 0; is < nspec; ++is) ph = sa1[is] + ph;
+            oc.phiaw = ph;
+            oc.tauwix = oc.tauwix + (oc.tauwx * stm.drat) * dt;
+            oc.tauwiy = oc.tauwiy + (oc.tauwy * stm.drat) * dt;
+            oc.tauwnx = oc.tauwnx + (stm.drat * stm.tauwax) * dt;
+            oc.tauwny = oc.tauwny + (stm.drat * stm.tauway) * dt;
+          } else if (tid == 32) {
+            PointScalars& oc = *ctx->o;
+            Real pb = oc.phibbl;
+            for (int is = 0; is < nspec; ++is) pb = pb - sa2[is];
+            oc.phibbl = pb;
+          } else if (tid == 64) {
+            Real wc2 = 0;
+            for (int is = 0; is < nspec; ++is)
+              if (vsin_p[is] > static_cast<Real>(0.)) wc2 = wc2 + da1p[is];
+            ctx->whitecap[2] = Kokkos::sqrt(wc2) * static_cast<Real>(4.);
+          } else if (tid == 96) {
+            Real hs = 0;
+            for (int is = 0; is < nspec; ++is) hs = hs + da1p[is];
+            ctx->st->hstot = Kokkos::sqrt(hs) * static_cast<Real>(4.);
+          }
+        } else if (tsz >= 64) {
+          if (tid == 0) {
+            PointScalars& oc = *ctx->o;
+            const State& stm = *ctx->st;
+            Real ph = oc.phiaw;
+            Real pb = oc.phibbl;
+            for (int is = 0; is < nspec; ++is) {
+              ph = sa1[is] + ph;
+              pb = pb - sa2[is];
+            }
+            oc.phiaw = ph;
+            oc.phibbl = pb;
+            oc.tauwix = oc.tauwix + (oc.tauwx * stm.drat) * dt;
+            oc.tauwiy = oc.tauwiy + (oc.tauwy * stm.drat) * dt;
+            oc.tauwnx = oc.tauwnx + (stm.drat * stm.tauwax) * dt;
+            oc.tauwny = oc.tauwny + (stm.drat * stm.tauway) * dt;
+          } else if (tid == 32) {
+            Real wc2 = 0;
+            Real hs = 0;
+            for (int is = 0; is < nspec; ++is) {
+              const Real d1p = da1p[is];
+              if (vsin_p[is] > static_cast<Real>(0.)) wc2 = wc2 + d1p;
+              hs = hs + d1p;
+            }
+            ctx->whitecap[2] = Kokkos::sqrt(wc2) * static_cast<Real>(4.);
+            ctx->st->hstot = Kokkos::sqrt(hs) * static_cast<Real>(4.);
+          }
+        } else {
+          Kokkos::single(Kokkos::PerTeam(team), [&]() {
+            PointScalars& oc = *ctx->o;
+            State& stm = *ctx->st;
+            Real ph = oc.phiaw;
+            Real pb = oc.phibbl;
+            Real wc2 = 0;
+            Real hstot = 0;
+            for (int is = 0; is < nspec; ++is) {
+              ph = sa1[is] + ph;
+              pb = pb - sa2[is];
+              const Real d1p = da1p[is];
+              if (vsin_p[is] > static_cast<Real>(0.)) wc2 = wc2 + d1p;
+              hstot = hstot + d1p;
+            }
+            oc.phiaw = ph;
+            oc.phibbl = pb;
+            ctx->whitecap[2] = Kokkos::sqrt(wc2) * static_cast<Real>(4.);
+            stm.hstot = Kokkos::sqrt(hstot) * static_cast<Real>(4.);
+            oc.tauwix = oc.tauwix + (oc.tauwx * stm.drat) * dt;
+            oc.tauwiy = oc.tauwiy + (oc.tauwy * stm.drat) * dt;
+            oc.tauwnx = oc.tauwnx + (stm.drat * stm.tauwax) * dt;
+            oc.tauwny = oc.tauwny + (stm.drat * stm.tauway) * dt;
+          });
         }
+#else
+        if (team.team_size() >= 4) {
+          const int tid = team.team_rank();
+          if (tid == 0) {
+            PointScalars& oc = *ctx->o;
+            const State& stm = *ctx->st;
+            Real ph = oc.phiaw;
+            for (int is = 0; is < nspec; ++is) ph = sa1[is] + ph;
+            oc.phiaw = ph;
+            oc.tauwix = oc.tauwix + (oc.tauwx * stm.drat) * dt;
+            oc.tauwiy = oc.tauwiy + (oc.tauwy * stm.drat) * dt;
+            oc.tauwnx = oc.tauwnx + (stm.drat * stm.tauwax) * dt;
+            oc.tauwny = oc.tauwny + (stm.drat * stm.tauway) * dt;
+          } else if (tid == 1) {
+            PointScalars& oc = *ctx->o;
+            Real pb = oc.phibbl;
+            for (int is = 0; is < nspec; ++is) pb = pb - sa2[is];
+            oc.phibbl = pb;
+          } else if (tid == 2) {
+            Real wc2 = 0;
+            for (int is = 0; is < nspec; ++is)
+              if (vsin_p[is] > static_cast<Real>(0.)) wc2 = wc2 + da1p[is];
+            ctx->whitecap[2] = Kokkos::sqrt(wc2) * static_cast<Real>(4.);
+          } else if (tid == 3) {
+            Real hs = 0;
+            for (int is = 0; is < nspec; ++is) hs = hs + da1p[is];
+            ctx->st->hstot = Kokkos::sqrt(hs) * static_cast<Real>(4.);
+          }
+        } else {
+          Kokkos::single(Kokkos::PerTeam(team), [&]() {
+            PointScalars& oc = *ctx->o;
+            State& stm = *ctx->st;
+            ctx->whitecap[2] = 0;
+            Real hstot = 0;
+            for (int is = 0; is < nspec; ++is) {
+              oc.phiaw = sa1[is] + oc.phiaw;
+              oc.phibbl = oc.phibbl - sa2[is];
+              if (vsin_p[is] > static_cast<Real>(0.)) ctx->whitecap[2] = ctx->whitecap[2] + da1p[is];
+              hstot = hstot + da1p[is];
+            }
+            ctx->whitecap[2] = Kokkos::sqrt(ctx->whitecap[2]) * static_cast<Real>(4.);
+            stm.hstot = Kokkos::sqrt(hstot) * static_cast<Real>(4.);
+            oc.tauwix = oc.tauwix + (oc.tauwx * stm.drat) * dt;
+            oc.tauwiy = oc.tauwiy + (oc.tauwy * stm.drat) * dt;
+            oc.tauwnx = oc.tauwnx + (stm.drat * stm.tauwax) * dt;
+            oc.tauwny = oc.tauwny + (stm.drat * stm.tauway) * dt;
+          });
+        }
+#endif
       } else {
         Kokkos::single(Kokkos::PerTeam(team), [&]() {
-          whitecap[2] = 0;
+          PointScalars& oc = *ctx->o;
+          State& stm = *ctx->st;
+          Real* const wc = ctx->whitecap;
+          Real* const tice = ctx->tauice;
+          const Real* const wn1_p = ctx->wn1;
+          const Real* const vsic_p = ctx->vsic(p);
+          const Real* const vdic_p = ctx->vdic(p);
+          wc[2] = 0;
           Real hstot = 0;
-          for (int is = 0; is < nspec; ++is) {
-            o.phiaw = nw.sa1[is] + o.phiaw;
-            o.phibbl = o.phibbl - nw.sa2[is];
-            if (x.vsin[is] > static_cast<Real>(0.)) whitecap[2] = whitecap[2] + nw.da1p[is];
-            hstot = hstot + nw.da1p[is];
+          for (int ik = 0; ik < nk; ++ik) {
+            const Real factor = g.dden[ik] / cg1_p[ik];
+            for (int ith = 0; ith < nth; ++ith) {
+              const int is = ik * nth + ith;
+              oc.phiaw = sa1[is] + oc.phiaw;
+              oc.phibbl = oc.phibbl - sa2[is];
+              if (ice_step) {
+                const Real factor2 = ((factor * kGrav) * wn1_p[ik]) / g.sig[ik];
+                const Real denom = mx(static_cast<Real>(1.) - hdt * vdic_p[is], 1);
+                oc.phice = oc.phice + ((vsic_p[is] * dt) * factor) / denom;
+                tice[0] = tice[0] - (((factor2 * g.ecos[is]) * vsic_p[is]) * dt) / denom;
+                tice[1] = tice[1] - (((factor2 * g.esin[is]) * vsic_p[is]) * dt) / denom;
+              }
+              if (vsin_p[is] > static_cast<Real>(0.)) wc[2] = wc[2] + da1p[is];
+              hstot = hstot + da1p[is];
+            }
           }
-          whitecap[2] = Kokkos::sqrt(whitecap[2]) * static_cast<Real>(4.);
-          st.hstot = Kokkos::sqrt(hstot) * static_cast<Real>(4.);
-          o.tauwix = o.tauwix + (o.tauwx * st.drat) * dt;
-          o.tauwiy = o.tauwiy + (o.tauwy * st.drat) * dt;
-          o.tauwnx = o.tauwnx + (st.drat * st.tauwax) * dt;
-          o.tauwny = o.tauwny + (st.drat * st.tauway) * dt;
+          wc[2] = Kokkos::sqrt(wc[2]) * static_cast<Real>(4.);
+          stm.hstot = Kokkos::sqrt(hstot) * static_cast<Real>(4.);
+          oc.tauwix = oc.tauwix + (oc.tauwx * stm.drat) * dt;
+          oc.tauwiy = oc.tauwiy + (oc.tauwy * stm.drat) * dt;
+          oc.tauwnx = oc.tauwnx + (stm.drat * stm.tauwax) * dt;
+          oc.tauwny = oc.tauwny + (stm.drat * stm.tauway) * dt;
         });
       }
-    } else {
-      Kokkos::single(Kokkos::PerTeam(team), [&]() {
-        whitecap[2] = 0;
-        Real hstot = 0;
-        for (int ik = 0; ik < nk; ++ik) {
-          const Real factor = g.dden[ik] / cg1[ik];
-          for (int ith = 0; ith < nth; ++ith) {
-            const int is = ik * nth + ith;
-            o.phiaw = nw.sa1[is] + o.phiaw;
-            o.phibbl = o.phibbl - nw.sa2[is];
-            if (ice_step) {
-              const Real factor2 = ((factor * kGrav) * wn1[ik]) / g.sig[ik];
-              const Real denom = mx(static_cast<Real>(1.) - hdt * x.vdic[is], 1);
-              o.phice = o.phice + ((x.vsic[is] * dt) * factor) / denom;
-              tauice[0] = tauice[0] - (((factor2 * g.ecos[is]) * x.vsic[is]) * dt) / denom;
-              tauice[1] = tauice[1] - (((factor2 * g.esin[is]) * x.vsic[is]) * dt) / denom;
-            }
-            if (x.vsin[is] > static_cast<Real>(0.)) whitecap[2] = whitecap[2] + nw.da1p[is];
-            hstot = hstot + nw.da1p[is];
-          }
-        }
-        whitecap[2] = Kokkos::sqrt(whitecap[2]) * static_cast<Real>(4.);
-        st.hstot = Kokkos::sqrt(hstot) * static_cast<Real>(4.);
-        o.tauwix = o.tauwix + (o.tauwx * st.drat) * dt;
-        o.tauwiy = o.tauwiy + (o.tauwy * st.drat) * dt;
-        o.tauwnx = o.tauwnx + (st.drat * st.tauwax) * dt;
-        o.tauwny = o.tauwny + (st.drat * st.tauway) * dt;
-      });
+      team.team_barrier();
     }
-    team.team_barrier();
 
-    st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
-                     x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                     st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw, sh);  // :1878
+    st4::w3spr4_team(team, q, f, ctx->spr4, ctx->nw.ue);  // :1878
 
     // Post-SPR4: FAGE, FHIGH, NKH, MLIM (:1932-1965).
-    Kokkos::single(Kokkos::PerTeam(team), [&]() {
-      st.fage = p.ffxfa * dm::tanhf((((in.u10abs * static_cast<Real>(0.3)) * st.fmeanws) * kTpi) /
-                                    kGrav);
-      const Real fh1 = (p.ffxfm + st.fage) * st.fmean1;
-      const Real fh2 = p.ffxpm / o.ustar;
-      st.fhigh = mn(mx(fh1, fh2), g.sig[nk - 1]);
-      st.nkh = mxi(mni(st.nkh1, st4::fint(p.facti1 *
-                                              dm::logf(mx(static_cast<Real>(1.E-7), st.fhigh)) +
-                                          p.facti2)),
-                   2);
-      sh[0] = 0;
-      if (st.dttot >= in.dtg * static_cast<Real>(0.9999)) {
-        const Real hm = (p.fhmax * dm::tanhf(mx(static_cast<Real>(0.), in.d_inp) * o.wnmean)) /
-                        mx(o.wnmean, static_cast<Real>(9.99999974737875163555145263671875e-5));
-        const Real em = (hm * hm) * static_cast<Real>(6.25e-2);
-        if (st.emean > em && st.emean > static_cast<Real>(1.E-30)) {
-          sh[0] = 1;
-          sh[1] = em;
-          sh[2] = st.emean;
-          st.emean = em;
-        }
-      }
-    });
+    Kokkos::single(Kokkos::PerTeam(team),
+                   [&]() { srce_detail::srce_post_spr4_single(p, g, ctx); });
     team.team_barrier();
 
-    if (sh[0] != static_cast<Real>(0)) {
-      const Real em = sh[1];
-      const Real old_emean = sh[2];
+    if (ctx->nw.ue[0] != static_cast<Real>(0)) {
+      const Real em = ctx->nw.ue[1];
+      const Real old_emean = ctx->nw.ue[2];
+      Real* const spec_p = ctx->spec;
       Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec),
-                           [&](const int is) { spec[is] = em * (spec[is] / old_emean); });
+                           [&](const int is) { spec_p[is] = em * (spec_p[is] / old_emean); });
       team.team_barrier();
     }
 
     if constexpr (!kStandardLab) {
       if (p.seed) {
-        const int ik0 = mni(nk, st.nkh);
+        const int ik0 = mni(nk, ctx->st->nkh);
         const int seed_bins = (nk - ik0 + 1) * nth;
+        Real* const spec_p = ctx->spec;
+        const Real* const wn1_p = ctx->wn1;
+        const Real u10abs = ctx->spr4.u;
+        const Real u10dir = ctx->spr4.udir;
+        const Real ice = ctx->ice;
+        const int inflags24 = ctx->inflags24;
         Kokkos::parallel_for(Kokkos::TeamThreadRange(team, seed_bins), [&](const int idx) {
           const int ik = ik0 + idx / nth;
           const int ith = 1 + idx % nth;
           const Real uc = (p.facsd * kGrav) / g.sig[ik - 1];
-          const Real w = wn1[ik - 1];
-          Real slev = ((mn(mx(in.u10abs / uc - static_cast<Real>(1.), static_cast<Real>(0.)),
+          const Real w = wn1_p[ik - 1];
+          Real slev = ((mn(mx(u10abs / uc - static_cast<Real>(1.), static_cast<Real>(0.)),
                            static_cast<Real>(1.)) *
                         6.25E-4F) /
                        ((w * w) * w)) /
                       g.sig[ik - 1];
-          if (in.inflags24) slev = (static_cast<Real>(1.) - in.ice) * slev;
-          const Real c = mx(dm::cosf(in.u10dir - f.th(ith - 1)), static_cast<Real>(0.));
+          if (inflags24) slev = (static_cast<Real>(1.) - ice) * slev;
+          const Real c = mx(dm::cosf(u10dir - f.th(ith - 1)), static_cast<Real>(0.));
           const int is = ith + (ik - 1) * nth - 1;
-          spec[is] = mx(slev * (c * c), spec[is]);
+          spec_p[is] = mx(slev * (c * c), spec_p[is]);
         });
         team.team_barrier();
       }
     }
 
     // Parametric tail (:1985-1997): sequential in IK, parallel across NTH per row.
-    for (int ik = st.nkh; ik < nk; ++ik) {
-      Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith) {
-        spec[ith + ik * nth] = spec[ith + (ik - 1) * nth] * p.fachfa + static_cast<Real>(0.);
-      });
-      team.team_barrier();
+    {
+      Real* const spec_p = ctx->spec;
+      for (int ik = ctx->st->nkh; ik < nk; ++ik) {
+        Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nth), [&](const int ith) {
+          spec_p[ith + ik * nth] = spec_p[ith + (ik - 1) * nth] * p.fachfa + static_cast<Real>(0.);
+        });
+        team.team_barrier();
+      }
     }
 
-    st4::w3sin4_team<kStandardLab>(team, q, f, x.spec, x.cg1, x.wn2, in.u10abs, o.ustar, st.drat,
-                                   in.as, in.u10dir, st.z0, st.cd, o.tauwx, o.tauwy, st.tauwax,
-                                   st.tauway, x.vsin, x.vdin, x.llws, x.st4w, x.st4iw,
-                                   sh);  // :2007
+    st4::w3sin4_team<kStandardLab>(team, q, f, ctx->sin4, ctx->nw.ue);  // :2007
 
-    if (x.sintail4 < static_cast<Real>(0.5))
-      st4::w3spr4_team(team, q, f, x.spec, x.cg1, x.wn1, in.u10abs, in.u10dir, o.tauwx, o.tauwy,
-                       x.llws, o.ustar, o.ustdir, st.emean, st.fmean, st.fmean1, o.wnmean, st.amax,
-                       st.cd, st.z0, o.charn, st.fmeanws, st.dlwmean, x.st4w, x.st4iw,
-                       sh);  // :2012
+    if (ctx->sintail4 < static_cast<Real>(0.5))
+      st4::w3spr4_team(team, q, f, ctx->spr4, ctx->nw.ue);  // :2012
     Kokkos::single(Kokkos::PerTeam(team), [&]() {
-      st.done = st.dttot >= static_cast<Real>(0.9999) * in.dtg ? 1 : 0;
+      State& stc = *ctx->st;
+      stc.done = stc.dttot >= static_cast<Real>(0.9999) * ctx->dtg ? 1 : 0;
     });
     team.team_barrier();
-    if (st.done) break;
+    if (ctx->st->done) break;
   }
 
   // 3. Finish (:2050-2350): per-IK band sums in parallel, IK fold and scalar outputs in single.
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int ik) {
-    Real eband = 0, a1band = 0, b1band = 0;
-    const int base = ik * nth;
-    for (int ith = 0; ith < nth; ++ith) {
-      const Real diff = x.specinit[base + ith] - spec[base + ith];
-      eband = diff + eband;
-      a1band = g.ecos[ith] * diff + a1band;
-      b1band = g.esin[ith] * diff + b1band;
-    }
-    sh[ik] = eband;
-    sh[nk + ik] = a1band;
-    sh[2 * nk + ik] = b1band;
-  });
+  {
+    Real* const sh = ctx->nw.ue;
+    const Real* const specinit_p = ctx->specinit(nspec);
+    const Real* const spec_p = ctx->spec;
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nk), [&](const int ik) {
+      Real eband = 0, a1band = 0, b1band = 0;
+      const int base = ik * nth;
+      for (int ith = 0; ith < nth; ++ith) {
+        const Real diff = specinit_p[base + ith] - spec_p[base + ith];
+        eband = diff + eband;
+        a1band = g.ecos[ith] * diff + a1band;
+        b1band = g.esin[ith] * diff + b1band;
+      }
+      sh[ik] = eband;
+      sh[nk + ik] = a1band;
+      sh[2 * nk + ik] = b1band;
+    });
+  }
   team.team_barrier();
 
   Kokkos::single(Kokkos::PerTeam(team), [&]() {
-    o.dtdyn = o.dtdyn / static_cast<Real>(mxi(st.nsteps, 1));
-    o.fcut = st.fhigh * kTpiInv;
-    Real efinish = 0, mwxfinish = 0, mwyfinish = 0;
-    for (int ik = 0; ik < nk; ++ik) {
-      const Real eband = sh[ik], a1band = sh[nk + ik], b1band = sh[2 * nk + ik];
-      efinish = (g.dden[ik] * eband) / cg1[ik] + efinish;
-      mwxfinish = (((g.dden[ik] * a1band) / cg1[ik]) * wn1[ik]) / g.sig[ik] + mwxfinish;
-      mwyfinish = (wn1[ik] * ((g.dden[ik] * b1band) / cg1[ik])) / g.sig[ik] + mwyfinish;
-    }
-    const Real dtg = in.dtg;
-    o.tauox = ((o.tauwix + mwxfinish * kGrav) - taubbl[0]) / dtg;
-    o.tauoy = ((o.tauwiy + mwyfinish * kGrav) - taubbl[1]) / dtg;
-    if constexpr (!kStandardLab) {
-      if ((p.ic4 || p.ic1) && p.ic_numerics) {
-        tauice[0] = tauice[0] / dtg;
-        tauice[1] = tauice[1] / dtg;
-        o.tauox = o.tauox - tauice[0];
-        o.tauoy = o.tauoy - tauice[1];
-      }
-    }
-    o.tauwix = o.tauwix / dtg;
-    o.tauwiy = o.tauwiy / dtg;
-    o.tauwnx = o.tauwnx / dtg;
-    o.tauwny = o.tauwny / dtg;
-    taubbl[0] = taubbl[0] / dtg;
-    taubbl[1] = taubbl[1] / dtg;
-    Real c = 0, s = 0;
-    sincos_r(o.ustdir, s, c);
-    const Real k = o.ustar * (o.ustar * (in.coef * (in.dair * in.coef)));
-    o.tauocx = k * c + (o.tauox - o.tauwix) * kDwat;
-    o.tauocy = k * s + (o.tauoy - o.tauwiy) * kDwat;
-    const Real dg = kDwat * kGrav;
-    o.phioc = (((o.phiaw + efinish) - o.phibbl) * dg) / dtg;
-    o.phiaw = (o.phiaw * dg) / dtg;
-    o.phibbl = (o.phibbl * dg) / dtg;
-
-    if constexpr (!kStandardLab) {
-      if ((p.ic4 || p.ic1) && p.ic_numerics)
-        o.phice = (((static_cast<Real>(-1.) * kDwat) * kGrav) * o.phice) / dtg;
-    }
-
-    // Ice block without Liu's dispersion (:2124-2259), kept for signed zeros even on standard lab.
-    if (in.inflags24 && in.ice > static_cast<Real>(0.) && !p.ic_numerics) {
-      if constexpr (!kStandardLab) {
-        if (p.ic4 || p.ic1) x.ice_source();
-        if (p.is1) w3sis1_point(p, g.is1, spec, in.ice, x.vsir);
-      }
-      for (int is = 0; is < nspec; ++is) x.spec2[is] = spec[is];
-      tauice[0] = 0;
-      tauice[1] = 0;
-      o.phice = 0;
-      for (int ik = 0; ik < nk; ++ik) {
-        double att = 1.;
-        if constexpr (!kStandardLab) {
-          if (p.ic4 || p.ic1) att = dm::expf((in.ice * x.vdic[ik * nth]) * dtg);
-        }
-        for (int ith = 0; ith < nth; ++ith)
-          spec[ith + ik * nth] = static_cast<Real>(att * static_cast<double>(x.spec2[ith + ik * nth]));
-        const Real factor = g.dden[ik] / cg1[ik];
-        const Real factor2 = ((factor * kGrav) * wn1[ik]) / g.sig[ik];
-        for (int ith = 0; ith < nth; ++ith) {
-          const int is = ith + ik * nth;
-          o.phice = o.phice + (spec[is] - x.spec2[is]) * factor;
-          tauice[0] = tauice[0] - ((spec[is] - x.spec2[is]) * factor2) * g.ecos[is];
-          tauice[1] = tauice[1] - ((spec[is] - x.spec2[is]) * factor2) * g.esin[is];
-        }
-      }
-      o.phice = (((static_cast<Real>(-1.) * kDwat) * kGrav) * o.phice) / dtg;
-      tauice[0] = tauice[0] / dtg;
-      tauice[1] = tauice[1] / dtg;
-    }
-
-    if constexpr (!kStandardLab) {
-      if (p.fld2) {
-        calc_fpi(spec, cg1, o.fpi, x.vsin, nk, nth, q.xfr, g.sig, g.dden, q.fte, p.fttr, x.wnf);
-        if (in.u10abs > static_cast<Real>(10.) && st.hstot > static_cast<Real>(0.5)) {
-          const Real fpia = mn(o.fpi / kTpi, static_cast<Real>(2.));
-          Real su = 0, cu = 0;
-          sincos_r(in.u10dir, su, cu);
-          const Real cw = in.u10abs * in.coef;
-          o.fld2_status = ww::fld2::w3fld2(spec, fpia, cw * cu, cw * su, q.zzwnd, st.depth,
-                                           in.dair, nk, nth, q.xfr, q.dth, g.sig, f.th, p.tail_id,
-                                           p.tail_lev, p.tail_tran1, p.tail_tran2, o.ustar,
-                                           o.ustdir, o.charn, x.st4w, p.nktmax);
-        } else {
-          o.charn = p.fldalpha;
-        }
-      }
-      if (in.use_ref1 &&
-          (in.reflc[0] > 0 || in.reflc[1] > 0 || (in.reflc[3] > 0 && in.berg > 0))) {
-        const Ref1Params& rp = g.ref1;
-        w3sref_point(rp, g.sig_ref1, g.dden, g.ecos, g.esin, in.iobpd, in.clats, in.hpfac,
-                     in.hqfac, in.si, spec, cg1, in.reflc, in.refld, in.trnx, in.trny, in.berg,
-                     in.dtg, x.vref);
-        if (rp.gtype == kUngType && rp.refpars[2] < static_cast<Real>(0.5) && in.iobp == 0) {
-          for (int ik = 0; ik < nk; ++ik)
-            for (int ith = 0; ith < nth; ++ith) {
-              const int is = ith + ik * nth;
-              if (in.iobpd[ith] == 0) spec[is] = in.dtg * x.vref[is];
-            }
-        } else {
-          for (int is = 0; is < nspec; ++is) spec[is] = spec[is] + in.dtg * x.vref[is];
-        }
-      }
+    if constexpr (kStandardLab) {
+      srce_detail::srce_finish_single_std(p, g, ctx);
+    } else {
+      srce_detail::srce_finish_single_gen(p, g, q, f, in, ctx);
     }
   });
   team.team_barrier();
 
-  const int nlast = (nspec % 4 == 3) ? nspec - 1 : nspec;
-  Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
-    Real sp = (in.it == 0) ? x.specinit[is] : spec[is];
-    spec[is] = (is < nlast) ? mx(sp, static_cast<Real>(0.)) : mx(static_cast<Real>(0.), sp);
-  });
+  {
+    const int nlast = (nspec % 4 == 3) ? nspec - 1 : nspec;
+    const int it = ctx->it;
+    const Real* const specinit_p = ctx->specinit(nspec);
+    Real* const spec_p = ctx->spec;
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(team, nspec), [&](const int is) {
+      Real sp = (it == 0) ? specinit_p[is] : spec_p[is];
+      spec_p[is] = (is < nlast) ? mx(sp, static_cast<Real>(0.)) : mx(static_cast<Real>(0.), sp);
+    });
+  }
 }
 
 /// The largest number of points one team of w3srce_lanes takes.
