@@ -123,3 +123,5 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [MPI REF1 build and resident-source audit](2026-12-05-mpi-ref1-build-audit.md) | #287 |
 | 2026-12-05 | [Multi-grid point output binds and syncs the resident grid only when needed](2026-12-05-mpi37-resident-va-read-fix.md) | #328, #278 |
 | 2026-12-05 | [IC1/IS1 MPI build evidence and source gates](2026-12-05-mpi-ic1-is1-build-audit.md) | #291 |
+| 2026-12-04 | [Arithmetic flags in the OpenMP and CUDA MPI builds](2026-12-04-mpi-arithmetic-compiler-flags.md) | #303 |
+| 2026-12-05 | [Arithmetic flags in the OpenMP and CUDA MPI builds: current-pin refresh](2026-12-05-mpi-arithmetic-compiler-flags-refresh.md) | #303 |
