@@ -130,35 +130,50 @@ coast-ww3-gpu parts="resident" device="cpu":
 # ST4 entries; several with commas) names the routines the Kokkos run turns on. WW3GPU_KOKKOS
 # (resident, all or PART,...) turns on the flags of `scripts/ww3-gpu.sh --kokkos` instead and selects
 # by WW3GPU_SWITCH_WORDS (resident: ST4,NL1,PR3,UQ,SHRD,!PDLIB,!MGP,!MGG): `WW3GPU_KOKKOS=resident just ww3-gpu-matrix 4 serial`.
+# WW3GPU_PROFILE=mpi-resident selects the full resident preset on eligible MPI switches and grids, with the lab source
+# overlay; generic remains the default. Use `WW3GPU_PROFILE=mpi-resident just ww3-gpu-matrix 8 mpi -N` to list it.
 # WW3GPU_LAB_SWITCH=ON builds every entry with switch_lab_shrd's source-term words (the timed
 # run's physics, which no matrix.base switch has), in a build directory ending in -lab.
 # Record: build/ww3-gpu-matrix-<selection>[-<routines>|-kokkos-<preset>][-lab]/summary.tsv.
 ww3-gpu-matrix jobs="8" selection="serial" *ctest_args="":
     #!/usr/bin/env bash
     set -euo pipefail
-    jobs=8 sel=serial rest=() i=0
+    jobs=8 sel=serial profile="${WW3GPU_PROFILE:-generic}" rest=() i=0
     for a in "$@"; do
       [ -n "$a" ] || continue  # the empty default of *ctest_args, which an older just needs
       i=$((i + 1))
       case "$a" in
         jobs=*) jobs="${a#jobs=}" ;;
         selection=*) sel="${a#selection=}" ;;
+        profile=*) profile="${a#profile=}" ;;
         *) if [ "$i" = 1 ] && [[ "$a" =~ ^[0-9]+$ ]]; then jobs="$a"
            elif [ "$i" -le 2 ] && [[ "$a" =~ ^(serial|omp|mpi|all)$ ]]; then sel="$a"
            else rest+=("$a"); fi ;;
       esac
     done
     [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "ww3-gpu-matrix: jobs is a positive integer, not '$jobs'" >&2; exit 64; }
+    [[ "$profile" = generic || "$profile" = mpi-resident ]] || { echo "ww3-gpu-matrix: profile must be generic or mpi-resident, not '$profile'" >&2; exit 64; }
+    if [ "$profile" = mpi-resident ]; then sel=mpi; fi
     t=$(( $(nproc --all) / jobs )); t=${WW3GPU_OMP_THREADS:-$(( t > 0 ? t : 1 ))}
     data=$(nix build --no-link --print-out-paths "{{pratico}}#ww3-regtest-data")
     routines="${WW3GPU_ROUTINES:-SNL1}"; routines="${routines//[ ,]/;}"
     kk="${WW3GPU_KOKKOS:-}" words="${WW3GPU_SWITCH_WORDS:-}"; words="${words//[ ,]/;}"
-    b="{{ww3gpu_build}}$sel"; [ "$routines" = SNL1 ] || b="$b-${routines//;/-}"; [ -z "$kk" ] || b="{{ww3gpu_build}}$sel-kokkos-${kk//,/-}"
-    lab="${WW3GPU_LAB_SWITCH:-OFF}"; [ "$lab" = OFF ] || b="$b-lab"
-    {{ww3_shell}} cmake -S regtests -B "$b" -DWW3GPU_SELECTION="$sel" -DWW3GPU_OMP_THREADS="$t" \
+    if [ "$profile" = mpi-resident ]; then
+      b="{{ww3gpu_build}}mpi-resident"
+    else
+      b="{{ww3gpu_build}}$sel"; [ "$routines" = SNL1 ] || b="$b-${routines//;/-}"; [ -z "$kk" ] || b="{{ww3gpu_build}}$sel-kokkos-${kk//,/-}"
+      lab="${WW3GPU_LAB_SWITCH:-OFF}"; [ "$lab" = OFF ] || b="$b-lab"
+    fi
+    lab="${WW3GPU_LAB_SWITCH:-OFF}"
+    {{ww3_shell}} cmake -S regtests -B "$b" -DWW3GPU_SELECTION="$sel" -DWW3GPU_PROFILE="$profile" -DWW3GPU_OMP_THREADS="$t" \
       -DWW3GPU_MPI_RANKS="${WW3GPU_MPI_RANKS:-4}" -DWW3GPU_DATA="$data" -DWW3GPU_ROUTINES="$routines" \
       -DWW3GPU_KOKKOS="$kk" -DWW3GPU_SWITCH_WORDS="$words" -DWW3GPU_LAB_SWITCH="$lab" -DWW3GPU_OMP_NESTED="${WW3GPU_OMP_NESTED:-OFF}" >/dev/null
-    WW3GPU_COMMAND="${WW3GPU_ROUTINES:+WW3GPU_ROUTINES=$WW3GPU_ROUTINES }${kk:+WW3GPU_KOKKOS=$kk }${WW3GPU_SWITCH_WORDS:+WW3GPU_SWITCH_WORDS=$WW3GPU_SWITCH_WORDS }${WW3GPU_LAB_SWITCH:+WW3GPU_LAB_SWITCH=$WW3GPU_LAB_SWITCH }${WW3GPU_OMP_THREADS:+WW3GPU_OMP_THREADS=$WW3GPU_OMP_THREADS }${WW3GPU_OMP_NESTED:+WW3GPU_OMP_NESTED=$WW3GPU_OMP_NESTED }just ww3-gpu-matrix $*" {{ww3_shell}} ctest --test-dir "$b" -j "$jobs" --output-on-failure "${rest[@]}"
+    if [ "$profile" = mpi-resident ]; then
+      WW3GPU_COMMAND="WW3GPU_PROFILE=$profile just ww3-gpu-matrix $*"
+    else
+      WW3GPU_COMMAND="${WW3GPU_ROUTINES:+WW3GPU_ROUTINES=$WW3GPU_ROUTINES }${kk:+WW3GPU_KOKKOS=$kk }${WW3GPU_SWITCH_WORDS:+WW3GPU_SWITCH_WORDS=$WW3GPU_SWITCH_WORDS }${WW3GPU_LAB_SWITCH:+WW3GPU_LAB_SWITCH=$WW3GPU_LAB_SWITCH }${WW3GPU_OMP_THREADS:+WW3GPU_OMP_THREADS=$WW3GPU_OMP_THREADS }${WW3GPU_OMP_NESTED:+WW3GPU_OMP_NESTED=$WW3GPU_OMP_NESTED }just ww3-gpu-matrix $*"
+    fi
+    WW3GPU_COMMAND="$WW3GPU_COMMAND" {{ww3_shell}} ctest --test-dir "$b" -j "$jobs" --output-on-failure "${rest[@]}"
 
 # WW3's regtest matrix with the Kokkos runs on Kokkos' CUDA backend (WFIP-0003, WW3GPU_BACKEND=cuda):
 # per entry, the Fortran and the CUDA Kokkos of one executable built with nvcc_wrapper, test.comp
@@ -172,32 +187,52 @@ ww3-gpu-matrix-cuda jobs="2" selection="serial" *ctest_args="":
     for a in "${@:3}"; do [ -z "$a" ] || rest+=("$a"); done  # drop *ctest_args' empty default
     [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo "ww3-gpu-matrix-cuda: jobs is a positive integer, not '$jobs'" >&2; exit 64; }
     [[ "$sel" =~ ^(serial|omp|mpi|all)$ ]] || { echo "ww3-gpu-matrix-cuda: serial, omp, mpi or all, not '$sel'" >&2; exit 64; }
+    profile="${WW3GPU_PROFILE:-generic}"
+    [[ "$profile" = generic || "$profile" = mpi-resident ]] || { echo "ww3-gpu-matrix-cuda: profile must be generic or mpi-resident, not '$profile'" >&2; exit 64; }
+    if [ "$profile" = mpi-resident ]; then sel=mpi; fi
     bash scripts/gpu_supervised.sh "just ww3-gpu-matrix-cuda $jobs $sel"
     t=$(( $(nproc --all) / jobs )); t=${WW3GPU_OMP_THREADS:-$(( t > 0 ? t : 1 ))}
     data=$(nix build --no-link --print-out-paths "{{pratico}}#ww3-regtest-data")
     routines="${WW3GPU_ROUTINES:-SNL1}"; routines="${routines//[ ,]/;}"
     kk="${WW3GPU_KOKKOS:-}" words="${WW3GPU_SWITCH_WORDS:-}"; words="${words//[ ,]/;}"
     lab="${WW3GPU_LAB_SWITCH:-OFF}"
-    b="{{ww3gpu_build}}cuda-$sel"; [ "$routines" = SNL1 ] || b="$b-${routines//;/-}"
-    [ -z "$kk" ] || b="{{ww3gpu_build}}cuda-$sel-kokkos-${kk//,/-}"
-    [ "$lab" = OFF ] || b="$b-lab"
+    if [ "$profile" = mpi-resident ]; then
+      b="{{ww3gpu_build}}cuda-mpi-resident"
+    else
+      b="{{ww3gpu_build}}cuda-$sel"; [ "$routines" = SNL1 ] || b="$b-${routines//;/-}"
+      [ -z "$kk" ] || b="{{ww3gpu_build}}cuda-$sel-kokkos-${kk//,/-}"
+      [ "$lab" = OFF ] || b="$b-lab"
+    fi
     cuda=(nix develop "{{pratico}}#cuda" --command)
-    "${cuda[@]}" cmake -S regtests -B "$b" -DWW3GPU_BACKEND=cuda -DWW3GPU_SELECTION="$sel" \
+    "${cuda[@]}" cmake -S regtests -B "$b" -DWW3GPU_BACKEND=cuda -DWW3GPU_SELECTION="$sel" -DWW3GPU_PROFILE="$profile" \
       -DWW3GPU_OMP_THREADS="$t" -DWW3GPU_MPI_RANKS="${WW3GPU_MPI_RANKS:-4}" -DWW3GPU_DATA="$data" \
       -DWW3GPU_ROUTINES="$routines" -DWW3GPU_KOKKOS="$kk" -DWW3GPU_SWITCH_WORDS="$words" \
       -DWW3GPU_LAB_SWITCH="$lab" -DWW3GPU_OMP_NESTED="${WW3GPU_OMP_NESTED:-OFF}" >/dev/null
-    WW3GPU_COMMAND="${WW3GPU_ROUTINES:+WW3GPU_ROUTINES=$WW3GPU_ROUTINES }${kk:+WW3GPU_KOKKOS=$kk }${WW3GPU_SWITCH_WORDS:+WW3GPU_SWITCH_WORDS=$WW3GPU_SWITCH_WORDS }${WW3GPU_LAB_SWITCH:+WW3GPU_LAB_SWITCH=$WW3GPU_LAB_SWITCH }${WW3GPU_OMP_THREADS:+WW3GPU_OMP_THREADS=$WW3GPU_OMP_THREADS }${WW3GPU_OMP_NESTED:+WW3GPU_OMP_NESTED=$WW3GPU_OMP_NESTED }just ww3-gpu-matrix-cuda $jobs $sel" \
+    if [ "$profile" = mpi-resident ]; then
+      WW3GPU_COMMAND="WW3GPU_PROFILE=$profile just ww3-gpu-matrix-cuda $jobs $sel"
+    else
+      WW3GPU_COMMAND="${WW3GPU_ROUTINES:+WW3GPU_ROUTINES=$WW3GPU_ROUTINES }${kk:+WW3GPU_KOKKOS=$kk }${WW3GPU_SWITCH_WORDS:+WW3GPU_SWITCH_WORDS=$WW3GPU_SWITCH_WORDS }${WW3GPU_LAB_SWITCH:+WW3GPU_LAB_SWITCH=$WW3GPU_LAB_SWITCH }${WW3GPU_OMP_THREADS:+WW3GPU_OMP_THREADS=$WW3GPU_OMP_THREADS }${WW3GPU_OMP_NESTED:+WW3GPU_OMP_NESTED=$WW3GPU_OMP_NESTED }just ww3-gpu-matrix-cuda $jobs $sel"
+    fi
+    WW3GPU_COMMAND="$WW3GPU_COMMAND" \
       WW3GPU_GPU_CONFIRMED=1 "${cuda[@]}" ctest --test-dir "$b" -j "$jobs" --output-on-failure "${rest[@]}"
 
 # The entries of a selection, as CTest test names (NNN:<test>:<switch>), without running them.
 ww3-gpu-matrix-list selection="serial":
     #!/usr/bin/env bash
     set -euo pipefail
+    profile="${WW3GPU_PROFILE:-generic}"; sel="{{selection}}"
+    [[ "$profile" = generic || "$profile" = mpi-resident ]] || { echo "ww3-gpu-matrix-list: profile must be generic or mpi-resident, not '$profile'" >&2; exit 64; }
+    if [ "$profile" = mpi-resident ]; then sel=mpi; fi
     routines="${WW3GPU_ROUTINES:-SNL1}"; routines="${routines//[ ,]/;}"
     kk="${WW3GPU_KOKKOS:-}" words="${WW3GPU_SWITCH_WORDS:-}"; words="${words//[ ,]/;}"
-    b="{{ww3gpu_build}}{{selection}}"; [ "$routines" = SNL1 ] || b="$b-${routines//;/-}"; [ -z "$kk" ] || b="{{ww3gpu_build}}{{selection}}-kokkos-${kk//,/-}"
-    lab="${WW3GPU_LAB_SWITCH:-OFF}"; [ "$lab" = OFF ] || b="$b-lab"
-    {{ww3_shell}} cmake -S regtests -B "$b" -DWW3GPU_SELECTION="{{selection}}" -DWW3GPU_ROUTINES="$routines" \
+    if [ "$profile" = mpi-resident ]; then
+      b="{{ww3gpu_build}}mpi-resident"
+    else
+      b="{{ww3gpu_build}}$sel"; [ "$routines" = SNL1 ] || b="$b-${routines//;/-}"; [ -z "$kk" ] || b="{{ww3gpu_build}}$sel-kokkos-${kk//,/-}"
+      lab="${WW3GPU_LAB_SWITCH:-OFF}"; [ "$lab" = OFF ] || b="$b-lab"
+    fi
+    lab="${WW3GPU_LAB_SWITCH:-OFF}"
+    {{ww3_shell}} cmake -S regtests -B "$b" -DWW3GPU_SELECTION="$sel" -DWW3GPU_PROFILE="$profile" -DWW3GPU_ROUTINES="$routines" \
       -DWW3GPU_KOKKOS="$kk" -DWW3GPU_SWITCH_WORDS="$words" -DWW3GPU_LAB_SWITCH="$lab" >/dev/null
     {{ww3_shell}} ctest --test-dir "$b" -N -L entry -FA ".*"
 

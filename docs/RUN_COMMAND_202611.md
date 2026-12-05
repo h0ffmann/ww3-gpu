@@ -216,28 +216,36 @@ matrix replay remain pending until the owner opens the validation phase
    and positive per-part counters, pair-comparison output, and transfer-count
    output. Do not report a selected part as exercised when it has no positive
    call count. These runs have not been performed for this handoff ⚠.
-5. **Run the strict MPI matrix on CPU.** The matrix defaults
-   `WW3GPU_STRICT=ON` in CMake (v, `regtests/CMakeLists.txt`, read 2026-12-05),
-   but the default resident switch filter selects zero MPI entries (v,
-   [case-to-part map](log/2026-12-04-mpi-cases-kokkos-parts.md)). Use the explicit filter
-   and `WW3GPU_LAB_SWITCH=ON` from the
-   [case-to-part map](log/2026-12-04-mpi-cases-kokkos-parts.md):
+5. **Discover the MPI resident matrix on CPU.** The generic `resident` profile
+   still selects zero MPI entries because its default filter requires `SHRD`
+   (v, `regtests/CMakeLists.txt` and
+   [`ww3gpu_common.cmake`](../regtests/cmake/ww3gpu_common.cmake), read
+   2026-12-05). Use `WW3GPU_PROFILE=mpi-resident` to select the full resident
+   preset with the lab source overlay. The profile requires `DIST MPI PR3 UQ`,
+   excludes the pinned switch guards, and reads the selected grid namelists to
+   exclude unstructured and tripole grids (v, `WW3@cd057c92`,
+   `model/src/w3kokkos_prop3md.F90:165-219`,
+   `model/src/w3kokkos_outgmd.F90:71-96`,
+   `model/src/w3kokkos_updvmd.F90:51-70`,
+   `model/src/w3kokkos_cprtmd.F90:63-93`,
+   `model/src/w3kokkos_pntmd.F90:45-66`, read 2026-12-05). The profile selected
+   82 entries at that pin (v, `WW3GPU_PROFILE=mpi-resident just ww3-gpu-matrix-list mpi`;
+   `just ww3-gpu-matrix-selftest` checks the same pinned selection and its expected count). Discovery below lists CTest
+   entries only. The first two commands below discover the matrix; the final
+   two run WW3 and remain for the owner’s validation phase ⚠.
 
    ```bash
-   cmake -S regtests -B build/mpi-readiness-explicit \
-     -DWW3GPU_SELECTION=mpi -DWW3GPU_KOKKOS=resident -DWW3GPU_LAB_SWITCH=ON \
-     -DWW3GPU_STRICT=ON \
-     '-DWW3GPU_SWITCH_WORDS=ST4;NL1;PR3;UQ;MPI;!PDLIB;!MGP;!MGG'
-   ctest --test-dir build/mpi-readiness-explicit -N -L entry -FA '.*'
-   ctest --test-dir build/mpi-readiness-explicit -R 'mww3_test_08'
-   ctest --test-dir build/mpi-readiness-explicit --output-on-failure
+   WW3GPU_PROFILE=mpi-resident just ww3-gpu-matrix-list mpi
+   WW3GPU_PROFILE=mpi-resident just ww3-gpu-matrix 8 mpi -N
+   WW3GPU_PROFILE=mpi-resident just ww3-gpu-matrix 8 mpi -R 'ww3_tp2\.15:MPI'
+   WW3GPU_PROFILE=mpi-resident just ww3-gpu-matrix 8 mpi
    ```
 
-   The `-N` command records the selected tests without running them. The
-   `mww3_test_08` entry is run separately first; then run the full selected
-   set. Preserve each summary and `test.comp` output. This is a WW3 validation
-   step, not a build check, and remains pending ⚠. Use the per-part CTest
-   commands in the case-to-part map for opt-in parts such as `PDLIB` and `IC4`.
+   `-N` lists selected CTest entries only. Run the model commands during the
+   owner’s validation phase, and preserve the summary, parts line,
+   `test.comp`, per-part counters, and `WW_KOKKOS_VA_COUNT=1` output. Runtime
+   parity is pending ⚠. Use the per-part CTest commands in the case-to-part
+   map for opt-in parts such as `PDLIB` and `IC4`.
 6. **Run CUDA MPI with the owner present.** Allocate one visible device per
    local rank: one device for one rank, two devices for two ranks (v,
    `scripts/ww3-gpu.sh:661-672`, read 2026-12-05). For two

@@ -616,6 +616,69 @@ if(NOT IS_DIRECTORY "${t}/matrix_contract_openmp" OR NOT IS_DIRECTORY "${t}/matr
   fail("matrix contract: CPU and CUDA configuration directories must be distinct")
 endif()
 
+# --- explicit MPI resident profile: switch filter and runtime flags agree -------------------
+ww3gpu_matrix_profile(profile_selection profile_flags profile_words profile_lab mpi-resident)
+expect("${profile_selection}" mpi "MPI resident profile selects MPI")
+expect("${profile_flags}" resident "MPI resident profile reuses the full resident preset")
+expect("${profile_words}" "DIST;MPI;PR3;UQ;!PDLIB;!MGP;!MGG;!REFRX;!IG1;!O8;!O9;!T;!SHRD;!S;!T0;!T1;!UOST;!DEBUGSRC;!DEBUGRUN;!NLS;!NNT"
+  "MPI resident profile requires its MPI propagation and output guards")
+expect("${profile_lab}" ON "MPI resident profile overlays the lab source terms")
+ww3gpu_parts_d(profile_parts profile_counts "${CMAKE_CURRENT_LIST_DIR}/../../kokkos/src/fortran_iface/parts.d")
+ww3gpu_kokkos_preset(profile_runtime_flags "${profile_flags}" "${profile_parts}")
+expect("${profile_runtime_flags}" "SRCE;XYP3;KTP3;OUTG;IOPE;UPDV;CPRT"
+  "MPI resident profile resolves the runtime preset without dropping a resident part")
+ww3gpu_kokkos_env(profile_env K "${profile_runtime_flags}" "${profile_parts}" "${profile_counts}")
+foreach(pair
+    "WW_KOKKOS_SRCE=1" "WW_KOKKOS_XYP3=1" "WW_KOKKOS_KTP3=1" "WW_KOKKOS_OUTG=1"
+    "WW_KOKKOS_IOPE=1" "WW_KOKKOS_UPDV=1" "WW_KOKKOS_CPRT=1"
+    "WW_KOKKOS_STRICT=1" "WW_KOKKOS_VA_POISON=1")
+  if(NOT "${pair}" IN_LIST profile_env)
+    fail("MPI resident profile runtime flags omit ${pair}: ${profile_env}")
+  endif()
+endforeach()
+
+file(MAKE_DIRECTORY
+  "${matrix_ww3}/regtests/case_profile_dist/input"
+  "${matrix_ww3}/regtests/case_profile_nodist/input"
+  "${matrix_ww3}/regtests/case_profile_pdlib/input"
+  "${matrix_ww3}/regtests/case_profile_shrd/input"
+  "${matrix_ww3}/regtests/case_profile_ig1/input"
+  "${matrix_ww3}/regtests/case_profile_unst/input"
+  "${matrix_ww3}/regtests/case_profile_tripole/input"
+  "${matrix_ww3}/regtests/case_profile_multi/input")
+file(WRITE "${matrix_ww3}/regtests/case_profile_dist/input/switch_PROFILE_MPI_DIST" "F90 DIST MPI PR3 UQ\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_nodist/input/switch_PROFILE_MPI_NODIST" "F90 MPI PR3 UQ\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_pdlib/input/switch_PROFILE_MPI_PDLIB" "F90 DIST MPI PR3 UQ PDLIB\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_shrd/input/switch_PROFILE_MPI_SHRD" "F90 DIST MPI PR3 UQ SHRD\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_ig1/input/switch_PROFILE_MPI_IG1" "F90 DIST MPI PR3 UQ IG1\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_unst/input/switch_PROFILE_MPI_UNST" "F90 DIST MPI PR3 UQ\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_tripole/input/switch_PROFILE_MPI_TRIPOLE" "F90 DIST MPI PR3 UQ\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_multi/input/switch_PROFILE_MPI_MULTI" "F90 DIST MPI PR3 UQ\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_dist/input/ww3_grid.nml" "&GRID_NML\n GRID%TYPE = 'RECT'\n GRID%CLOS = 'NONE'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_nodist/input/ww3_grid.nml" "&GRID_NML\n GRID%TYPE = 'RECT'\n GRID%CLOS = 'NONE'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_pdlib/input/ww3_grid.nml" "&GRID_NML\n GRID%TYPE = 'RECT'\n GRID%CLOS = 'NONE'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_shrd/input/ww3_grid.nml" "&GRID_NML\n GRID%TYPE = 'RECT'\n GRID%CLOS = 'NONE'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_ig1/input/ww3_grid.nml" "&GRID_NML\n GRID%TYPE = 'RECT'\n GRID%CLOS = 'NONE'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_unst/input/ww3_grid.nml" "&GRID_NML\n GRID%TYPE = 'UNST'\n GRID%CLOS = 'NONE'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_tripole/input/ww3_grid.nml" "&GRID_NML\n GRID%TYPE = 'CURV'\n GRID%CLOS = 'TRPL'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_multi/input/ww3_multi_grdset_a.nml" "&MODEL_GRID_NML\n MODEL(1)%NAME = 'outer'\n MODEL(2)%NAME = 'inner'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_multi/input/ww3_grid_outer.nml" "&GRID_NML\n GRID%TYPE = 'RECT'\n GRID%CLOS = 'NONE'\n/\n")
+file(WRITE "${matrix_ww3}/regtests/case_profile_multi/input/ww3_grid_inner.nml" "&GRID_NML\n GRID%TYPE = 'CURV'\n GRID%CLOS = 'NONE'\n/\n")
+file(APPEND "${matrix_ww3}/regtests/bin/matrix.base" [=[
+    echo "$rtst -s PROFILE_MPI_DIST -w profile_dist $ww3 case_profile_dist" >> matrix.body
+    echo "$rtst -s PROFILE_MPI_NODIST -w profile_nodist $ww3 case_profile_nodist" >> matrix.body
+    echo "$rtst -s PROFILE_MPI_PDLIB -w profile_pdlib $ww3 case_profile_pdlib" >> matrix.body
+    echo "$rtst -s PROFILE_MPI_SHRD -w profile_shrd $ww3 case_profile_shrd" >> matrix.body
+    echo "$rtst -s PROFILE_MPI_IG1 -w profile_ig1 $ww3 case_profile_ig1" >> matrix.body
+    echo "$rtst -s PROFILE_MPI_UNST -w profile_unst $ww3 case_profile_unst" >> matrix.body
+    echo "$rtst -s PROFILE_MPI_TRIPOLE -w profile_tripole $ww3 case_profile_tripole" >> matrix.body
+    echo "$rtst -s PROFILE_MPI_MULTI -w profile_multi -m grdset_a $ww3 case_profile_multi" >> matrix.body
+]=])
+ww3gpu_select_entries(profile_entries "${matrix_ww3}/regtests/bin/matrix.base"
+  "${matrix_ww3}/regtests" "${profile_selection}" ANY "${profile_words}" mpi-resident)
+expect("${profile_entries_TESTS}" "case_profile_dist;case_profile_multi"
+  "MPI resident profile selects eligible single- and multi-grid entries and excludes incompatible switches/grids")
+
 # --- the pin -------------------------------------------------------------------------------
 get_filename_component(ww3 "${CMAKE_CURRENT_LIST_DIR}/../../WW3" ABSOLUTE)
 if(EXISTS "${ww3}/regtests/bin/matrix.base")
@@ -636,6 +699,32 @@ if(EXISTS "${ww3}/regtests/bin/matrix.base")
     expect("${n}" "${want}" "WW3@${rev} matrix.base, ${k} entries of the resident preset")
     message(STATUS "ww3gpu_matrix: WW3@${rev} matrix.base: ${n} ${k} entries of the resident preset")
   endforeach()
+  ww3gpu_matrix_profile(profile_selection profile_flags profile_words profile_lab mpi-resident)
+  ww3gpu_select_entries(P "${ww3}/regtests/bin/matrix.base" "${ww3}/regtests"
+    "${profile_selection}" ANY "${profile_words}" mpi-resident)
+  list(LENGTH P_TESTS n)
+  expect("${n}" "82" "WW3@${rev} mpi-resident profile entry count")
+  foreach(i RANGE 0 999)
+    if(i LESS n)
+      list(GET P_TESTS ${i} test)
+      ww3gpu_entry_opts(opts "${P_OPTS}" ${i})
+      ww3gpu_words(tok "${opts}")
+      ww3gpu_opt_of(sw -s ${tok})
+      ww3gpu_opt_of(inp -i ${tok})
+      if(inp STREQUAL "")
+        set(inp input)
+      endif()
+      set(f "${ww3}/regtests/${test}/${inp}/switch")
+      if(NOT sw STREQUAL "")
+        string(APPEND f "_${sw}")
+      endif()
+      ww3gpu_switch_words(ok "${f}" "${profile_words}")
+      if(NOT ok)
+        fail("WW3@${rev} mpi-resident profile selected an incompatible switch: ${f}")
+      endif()
+    endif()
+  endforeach()
+  message(STATUS "ww3gpu_matrix: WW3@${rev} mpi-resident profile: ${n} switch- and grid-eligible entries")
   ww3gpu_parts_d(pp pc "${CMAKE_CURRENT_LIST_DIR}/../../kokkos/src/fortran_iface/parts.d")
   ww3gpu_kokkos_preset(f resident "${pp}")
   if(f MATCHES "^ERROR")
