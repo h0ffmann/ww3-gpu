@@ -175,19 +175,25 @@ int srce_lanes() {
   return lanes;
 }
 
-/// Requested CUDA threads per W3SRCE team: WW_KOKKOS_SRCE_TEAM_SIZE, 1 to 1024; unset or
-/// invalid leaves Kokkos on AUTO. This changes how independent work is assigned to a team, not
-/// the order of operations within a point.
+/// Default CUDA threads per W3SRCE team: 64 (2 warps/team; up to 8 teams/SM on sm_89 under
+/// LaunchBounds<256, 2>; owner-supervised RTX 4090 --repeat 3 sweep on PR #374 measured 3.98 s
+/// median at 64 vs 4.54 s at AUTO). WW_KOKKOS_SRCE_TEAM_SIZE accepts 1 to 1024, or 0 / AUTO for
+/// Kokkos::AUTO; unset or invalid uses this default. This changes only how independent work is
+/// assigned within a team, never the order of operations within a point.
+constexpr int kSrceDeviceTeamSizeDefault = 64;
+
 int srce_device_team_size() {
   static const int size = [] {
     const char* v = std::getenv("WW_KOKKOS_SRCE_TEAM_SIZE");
-    if (v == nullptr) return 0;
+    if (v == nullptr) return kSrceDeviceTeamSizeDefault;
+    if (std::strcmp(v, "AUTO") == 0 || std::strcmp(v, "auto") == 0) return 0;
     char* end = nullptr;
     const long x = std::strtol(v, &end, 10);
-    if (end != v && *end == '\0' && x >= 1 && x <= 1024) return static_cast<int>(x);
+    if (end != v && *end == '\0' && x >= 0 && x <= 1024) return static_cast<int>(x);
     std::fprintf(stderr,
-                 "ww_kokkos: WW_KOKKOS_SRCE_TEAM_SIZE='%s' ignored, using Kokkos AUTO\n", v);
-    return 0;
+                 "ww_kokkos: WW_KOKKOS_SRCE_TEAM_SIZE='%s' ignored, using %d\n", v,
+                 kSrceDeviceTeamSizeDefault);
+    return kSrceDeviceTeamSizeDefault;
   }();
   return size;
 }
@@ -246,14 +252,15 @@ void print_count() {
                  kInName[k], g_in_copies[k].load(), g_in_copy_bytes[k].load(), g_in_same[k].load());
 }
 
-// The default cap: a whole time step in one launch on a backend that reads host memory; smaller
-// chunks on a device, so that one launch stays well under the display watchdog of a GPU that also
-// drives a screen (the RTX 4090 here). The chunk size changes the launches, not the bits: each
-// team computes its own point (PATCH.md section 19, where the time per launch is estimated ⚠).
+// The default cap: a whole time step in one launch on a backend that reads host memory; 512 MiB
+// on a device, enough for bench_small's 9 204 points (~450 MiB) to run in one launch per step
+// (~0.16 s/step after team-parallel W3SRCE, well below a display watchdog) so the per-step input
+// shadows stay valid across steps. The chunk size changes the launches, not the bits: each team
+// computes its own point (PATCH.md section 19).
 constexpr long long kBatchMibDefault =
     Kokkos::SpaceAccessibility<Kokkos::DefaultExecutionSpace, Kokkos::HostSpace>::accessible
         ? 1024
-        : 128;
+        : 512;
 
 /// The batch buffers' cap in bytes: WW_KOKKOS_SRCE_BATCH_MIB, a positive
 /// integer, else the default (a value that does not parse is reported once).
