@@ -113,6 +113,41 @@ initialization; give each rank a `CUDA_VISIBLE_DEVICES` entry or a
 OpenMP pool of each rank is capped at the hardware threads divided by the
 node-local rank count; set `OMP_NUM_THREADS` to choose the count yourself.
 
+## Compare MPI CPU and CUDA results
+
+Use the comparison recipe to build and run both sides with one switch, case,
+and Kokkos preset. Set the same rank count for a matched MPI comparison. The
+CUDA run asks for terminal supervision; run it only in the owner’s validation
+phase (v, `scripts/ww3-gpu-compare.sh` and `scripts/ww3-gpu.sh`, read
+2026-12-05):
+
+```bash
+CUDA_VISIBLE_DEVICES=0,1 \
+  WW3GPU_CPU_MPI_RANKS=2 WW3GPU_GPU_MPI_RANKS=2 \
+  just compare-ww3-gpu-mpi full
+```
+
+Use `--build-only` first to compile both variants without running WW3 or using
+CUDA devices (v, `scripts/ww3-gpu-compare.sh --self-test`, run
+2026-12-05):
+
+```bash
+WW3GPU_CPU_MPI_RANKS=2 WW3GPU_GPU_MPI_RANKS=2 \
+  just compare-ww3-gpu-mpi full --build-only
+```
+
+The report records each side’s mode, switch, rank count, OpenMP thread count,
+and Kokkos parts. It classifies the result as `identical` only when both sides
+produce the same files with every byte equal. `differing` means the file sets
+match but one or more files differ. `asymmetric` means the settings or result
+file sets differ. `missing` means neither side produced NetCDF output, and
+`child-failure` names a run or build command that exited nonzero. A successful
+build-only comparison is `build-only`. `nccmp-tol` runs as a diagnostic for
+byte-different files; even a tolerance pass remains `differing` and exits
+nonzero (v, `scripts/ww3-gpu-compare.sh --self-test`, run 2026-12-05). No
+model result is claimed by the commands above; runtime comparison remains
+pending owner validation ⚠.
+
 ## CPU and CUDA regtest matrix configuration
 
 `just ww3-gpu-matrix` and `just ww3-gpu-matrix-cuda` accept the same matrix

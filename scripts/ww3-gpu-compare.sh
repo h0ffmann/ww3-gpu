@@ -52,6 +52,71 @@ resolve_side_ranks() {
   fi
 }
 
+compare_outputs() {
+  local cpu_dir="$1" gpu_dir="$2" nccmp="$3" tolerances="$4" config_asymmetric="$5"
+  shopt -s nullglob
+  local -a cpu_outputs=() gpu_outputs=()
+  if [ -d "$cpu_dir" ]; then cpu_outputs=("$cpu_dir"/ww3.*nc); fi
+  if [ -d "$gpu_dir" ]; then gpu_outputs=("$gpu_dir"/ww3.*nc); fi
+
+  if [ "${#cpu_outputs[@]}" -eq 0 ] && [ "${#gpu_outputs[@]}" -eq 0 ]; then
+    echo "CPU result files: none"
+    echo "CUDA result files: none"
+    echo "Result classification: missing"
+    return 1
+  fi
+
+  local asymmetric=0 file name different=0 tolerance_result
+  for file in "${cpu_outputs[@]}"; do
+    name="${file##*/}"
+    if [ ! -f "$gpu_dir/$name" ]; then
+      echo "  $name: missing in CUDA results"
+      asymmetric=1
+    fi
+  done
+  for file in "${gpu_outputs[@]}"; do
+    name="${file##*/}"
+    if [ ! -f "$cpu_dir/$name" ]; then
+      echo "  $name: missing in CPU results"
+      asymmetric=1
+    fi
+  done
+  if [ "$asymmetric" -eq 1 ]; then
+    echo "Result classification: asymmetric (result file sets differ)"
+    return 1
+  fi
+
+  for file in "${cpu_outputs[@]}"; do
+    name="${file##*/}"
+    if cmp -s "$file" "$gpu_dir/$name"; then
+      echo "  $name: byte-identical"
+      continue
+    fi
+    different=1
+    if [ -x "$nccmp" ]; then
+      if "$nccmp" "$file" "$gpu_dir/$name" "$tolerances"; then
+        tolerance_result=pass
+      else
+        tolerance_result=fail
+      fi
+      echo "  $name: byte-different; nccmp-tol=$tolerance_result (diagnostic only)"
+    else
+      echo "  $name: byte-different; nccmp-tol=unavailable (diagnostic only)"
+    fi
+  done
+
+  if [ "$config_asymmetric" = 1 ]; then
+    echo "Result classification: asymmetric (CPU/CUDA settings differ)"
+    return 1
+  fi
+  if [ "$different" -eq 1 ]; then
+    echo "Result classification: differing (bytewise mismatch)"
+    return 1
+  fi
+  echo "Result classification: identical"
+  return 0
+}
+
 compare_main() {
   local runner_script="$1"
   shift
@@ -114,6 +179,20 @@ compare_main() {
   if [ -n "$gpu_omp" ] && ! is_pos_int "$gpu_omp"; then
     echo "compare-ww3-gpu: WW3GPU_GPU_OMP_THREADS must be a positive integer (got '$gpu_omp')" >&2
     exit 64
+  fi
+
+  local config_asymmetric=0
+  if [ "$cpu_mode" != ww3-gpu ] || [ "$cpu_switch" != "$gpu_switch" ] ||
+     [ "$cpu_ranks" != "$gpu_ranks" ] || [ "$cpu_omp" != "$gpu_omp" ]; then
+    config_asymmetric=1
+  fi
+  printf 'Comparison setup: case=%s parts=%s\n' "$case_name" "${WW3GPU_COMPARE_PARTS:-resident}"
+  printf 'CPU:  mode=%s switch=%s ranks=%s omp=%s\n' "$cpu_mode" "$cpu_switch" "${cpu_ranks:-none}" "${cpu_omp:-default}"
+  printf 'CUDA: mode=ww3-gpu switch=%s ranks=%s omp=%s\n' "$gpu_switch" "${gpu_ranks:-none}" "${gpu_omp:-default}"
+  if [ "$config_asymmetric" = 1 ]; then
+    echo "Configuration classification: asymmetric"
+  else
+    echo "Configuration classification: matched"
   fi
 
   local runs
@@ -183,6 +262,7 @@ compare_main() {
   local cpu_status=0 gpu_status=0
   run cpu || cpu_status=$?
   if [ "$cpu_status" -ne 0 ]; then
+    echo "Result classification: child-failure (CPU exit $cpu_status; CUDA not started)"
     if [ -n "$build_only" ]; then
       echo "CPU build log:  $runs/cpu.log"
     fi
@@ -194,9 +274,16 @@ compare_main() {
     echo "CPU build log:  $runs/cpu.log"
     echo "CUDA build log: $runs/gpu.log"
     if [ "$gpu_status" -ne 0 ]; then
+      echo "Result classification: child-failure (CUDA exit $gpu_status)"
       exit "$gpu_status"
     fi
+    echo "Result classification: build-only"
     exit 0
+  fi
+
+  if [ "$gpu_status" -ne 0 ]; then
+    echo "Result classification: child-failure (CUDA exit $gpu_status)"
+    exit "$gpu_status"
   fi
 
   local cpu gpu
@@ -206,20 +293,14 @@ compare_main() {
     cpu="$runs/ww3-gpu-$case_name-openmp/kokkos"
   fi
   gpu="$runs/ww3-gpu-$case_name-cuda/kokkos"
-  if [ ! -s "$cpu/ww3_shel.wall" ] || [ ! -s "$gpu/ww3_shel.wall" ]; then
-    echo "compare-ww3-gpu: both runs must finish before comparison" >&2
-    if [ "$gpu_status" -ne 0 ]; then exit "$gpu_status"; fi
-    exit 1
+  local cpu_wall=n/a gpu_wall=n/a speedup=n/a
+  if [ -s "$cpu/ww3_shel.wall" ]; then cpu_wall="$(cat "$cpu/ww3_shel.wall")"; fi
+  if [ -s "$gpu/ww3_shel.wall" ]; then gpu_wall="$(cat "$gpu/ww3_shel.wall")"; fi
+  if [[ "$cpu_wall" =~ ^[0-9]+([.][0-9]+)?$ && "$gpu_wall" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+    speedup="$(awk -v c="$cpu_wall" -v g="$gpu_wall" 'BEGIN { if (g > 0) printf "%.2fx", c / g; else print "n/a" }')"
   fi
 
-  local cpu_wall gpu_wall speedup
-  cpu_wall="$(cat "$cpu/ww3_shel.wall")"
-  gpu_wall="$(cat "$gpu/ww3_shel.wall")"
-  speedup="$(awk -v c="$cpu_wall" -v g="$gpu_wall" 'BEGIN { if (g > 0) printf "%.2fx", c / g; else print "n/a" }')"
-
   printf '\nCase %s | Kokkos parts %s\n' "$case_name" "$parts"
-  printf 'CPU:  mode=%s switch=%s ranks=%s omp=%s\n' "$cpu_mode" "$cpu_switch" "${cpu_ranks:-none}" "${cpu_omp:-default}"
-  printf 'CUDA: mode=ww3-gpu switch=%s ranks=%s omp=%s\n' "$gpu_switch" "${gpu_ranks:-none}" "${gpu_omp:-default}"
   printf '%-12s %12s %12s %12s\n' 'ww3_shel' 'CPU (s)' 'CUDA (s)' 'CPU/CUDA'
   printf '%-12s %12s %12s %12s\n' 'Elapsed' "$cpu_wall" "$gpu_wall" "$speedup"
   echo "CPU results:  $cpu"
@@ -235,35 +316,7 @@ compare_main() {
     nccmp="$root/kokkos/build/cuda-release/tools/nccmp-tol/nccmp-tol"
   fi
   local tolerances="$root/kokkos/tools/nccmp-tol/tolerances.txt"
-  shopt -s nullglob
-  local -a cpu_outputs=("$cpu"/ww3.*nc)
-  local -a gpu_outputs=("$gpu"/ww3.*nc)
-  if [ "${#cpu_outputs[@]}" -eq 0 ] || [ "${#gpu_outputs[@]}" -eq 0 ]; then
-    echo "compare-ww3-gpu: a run produced no NetCDF results" >&2
-    exit 1
-  fi
-  local status=0 file name
-  for file in "${cpu_outputs[@]}"; do
-    name="${file##*/}"
-    echo "CPU vs CUDA: $name"
-    if [ ! -f "$gpu/$name" ]; then
-      echo "  missing in CUDA results"
-      status=1
-    elif cmp -s "$file" "$gpu/$name"; then
-      echo "  byte-identical"
-    elif ! "$nccmp" "$file" "$gpu/$name" "$tolerances"; then
-      status=1
-    fi
-  done
-  for file in "${gpu_outputs[@]}"; do
-    name="${file##*/}"
-    if [ ! -f "$cpu/$name" ]; then
-      echo "$name is missing in CPU results"
-      status=1
-    fi
-  done
-  if [ "$gpu_status" -ne 0 ]; then exit "$gpu_status"; fi
-  exit "$status"
+  compare_outputs "$cpu" "$gpu" "$nccmp" "$tolerances" "$config_asymmetric"
 }
 
 run_self_test() {
@@ -279,9 +332,45 @@ run_self_test() {
   t="$(mktemp -d)"
   # shellcheck disable=SC2064
   trap "rm -rf '$t'" EXIT
-  mkdir -p "$t/tmp" "$t/case"
+  mkdir -p "$t/tmp" "$t/case" "$t/cpu-results" "$t/cuda-results"
   : > "$t/case/ww3_grid.nml"
   : > "$t/case/ww3_shel.nml"
+
+  local fake_nccmp="$t/nccmp-tol"
+  cat > "$fake_nccmp" <<'EOF'
+#!/usr/bin/env bash
+echo "synthetic nccmp-tol diagnostic"
+exit "${WW3GPU_SELFTEST_NCCMP_STATUS:-0}"
+EOF
+  chmod +x "$fake_nccmp"
+
+  local rc out
+  rc=0
+  out="$(compare_outputs "$t/cpu-results" "$t/cuda-results" "$fake_nccmp" synthetic-tolerances.txt 0)" || rc=$?
+  [ "$rc" -eq 1 ] && grep -q 'Result classification: missing' <<<"$out"
+
+  printf 'same bytes\n' > "$t/cpu-results/ww3.field.nc"
+  cp "$t/cpu-results/ww3.field.nc" "$t/cuda-results/ww3.field.nc"
+  rc=0
+  out="$(compare_outputs "$t/cpu-results" "$t/cuda-results" "$fake_nccmp" synthetic-tolerances.txt 0)" || rc=$?
+  [ "$rc" -eq 0 ] && grep -q 'Result classification: identical' <<<"$out"
+
+  printf 'different bytes\n' > "$t/cuda-results/ww3.field.nc"
+  rc=0
+  out="$(WW3GPU_SELFTEST_NCCMP_STATUS=0 compare_outputs "$t/cpu-results" "$t/cuda-results" "$fake_nccmp" synthetic-tolerances.txt 0)" || rc=$?
+  [ "$rc" -eq 1 ] && grep -q 'Result classification: differing' <<<"$out"
+  grep -q 'nccmp-tol=pass (diagnostic only)' <<<"$out"
+
+  printf 'second file\n' > "$t/cuda-results/ww3.grd.nc"
+  rc=0
+  out="$(compare_outputs "$t/cpu-results" "$t/cuda-results" "$fake_nccmp" synthetic-tolerances.txt 0)" || rc=$?
+  [ "$rc" -eq 1 ] && grep -q 'Result classification: asymmetric' <<<"$out"
+
+  rm -f "$t/cuda-results/ww3.grd.nc"
+  cp "$t/cpu-results/ww3.field.nc" "$t/cuda-results/ww3.field.nc"
+  rc=0
+  out="$(compare_outputs "$t/cpu-results" "$t/cuda-results" "$fake_nccmp" synthetic-tolerances.txt 1)" || rc=$?
+  [ "$rc" -eq 1 ] && grep -q 'Result classification: asymmetric' <<<"$out"
 
   local fake_runner="$t/fake-runner.sh"
   local call_log="$t/calls.log"
@@ -300,7 +389,6 @@ fi
 EOF
   chmod +x "$fake_runner"
 
-  local rc out
   invoke_fake() {
     : > "$call_log"
     rc=0
@@ -334,6 +422,9 @@ EOF
   [ "$line2" = "switch=switch_lab_ompg ranks=<unset> args=--ww3-gpu smoke --gpu --kokkos resident --build-only" ]
   grep -q 'CPU build log:' <<<"$out"
   grep -q 'CUDA build log:' <<<"$out"
+  grep -q 'Result classification: build-only' <<<"$out"
+  grep -q 'parts=resident' <<<"$out"
+  grep -q 'mode=ww3-gpu switch=switch_lab_ompg ranks=none omp=default' <<<"$out"
   if grep -q 'Elapsed' <<<"$out"; then exit 1; fi
 
   # 2. OpenMP recipe defaults: omits WW3GPU_MPI_RANKS on both sides.
@@ -374,6 +465,7 @@ EOF
   line2="$(sed -n '2p' "$call_log")"
   [ "$line1" = "switch=switch_lab_mpi ranks=4 args=--ww3-gpu smoke --cpu --kokkos resident --build-only" ]
   [ "$line2" = "switch=switch_lab_ompg ranks=<unset> args=--ww3-gpu smoke --gpu --kokkos resident --build-only" ]
+  grep -q 'Configuration classification: asymmetric' <<<"$out"
 
   # 6. Rejected mixed configurations fail with 64 before either child starts.
   invoke_fake WW3GPU_CPU_SWITCH=switch_lab_mpi WW3GPU_GPU_SWITCH=switch_lab_ompg WW3GPU_MPI_RANKS=2 -- smoke --build-only
@@ -402,11 +494,13 @@ EOF
   # 8. Early child failure: CPU failure stops before CUDA starts; GPU failure returns failure.
   invoke_fake WW3GPU_SELFTEST_FAIL_ON=--cpu WW3GPU_SELFTEST_FAIL_CODE=13 -- smoke --build-only
   [ "$rc" -eq 13 ]
+  grep -q 'Result classification: child-failure' <<<"$out"
   count="$(wc -l < "$call_log")"
   [ "$count" -eq 1 ]
 
   invoke_fake WW3GPU_SELFTEST_FAIL_ON=--gpu WW3GPU_SELFTEST_FAIL_CODE=17 -- smoke --build-only
   [ "$rc" -eq 17 ]
+  grep -q 'Result classification: child-failure' <<<"$out"
   count="$(wc -l < "$call_log")"
   [ "$count" -eq 2 ]
 
