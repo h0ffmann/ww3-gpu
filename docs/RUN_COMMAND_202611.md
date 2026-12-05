@@ -104,6 +104,44 @@ initialization; give each rank a `CUDA_VISIBLE_DEVICES` entry or a
 OpenMP pool of each rank is capped at the hardware threads divided by the
 node-local rank count; set `OMP_NUM_THREADS` to choose the count yourself.
 
+## CPU and CUDA regtest matrix configuration
+
+`just ww3-gpu-matrix` and `just ww3-gpu-matrix-cuda` accept the same matrix
+configuration: choose `serial`, `omp`, `mpi`, or `all` as the selection;
+`WW3GPU_ROUTINES` selects routines; `WW3GPU_KOKKOS` selects a preset;
+`WW3GPU_SWITCH_WORDS` filters switches; and `WW3GPU_LAB_SWITCH=ON` applies
+the lab switch overlay. Both recipes pass `WW3GPU_MPI_RANKS`,
+`WW3GPU_OMP_THREADS`, and `WW3GPU_OMP_NESTED` to CMake. Commas and spaces in
+the switch-word list are normalized to semicolons. The CUDA recipe sets
+`WW3GPU_BACKEND=cuda`, uses a CUDA-specific build directory, and keeps the
+supervised GPU confirmation guard (v, `justfile` and `regtests/CMakeLists.txt`
+checked 2026-12-05).
+
+These commands configure and list matrix entries for each backend with the
+same filters. `ctest -N` does not execute a WW3 entry or access a GPU (v,
+`regtests/CMakeLists.txt` and `justfile`, checked 2026-12-05). A CUDA matrix
+run still requires GPU supervision:
+
+```bash
+args=(-DWW3GPU_SELECTION=mpi -DWW3GPU_ROUTINES=SPR4 -DWW3GPU_KOKKOS=resident
+  '-DWW3GPU_SWITCH_WORDS=ST4;NL1;PR3;UQ;SHRD;!PDLIB;!MGP;!MGG'
+  -DWW3GPU_LAB_SWITCH=ON -DWW3GPU_MPI_RANKS=2 -DWW3GPU_OMP_THREADS=4
+  -DWW3GPU_OMP_NESTED=ON)
+nix develop picasso/labs/pratico#ww3 --command cmake -S regtests \
+  -B build/matrix-openmp-list -DWW3GPU_BACKEND=openmp "${args[@]}"
+nix develop picasso/labs/pratico#ww3 --command ctest \
+  --test-dir build/matrix-openmp-list -N -L entry -FA '.*'
+nix develop picasso/labs/pratico#cuda --command cmake -S regtests \
+  -B build/matrix-cuda-list -DWW3GPU_BACKEND=cuda "${args[@]}"
+nix develop picasso/labs/pratico#cuda --command ctest \
+  --test-dir build/matrix-cuda-list -N -L entry -FA '.*'
+```
+
+The matrix selftest configures synthetic MPI and OpenMP entries for the CPU
+and CUDA backends in separate build directories, then compares normalized
+CTest entry lists. It runs no entries (v, `regtests/cmake/selftest.cmake`,
+checked 2026-12-05). Run it with `just ww3-gpu-matrix-selftest`.
+
 ## MPI validation handoff (2026-12-05)
 
 The owner validation session starts from one recorded root commit and WW3

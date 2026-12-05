@@ -162,9 +162,9 @@ ww3-gpu-matrix jobs="8" selection="serial" *ctest_args="":
 
 # WW3's regtest matrix with the Kokkos runs on Kokkos' CUDA backend (WFIP-0003, WW3GPU_BACKEND=cuda):
 # per entry, the Fortran and the CUDA Kokkos of one executable built with nvcc_wrapper, test.comp
-# and nccmp-tol, in build/ww3-gpu-matrix-cuda-<selection>. It runs on the GPU, so it asks the
-# supervising human for "yes" first (scripts/gpu_supervised.sh, AGENTS.md). WW3GPU_ROUTINES as
-# ww3-gpu-matrix (SNL1 by default); jobs share the one GPU.
+# and nccmp-tol, in a CUDA-specific build directory. It runs on the GPU, so it asks the
+# supervising human for "yes" first (scripts/gpu_supervised.sh, AGENTS.md). It accepts the same
+# selection, routine, preset, switch-word and lab-switch filters as ww3-gpu-matrix; jobs share the one GPU.
 ww3-gpu-matrix-cuda jobs="2" selection="serial" *ctest_args="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -176,12 +176,17 @@ ww3-gpu-matrix-cuda jobs="2" selection="serial" *ctest_args="":
     t=$(( $(nproc --all) / jobs )); t=${WW3GPU_OMP_THREADS:-$(( t > 0 ? t : 1 ))}
     data=$(nix build --no-link --print-out-paths "{{pratico}}#ww3-regtest-data")
     routines="${WW3GPU_ROUTINES:-SNL1}"; routines="${routines//[ ,]/;}"
+    kk="${WW3GPU_KOKKOS:-}" words="${WW3GPU_SWITCH_WORDS:-}"; words="${words//[ ,]/;}"
+    lab="${WW3GPU_LAB_SWITCH:-OFF}"
     b="{{ww3gpu_build}}cuda-$sel"; [ "$routines" = SNL1 ] || b="$b-${routines//;/-}"
+    [ -z "$kk" ] || b="{{ww3gpu_build}}cuda-$sel-kokkos-${kk//,/-}"
+    [ "$lab" = OFF ] || b="$b-lab"
     cuda=(nix develop "{{pratico}}#cuda" --command)
     "${cuda[@]}" cmake -S regtests -B "$b" -DWW3GPU_BACKEND=cuda -DWW3GPU_SELECTION="$sel" \
       -DWW3GPU_OMP_THREADS="$t" -DWW3GPU_MPI_RANKS="${WW3GPU_MPI_RANKS:-4}" -DWW3GPU_DATA="$data" \
-      -DWW3GPU_ROUTINES="$routines" -DWW3GPU_OMP_NESTED="${WW3GPU_OMP_NESTED:-OFF}" >/dev/null
-    WW3GPU_COMMAND="${WW3GPU_ROUTINES:+WW3GPU_ROUTINES=$WW3GPU_ROUTINES }just ww3-gpu-matrix-cuda $jobs $sel" \
+      -DWW3GPU_ROUTINES="$routines" -DWW3GPU_KOKKOS="$kk" -DWW3GPU_SWITCH_WORDS="$words" \
+      -DWW3GPU_LAB_SWITCH="$lab" -DWW3GPU_OMP_NESTED="${WW3GPU_OMP_NESTED:-OFF}" >/dev/null
+    WW3GPU_COMMAND="${WW3GPU_ROUTINES:+WW3GPU_ROUTINES=$WW3GPU_ROUTINES }${kk:+WW3GPU_KOKKOS=$kk }${WW3GPU_SWITCH_WORDS:+WW3GPU_SWITCH_WORDS=$WW3GPU_SWITCH_WORDS }${WW3GPU_LAB_SWITCH:+WW3GPU_LAB_SWITCH=$WW3GPU_LAB_SWITCH }${WW3GPU_OMP_THREADS:+WW3GPU_OMP_THREADS=$WW3GPU_OMP_THREADS }${WW3GPU_OMP_NESTED:+WW3GPU_OMP_NESTED=$WW3GPU_OMP_NESTED }just ww3-gpu-matrix-cuda $jobs $sel" \
       WW3GPU_GPU_CONFIRMED=1 "${cuda[@]}" ctest --test-dir "$b" -j "$jobs" --output-on-failure "${rest[@]}"
 
 # The entries of a selection, as CTest test names (NNN:<test>:<switch>), without running them.

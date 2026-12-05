@@ -509,6 +509,69 @@ file(READ "${sww3}/regtests/case_keep/input/switch_KEEP" src_keep_after)
 file(READ "${sww3}/regtests/case_drop/input/switch_DROP" src_drop_after)
 expect("${src_keep_after}|${src_drop_after}" "${sw_keep}|${sw_drop}" "stage.cmake: fixture switch files unchanged")
 
+# --- CPU/CUDA configuration contract: same options select the same synthetic CTest entries --
+# These two source templates exercise MPI and OpenMP filters. Configure separately for each
+# backend, then compare only normalized entry test names; the distinct build directories ensure
+# the CMake caches cannot overwrite each other. No test entry is run.
+set(matrix_ww3 "${t}/matrix_ww3")
+file(MAKE_DIRECTORY
+  "${matrix_ww3}/regtests/bin"
+  "${matrix_ww3}/model/src"
+  "${matrix_ww3}/model/bin"
+  "${matrix_ww3}/regtests/case_mpi/input"
+  "${matrix_ww3}/regtests/case_omp/input")
+file(WRITE "${matrix_ww3}/model/src/w3kokkosmd.F90" "! synthetic matrix fixture\n")
+file(WRITE "${matrix_ww3}/model/bin/ww3_from_ftp.sh" "ww3ver=7.14\n")
+file(WRITE "${matrix_ww3}/regtests/case_mpi/input/switch_SYN_MPI" "F90 DIST MPI ST4 NL1 PR3 UQ SHRD\n")
+file(WRITE "${matrix_ww3}/regtests/case_omp/input/switch_SYN_OMP" "F90 OMPG ST4 NL1 PR3 UQ SHRD\n")
+file(WRITE "${matrix_ww3}/regtests/bin/matrix.base" [=[
+    echo "$rtst -s SYN_MPI -p $mpi -n $np $ww3 case_mpi" >> matrix.body
+    echo "$rtst -s SYN_OMP -f -O -n $np $ww3 case_omp" >> matrix.body
+]=])
+
+function(matrix_contract_list out backend)
+  set(build "${t}/matrix_contract_${backend}")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_LIST_DIR}/.." -B "${build}"
+      "-DWW3GPU_WW3=${matrix_ww3}"
+      -DWW3GPU_SELECTION=all
+      -DWW3GPU_BACKEND=${backend}
+      -DWW3GPU_ROUTINES=SPR4
+      -DWW3GPU_KOKKOS=resident
+      "-DWW3GPU_SWITCH_WORDS=ST4;NL1;PR3;UQ;SHRD;!PDLIB;!MGP;!MGG"
+      -DWW3GPU_LAB_SWITCH=ON
+      -DWW3GPU_MPI_RANKS=2
+      -DWW3GPU_OMP_THREADS=3
+      -DWW3GPU_OMP_NESTED=ON
+    RESULT_VARIABLE rc OUTPUT_VARIABLE cout ERROR_VARIABLE cerr)
+  if(NOT rc EQUAL 0)
+    fail("matrix contract configure (${backend}) failed: ${cout}${cerr}")
+  endif()
+  execute_process(
+    COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${build}" -N -L entry -FA ".*"
+    RESULT_VARIABLE rc OUTPUT_VARIABLE listing ERROR_VARIABLE err)
+  if(NOT rc EQUAL 0)
+    fail("matrix contract CTest list (${backend}) failed: ${listing}${err}")
+  endif()
+  string(REGEX MATCHALL "Test #[0-9]+: [^\n]+" rows "${listing}")
+  set(names "")
+  foreach(row IN LISTS rows)
+    string(REGEX REPLACE "^Test #[0-9]+: " "" name "${row}")
+    list(APPEND names "${name}")
+  endforeach()
+  set(${out} "${names}" PARENT_SCOPE)
+endfunction()
+
+matrix_contract_list(openmp_entries openmp)
+matrix_contract_list(cuda_entries cuda)
+expect("${openmp_entries}" "001:case_mpi:SYN_MPI;002:case_omp:SYN_OMP"
+  "matrix contract: synthetic filter selects one MPI and one OpenMP entry")
+expect("${cuda_entries}" "${openmp_entries}"
+  "matrix contract: normalized CPU and CUDA CTest lists match")
+if(NOT IS_DIRECTORY "${t}/matrix_contract_openmp" OR NOT IS_DIRECTORY "${t}/matrix_contract_cuda")
+  fail("matrix contract: CPU and CUDA configuration directories must be distinct")
+endif()
+
 # --- the pin -------------------------------------------------------------------------------
 get_filename_component(ww3 "${CMAKE_CURRENT_LIST_DIR}/../../WW3" ABSOLUTE)
 if(EXISTS "${ww3}/regtests/bin/matrix.base")
