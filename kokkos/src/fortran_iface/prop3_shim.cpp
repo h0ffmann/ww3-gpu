@@ -581,7 +581,9 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
     ww::timers::Region t_k("xyp3.kernel", fence);
     if (team != kXyp3PerItem) {
       // One team per component: W3GATH's two loops and W3XYP3's split over the team's threads.
-      using Policy = Kokkos::TeamPolicy<E, Kokkos::Schedule<Kokkos::Dynamic>>;
+      // Each league item owns one independent spectral component. Static league scheduling avoids
+      // the dynamic work-stealing queue without changing any component's kernel body.
+      using Policy = Kokkos::TeamPolicy<E, Kokkos::Schedule<Kokkos::Static>>;
       using Member = typename Policy::member_type;
       const auto body = KOKKOS_LAMBDA(const Member& t) {
         const int i = t.league_rank();
