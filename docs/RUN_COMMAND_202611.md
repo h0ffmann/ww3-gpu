@@ -282,20 +282,42 @@ has yet to be checked in a supervised WW3 run.
 
 ## Compare Kokkos CPU and CUDA
 
-`just compare-ww3-gpu` runs the smoke case on both backends with the same
-Kokkos parts. It prints both `ww3_shel` times and compares their NetCDF
-outputs with the repository tolerances. Both output directories and logs
-stay in the comparison directory printed by the command.
+`just compare-ww3-gpu` runs one case on both backends with the same Kokkos
+parts, prints both `ww3_shel` times, and compares their NetCDF outputs with
+the repository tolerances. Both output directories and logs stay in the
+comparison directory printed by the command. `just compare-ww3-gpu-omp` selects
+`switch_lab_ompg` on both sides, and `just compare-ww3-gpu-mpi` selects
+`switch_lab_mpi` with 4 CPU ranks and 1 CUDA rank by default.
 
 ```bash
-just compare-ww3-gpu                        # smoke case
-just compare-ww3-gpu full                   # longer bundled forecast
-just compare-ww3-gpu --case /path/to/case   # snapshot one local input directory
+just compare-ww3-gpu                             # smoke case (switch_lab_ompg)
+just compare-ww3-gpu-omp full                    # OpenMP CPU vs CUDA on full
+just compare-ww3-gpu-mpi full --build-only       # compile both MPI backends without running
+just compare-ww3-gpu --case /path/to/case        # snapshot one local input directory
+just compare-ww3-gpu --case /path/to/case --build-only
 ```
+
+Rank forwarding depends on each side's switch:
+
+- A shared-memory switch (such as `switch_lab_ompg` or `switch_lab_shrd`) omits
+  `WW3GPU_MPI_RANKS` from the child when no rank count is requested for that
+  side, and exits with status 64 before either child starts if a rank override
+  applies to it.
+- An MPI switch uses the side-specific rank (`WW3GPU_CPU_MPI_RANKS` or
+  `WW3GPU_GPU_MPI_RANKS`), then the common rank (`WW3GPU_MPI_RANKS`), then `1`.
+- In `just compare-ww3-gpu-mpi`, an explicit `WW3GPU_MPI_RANKS` overrides the
+  recipe defaults of 4 CPU ranks and 1 CUDA rank; side-specific variables
+  override `WW3GPU_MPI_RANKS`.
+
+Pass `--build-only` with a named case or with `--case DIR` to forward
+`--build-only` to both children. Build-only stops after the child builds,
+prints the build log paths, returns a failure if either child fails, and skips
+timings, output comparison, and the GPU device and terminal confirmation checks
+required for actual runs.
 
 The default parts preset is `resident`. Set `WW3GPU_COMPARE_PARTS` to use
 the same alternative on both backends. Put any local forcing files in the
-case directory before calling the command. The CUDA run requires terminal
+case directory before calling the command. An actual CUDA run requires terminal
 confirmation. ⚠ Runtime comparison on CUDA is pending.
 
 ## MPI CPU and CUDA readiness
