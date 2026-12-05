@@ -106,6 +106,7 @@ Date, author, issue/PR/WFIP.
 | 2026-12-04 | [Verification of CPU thread division among local MPI ranks](2026-12-04-verify-cpu-threads-mpi.md) | #299 |
 | 2026-12-05 | [MPI CPU and CUDA validation handoff](2026-12-05-mpi-validation-handoff.md) | #331 |
 | 2026-12-04 | [Static check of `WW_KOKKOS_XYP3_DEVICE_MPI` visibility across both halves of a pair](2026-12-04-check-cuda-aware-flag.md) | #305 |
+| 2026-12-05 | [XYP3 device MPI opt-in: current runner trace and synthetic rank check](2026-12-05-xyp3-device-mpi-runner.md) | #337 |
 | 2026-12-04 | [Verify coastal forcing inputs before MPI validation assignment](2026-12-04-verify-coastal-forcing-inputs.md) | #306, #281 |
 | 2026-12-04 | [Build-only MPI sweep driver and initial CPU evidence](2026-12-04-mpi-build-only-sweep.md) | #335 |
 | 2026-12-05 | [MPI CPU and CUDA build-only sweeps completed: all switch variants linked](2026-12-04-mpi-build-only-sweep.md#completion-update-2026-12-05) | #335 |
@@ -113,3 +114,6 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [MPI case coverage manifest](2026-12-05-mpi-coverage-manifest.md) | #339 |
 | 2026-12-05 | [CUDA architecture preset outcomes](2026-12-05-cuda-architecture-presets.md) | #341, MPI-48 |
 | 2026-12-05 | [Structured MPI CPU and CUDA executable build evidence](2026-12-05-structured-mpi-executables.md) | #277 |
+| 2026-12-05 | [CUDA W3SRCE team-size tuning hook and device libm sweep](2026-12-05-cuda-srce-team-size.md) | #347, #350 |
+| 2026-12-05 | [MPI matrix summary metadata](2026-12-05-mpi-summary-metadata.md) | #330, MPI-42 |
+| 2026-12-05 | [Current interpretation of matrix execution evidence](2026-12-05-current-kokkos-execution-evidence.md) | #295, #334 |

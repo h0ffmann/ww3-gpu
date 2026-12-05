@@ -23,3 +23,13 @@ Each explicit Kokkos-parts run now reports per-part execution evidence in `summa
 ## Update (2026-12-05)
 
 Review of the pinned W3INIT parts-banner contract found that a missing banner cannot establish per-part build status: W3KOKKOS_REPORT emits its inventory after setup, and only a present inventory lists the build's available parts as K/F (v, `WW3/model/src/w3initmd.F90:868-871` and `w3kokkosmd.F90:1454-1547`). The parser now reports `built=unknown` when the banner is absent; the existing global executable `built` column remains unchanged. A missing per-part counter in an existing log is zero calls because counter printers report zero, with FLX suppressing zero lines; a missing log remains `count=missing` (v, `kokkos/src/fortran_iface/snl1_shim.cpp:108-110`, `flx_shim.cpp:136-140`). No parity verdict logic changed.
+
+## Update (2026-12-05, counter formats)
+
+The counter parser now recognizes the established formats in the shim exit printers: `W3<R> spectra computed`, `W3FLX<n> points computed`, `W3XYP3 spectra`, `W3KTP3 point calls`, `W3OUTG Kokkos calls`, `W3ULEV Kokkos calls`, `W3SIC4 points`, `W3CPRT Kokkos calls`, `W3<part> calls` for wave-support parts, and `DISTAB calls` (v, inspected the matching `print_counts` routines under `kokkos/src/fortran_iface/`; reproducible search: `rg -n 'computed:|W3.*(calls|spectra|points)|DISTAB calls' kokkos/src/fortran_iface/*shim.cpp`).
+
+`PDLIB`, `IOPE`, `UPDV`, `ST4_TABLES`, and `FLX_TABLES` have no per-part counter format, so an existing log reports `count=unsupported,positive=unknown`. Any other unrecognized format is `count=unreadable,positive=unknown`. A missing K log remains `missing`. When a supported, zero-printing format has no line in an existing log, the count is `missing`; FLX is the known zero-suppressing format, so its absent line means `count=0,positive=no` (v, `flx_shim.cpp:136-140`; other supported `print_counts` statements print their count unconditionally). Synthetic self-test fixtures cover alternate formats, unsupported and unreadable parts, missing expected counters, and FLX's suppressed zero (v, pinned-shell CMake self-test).
+
+## Update (2026-12-05, parser integration)
+
+`run_entry.cmake` now obtains per-part counter lines through `ww3gpu_read_part_counters`, which keeps the recognized counter-label shapes and drops unrelated diagnostics before summing rank counters (v, `regtests/cmake/run_entry.cmake` and `ww3gpu_common.cmake`). The fixture writes alternate XYP3, KTP3, OUTG, and IC4 counter lines plus unrelated lines to a log, then runs the same extraction helper and per-part parser used by the entry; it confirms all alternate formats survive extraction (v, pinned-shell CMake self-test).

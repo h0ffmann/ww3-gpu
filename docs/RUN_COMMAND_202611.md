@@ -68,6 +68,32 @@ built with CUDA initializes Kokkos even for its Fortran reference
 same GPU placement. The pure NOAA build uses the same MPI rank count on
 the CPU. ⚠ A supervised model run and the parity comparison are pending.
 
+For the opt-in XYP3 device-buffer exchange, `WW_KOKKOS_XYP3_DEVICE_MPI=1`
+must be present in every rank's environment. The runner inherits it through
+the MPI launcher in both halves of its pair; only the Kokkos half enters
+`W3KOKKOS_EXCH_INIT`, and only when XYP3 is enabled (`WW3@30cd0999`,
+`model/src/w3kokkos_prop3md.F90:213-220`; exchange selection at
+`model/src/w3kokkos_exchmd.F90:103-117` and
+`model/src/w3kokkos_prop3md.F90:423-471`). The shell accepts only `0` or `1`.
+`1` still requires CUDA buffers and CUDA-aware MPI on every grid rank; the
+Fortran collective rejects mixed or incapable requests. This selects the
+device exchange path only when XYP3 is selected and its setup succeeds. ⚠
+No device transport run is claimed.
+
+To compile the CUDA MPI variant without running WW3, use the build-only form
+below on a CUDA-capable toolchain. It does not require `CUDA_VISIBLE_DEVICES`
+or the supervised-run confirmation (v, `scripts/ww3-gpu.sh`, read
+2026-12-05):
+
+```bash
+WW_KOKKOS_XYP3_DEVICE_MPI=1 WW3GPU_SWITCH=switch_lab_mpi WW3GPU_MPI_RANKS=2 \
+  just run --ww3-gpu full --gpu --kokkos resident --build-only
+```
+
+The synthetic runner self-test verifies that the setting reaches two child
+rank processes; it does not verify MPI's CUDA-aware capability or execute
+the device exchange (v, [issue #337 trace](log/2026-12-05-xyp3-device-mpi-runner.md)).
+
 A launcher that sets no per-rank environment still gets one device per
 node-local rank: `W3INIT` splits `MPI_COMM_WORLD` by shared memory and
 reports the node-local rank to the shim (`ww_kokkos_local_rank`, PATCH.md
@@ -109,17 +135,17 @@ matrix replay remain pending until the owner opens the validation phase
    [MPI case-to-part map](log/2026-12-04-mpi-cases-kokkos-parts.md) and
    [launch-flag map](log/2026-12-04-map-mpi-part-flags.md). The generated
    coverage manifest (`scripts/mpi_case_coverage.py` and
-   `docs/log/2026-12-05-mpi-coverage-manifest.md`) is in
-   [draft PR #351](https://github.com/h0ffmann/ww3-gpu/pull/351), pending
-   integration ⚠. It reports 342 MPI command templates, including 181 with
-   unknown guards (v, `python3 scripts/mpi_case_coverage.py`, report at the
-   PR's commit); these are source-template inventory rows, not runtime matrix
-   selections. Per-part execution evidence is in
-   [PR #349](https://github.com/h0ffmann/ww3-gpu/pull/349), with its report at
-   `docs/log/2026-12-05-mpi-part-execution-evidence.md` (v, draft PR checked
-   2026-12-05). Until those changes
-   are integrated, treat the static map as a candidate list, not proof that a
-   part ran.
+   `docs/log/2026-12-05-mpi-coverage-manifest.md`) merged in
+   [PR #351](https://github.com/h0ffmann/ww3-gpu/pull/351). It reports 342 MPI
+   command templates, including 181 with unknown guards (v, manifest
+   reproduction commands); these are source-template inventory rows, not
+   runtime matrix selections. Per-part execution evidence from
+   [PR #349](https://github.com/h0ffmann/ww3-gpu/pull/349) is now on `main`, with
+   its report at `docs/log/2026-12-05-mpi-part-execution-evidence.md` (v, main
+   history checked 2026-12-05). It records per-part build, selection, banner,
+   and count evidence; runtime entries remain pending the owner validation
+   phase ⚠. The static case map and generated manifest identify candidates and
+   source templates, not proof that runtime matrix entries selected a part.
 3. **Read the memory and transport checks.** The
    [spectrum-write audit](log/2026-12-04-mpi-audit-spectrum-writes.md) and
    [spectrum-read audit](log/2026-12-04-mpi-audit-spectrum-reads.md) identify

@@ -225,17 +225,44 @@ set(_ev_parts "  Kokkos parts (K Kokkos, F Fortran): SRCE=K XYP3=K GATH=F (2 of 
 set(_ev_counts
   "ww_kokkos: W3SRCE spectra computed: 4"
   "ww_kokkos: W3SRCE spectra computed: 6"
-  "ww_kokkos: W3XYP3 spectra computed: 0")
+  "ww_kokkos: W3XYP3 spectra: 0")
 ww3gpu_part_execution(ev "SRCE;XYP3" "${_ev_parts}" "${_ev_counts}")
 expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=10,positive=yes;XYP3:built=yes,selected=yes,banner=yes,count=0,positive=no"
   "part evidence: summed MPI counters and selected no-call routine")
 ww3gpu_part_execution(ev "SRCE" "${_ev_parts}" "${_ev_counts}")
 expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=10,positive=yes" "part evidence: built but unselected excluded")
 ww3gpu_part_execution(ev "SRCE;XYP3" "${_ev_parts}" __MISSING_LOG__)
-expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=missing,positive=missing;XYP3:built=yes,selected=yes,banner=yes,count=missing,positive=missing"
+expect("${ev}" "SRCE:built=yes,selected=yes,banner=yes,count=missing,positive=unknown;XYP3:built=yes,selected=yes,banner=yes,count=missing,positive=unknown"
   "part evidence: missing counters are not zero")
 ww3gpu_part_execution(ev "SRCE" "" "__MISSING_LOG__")
-expect("${ev}" "SRCE:built=unknown,selected=yes,banner=no,count=missing,positive=missing" "part evidence: no banner means build state is unknown")
+expect("${ev}" "SRCE:built=unknown,selected=yes,banner=no,count=missing,positive=unknown" "part evidence: no banner means build state is unknown")
+set(_counter_fixture "${t}/part_counters.log")
+file(WRITE "${_counter_fixture}"
+  "ww_kokkos: W3XYP3 spectra: 8\n"
+  "ww_kokkos: W3KTP3 point calls: 3\n"
+  "ww_kokkos: W3OUTG Kokkos calls: 2\n"
+  "ww_kokkos: W3SIC4 points: 4\n"
+  "ww_kokkos: W3OUTG fields copied back D2H: 9\n"
+  "ww_kokkos: unrelated diagnostic\n")
+ww3gpu_read_part_counters(extracted "${_counter_fixture}")
+expect("${extracted}"
+  "ww_kokkos: W3XYP3 spectra: 8;ww_kokkos: W3KTP3 point calls: 3;ww_kokkos: W3OUTG Kokkos calls: 2;ww_kokkos: W3SIC4 points: 4"
+  "part counter extraction: alternate shapes retained, unrelated lines dropped")
+ww3gpu_part_execution(ev "XYP3;KTP3" "${_ev_parts}" "${extracted}")
+expect("${ev}" "XYP3:built=yes,selected=yes,banner=yes,count=8,positive=yes;KTP3:built=no,selected=yes,banner=no,count=3,positive=yes"
+  "part evidence: alternate counter formats")
+ww3gpu_read_part_counters(extracted "${t}/no-such-counter-log")
+expect("${extracted}" "__MISSING_LOG__" "part counter extraction: missing log")
+ww3gpu_part_execution(ev "OUTG" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+expect("${ev}" "OUTG:built=no,selected=yes,banner=no,count=missing,positive=unknown" "part evidence: expected zero counter line is missing")
+ww3gpu_part_execution(ev "FLX1" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+expect("${ev}" "FLX1:built=no,selected=yes,banner=no,count=0,positive=no" "part evidence: FLX suppresses its zero counter line")
+foreach(part PDLIB IOPE UPDV)
+  ww3gpu_part_execution(ev "${part}" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+  expect("${ev}" "${part}:built=no,selected=yes,banner=no,count=unsupported,positive=unknown" "part evidence: ${part} has no per-part printer")
+endforeach()
+ww3gpu_part_execution(ev "UNKNOWN" "${_ev_parts}" "ww_kokkos: unrelated diagnostic")
+expect("${ev}" "UNKNOWN:built=no,selected=yes,banner=no,count=unreadable,positive=unknown" "part evidence: unrecognized counter format")
 ww3gpu_port_banner_only(banner_only "2c2\n<   Kokkos parts (K Kokkos, F Fortran): SRCE=F\n---\n>   Kokkos parts (K Kokkos, F Fortran): SRCE=K")
 if(NOT banner_only)
   fail("port_banner fixture: banner-only fort difference was not classified")
@@ -339,8 +366,15 @@ foreach(case_spec "openmp;openmp;openmp" "cuda;cuda;cuda" "legacy;;openmp")
     string(APPEND cfg_text "set(WW3GPU_BACKEND \"${cfg_backend}\")\n")
   endif()
   file(WRITE "${cfg}" "${cfg_text}")
+  set(_env_args --unset=WW_KOKKOS_XYP3_DEVICE_MPI --unset=CUDA_VISIBLE_DEVICES --unset=WW_KOKKOS_DEVICE_ID)
+  if(tag STREQUAL "openmp")
+    list(APPEND _env_args "WW_KOKKOS_XYP3_DEVICE_MPI=0")
+  elseif(tag STREQUAL "cuda")
+    list(APPEND _env_args "WW_KOKKOS_XYP3_DEVICE_MPI=1" "CUDA_VISIBLE_DEVICES=0,1" "WW_KOKKOS_DEVICE_ID=0")
+  endif()
   execute_process(
-    COMMAND "${CMAKE_COMMAND}" -DCONFIG=${cfg} -P "${CMAKE_CURRENT_LIST_DIR}/summary.cmake"
+    COMMAND "${CMAKE_COMMAND}" -E env ${_env_args}
+            "${CMAKE_COMMAND}" -DCONFIG=${cfg} -P "${CMAKE_CURRENT_LIST_DIR}/summary.cmake"
     OUTPUT_QUIET ERROR_VARIABLE _serr RESULT_VARIABLE _src)
   if(NOT _src EQUAL 0)
     fail("summary.cmake (${tag}) exited ${_src}:\n${_serr}")
@@ -355,6 +389,24 @@ foreach(case_spec "openmp;openmp;openmp" "cuda;cuda;cuda" "legacy;;openmp")
   string(SUBSTRING "${_raw}" ${_boff} -1 _body_${tag})
   string(REGEX MATCH "(^|\n)# backend: ([^\n]*)" _bm "${_hdr_${tag}}")
   expect("${CMAKE_MATCH_2}" "${want_backend}" "summary.cmake (${tag}) backend header")
+  string(REGEX MATCH "(^|\n)# transport mode \\(WW_KOKKOS_XYP3_DEVICE_MPI\\): ([^\n]*)" _tm "${_hdr_${tag}}")
+  set(_got_transport "${CMAKE_MATCH_2}")
+  if(tag STREQUAL "openmp")
+    set(_want_transport "0")
+  elseif(tag STREQUAL "cuda")
+    set(_want_transport "1")
+  else()
+    set(_want_transport "unset")
+  endif()
+  expect("${_got_transport}" "${_want_transport}" "summary.cmake (${tag}) transport mode")
+  string(REGEX MATCH "(^|\n)# device mapping: ([^\n]*)" _dm "${_hdr_${tag}}")
+  set(_got_devices "${CMAKE_MATCH_2}")
+  if(tag STREQUAL "cuda")
+    set(_want_devices "CUDA_VISIBLE_DEVICES=0,1; WW_KOKKOS_DEVICE_ID=0")
+  else()
+    set(_want_devices "CUDA_VISIBLE_DEVICES=unset; WW_KOKKOS_DEVICE_ID=unset")
+  endif()
+  expect("${_got_devices}" "${_want_devices}" "summary.cmake (${tag}) device mapping")
 endforeach()
 if(_hdr_openmp STREQUAL _hdr_cuda)
   fail("summary.cmake: openmp and cuda headers should differ")
