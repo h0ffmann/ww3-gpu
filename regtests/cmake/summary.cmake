@@ -1,6 +1,6 @@
 # record:summary (FIXTURES_CLEANUP): assemble <build>/summary.tsv from the rows the entries of
-# this run wrote, under a header naming the date, both commits, the machine, the command and the
-# selection; then fail if WW3/ was written (`git -C WW3 status --porcelain` not empty).
+# this run wrote, under a header naming the date, both commits, the machine, the command, the
+# selection and the backend; then fail if WW3/ was written (`git -C WW3 status --porcelain` not empty).
 # Columns: n, test, switch, built, ran, kokkos_log, test_comp (files differing/compared, WW3's
 # test.comp), nccmp_tol (PASS/FAIL/MISSING/n/a, kokkos/tools/nccmp-tol/tolerances.txt), judged
 # variables, wall_s, kokkos_spectra (the spectra the Kokkos routine computed, summed over the
@@ -53,6 +53,11 @@ endif()
 ww3gpu_sel_desc(desc "${WW3GPU_SELECTION}" "${WW3GPU_PHYSICS}" "${WW3GPU_WORDS}")
 list(JOIN WW3GPU_ROUTINES " " routines)
 list(JOIN WW3GPU_FLAGS "," flags)
+if(DEFINED WW3GPU_BACKEND AND NOT WW3GPU_BACKEND STREQUAL "")
+  set(backend "${WW3GPU_BACKEND}")
+else()
+  set(backend "openmp")
+endif()
 
 set(t "# date: ${date}\n")
 string(APPEND t "# ww3-gpu commit: ${rev}\n")
@@ -61,6 +66,7 @@ string(APPEND t "# machine: ${model}, ${nall} hardware threads (nproc --all), ${
 string(APPEND t "# command: ${cmd}\n")
 string(APPEND t "# data: ${WW3GPU_DATA}; SCOTCH_PATH: $ENV{SCOTCH_PATH}; METIS_PATH: $ENV{METIS_PATH}\n")
 string(APPEND t "# selection: ${WW3GPU_SELECTION}, ${desc}; WW3GPU_STRICT=${WW3GPU_STRICT}\n")
+string(APPEND t "# backend: ${backend}\n")
 if(WW3GPU_LAB_SWITCH)
   string(APPEND t "# switch: each entry's source-term words replaced by switches/switch_lab_shrd's (WW3GPU_LAB_SWITCH=ON)\n")
 endif()

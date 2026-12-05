@@ -1,7 +1,8 @@
 # The self-test of the regtest matrix's logic (cmake -P selftest.cmake, `just ww3-gpu-matrix-selftest`),
 # on fixtures: the matrix.base selection (serial, omp, mpi, all), the run_cmake_test argument list
 # and the expansion of $mpi, $np, $nr, $nth and $(( )), has_ounf and opt_of, the row verdict, the
-# nccmp-tol parser, the ftp script's version, URL and cp lines, and the data staging. With WW3/
+# nccmp-tol parser, the summary header backend field, the ftp script's version, URL and cp lines,
+# and the data staging. With WW3/
 # checked out it also asserts the counts at the pin, 99 serial, 50 omp, 161 mpi and 310 in all, and
 # those of the resident preset (WW3GPU_KOKKOS), 7 serial, 0 omp, 0 mpi and 7 in all.
 # Runs nothing of WW3.
@@ -269,6 +270,77 @@ ww3gpu_stage_data(n "${t}/nocache" "${t}/st" a "${ftp}")
 expect("${n}" "-1" "stage_data with the data needed and no cache")
 ww3gpu_stage_data(n "${t}/nocache" "${t}/st" b "${ftp}")
 expect("${n}" "0" "stage_data for a test that needs no data")
+
+# --- summary.cmake: backend header, legacy default, synthetic rows (openmp vs cuda) --------
+file(MAKE_DIRECTORY "${t}/fake_root" "${t}/fake_ww3")
+set(_syn_r1 "1\ta\tK1\tyes\tyes\tyes\t0/9\tPASS\ths,fp\t10\t7\t-\t-s K1\n")
+set(_syn_r2 "2\tb\tK2\tyes\tyes\tyes\t3/9\tPASS\ths,fp\t12\t5\t0/9\t-s K2\n")
+foreach(case_spec "openmp;openmp;openmp" "cuda;cuda;cuda" "legacy;;openmp")
+  list(GET case_spec 0 tag)
+  list(GET case_spec 1 cfg_backend)
+  list(GET case_spec 2 want_backend)
+  set(sout "${t}/sum_${tag}")
+  file(MAKE_DIRECTORY "${sout}/rows")
+  file(WRITE "${sout}/rows/1.tsv" "${_syn_r1}")
+  file(WRITE "${sout}/rows/2.tsv" "${_syn_r2}")
+  set(cfg "${sout}/config.cmake")
+  set(cfg_body
+    "set(WW3GPU_ROOT \"${t}/fake_root\")\n"
+    "set(WW3GPU_WW3 \"${t}/fake_ww3\")\n"
+    "set(WW3GPU_OUT \"${sout}\")\n"
+    "set(WW3GPU_DATA \"${t}/data\")\n"
+    "set(WW3GPU_SELECTION \"mpi\")\n"
+    "set(WW3GPU_PHYSICS \"NL1\")\n"
+    "set(WW3GPU_WORDS \"\")\n"
+    "set(WW3GPU_ROUTINES \"SNL1\")\n"
+    "set(WW3GPU_FLAGS \"\")\n"
+    "set(WW3GPU_KOKKOS \"\")\n"
+    "set(WW3GPU_OMP_THREADS \"2\")\n"
+    "set(WW3GPU_MPI_RANKS \"2\")\n"
+    "set(WW3GPU_OMP_NESTED OFF)\n"
+    "set(WW3GPU_STRICT ON)\n"
+    "set(WW3GPU_LAB_SWITCH OFF)\n")
+  string(CONCAT cfg_text ${cfg_body})
+  if(NOT cfg_backend STREQUAL "")
+    string(APPEND cfg_text "set(WW3GPU_BACKEND \"${cfg_backend}\")\n")
+  endif()
+  file(WRITE "${cfg}" "${cfg_text}")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -DCONFIG=${cfg} -P "${CMAKE_CURRENT_LIST_DIR}/summary.cmake"
+    OUTPUT_QUIET ERROR_VARIABLE _serr RESULT_VARIABLE _src)
+  if(NOT _src EQUAL 0)
+    fail("summary.cmake (${tag}) exited ${_src}:\n${_serr}")
+  endif()
+  file(READ "${sout}/summary.tsv" _raw)
+  string(FIND "${_raw}" "\nn\ttest\t" _sep)
+  if(_sep EQUAL -1)
+    fail("summary.cmake (${tag}) missing TSV column header")
+  endif()
+  string(SUBSTRING "${_raw}" 0 ${_sep} _hdr_${tag})
+  math(EXPR _boff "${_sep} + 1")
+  string(SUBSTRING "${_raw}" ${_boff} -1 _body_${tag})
+  string(REGEX MATCH "(^|\n)# backend: ([^\n]*)" _bm "${_hdr_${tag}}")
+  expect("${CMAKE_MATCH_2}" "${want_backend}" "summary.cmake (${tag}) backend header")
+endforeach()
+if(_hdr_openmp STREQUAL _hdr_cuda)
+  fail("summary.cmake: openmp and cuda headers should differ")
+endif()
+expect("${_body_openmp}" "${_body_cuda}" "summary.cmake: TSV data identical for openmp and cuda")
+expect("${_body_openmp}" "${_body_legacy}" "summary.cmake: TSV data identical for openmp and legacy default")
+foreach(tag openmp cuda)
+  string(FIND "${_body_${tag}}" "\n" _nl)
+  math(EXPR _roff "${_nl} + 1")
+  string(SUBSTRING "${_body_${tag}}" ${_roff} -1 _rtxt)
+  string(STRIP "${_rtxt}" _rtxt)
+  string(REPLACE "\n" ";" _rlist "${_rtxt}")
+  set(_verdicts_${tag} "")
+  foreach(_r IN LISTS _rlist)
+    ww3gpu_row_verdict(_v "${_r}" ON)
+    list(APPEND _verdicts_${tag} "[${_v}]")
+  endforeach()
+endforeach()
+expect("${_verdicts_openmp}" "[];[test.comp: 3/9 files differ (WW3GPU_STRICT)]" "summary.cmake: strict verdicts on synthetic openmp rows")
+expect("${_verdicts_cuda}" "${_verdicts_openmp}" "summary.cmake: strict verdicts identical for openmp and cuda")
 
 # --- the pin -------------------------------------------------------------------------------
 get_filename_component(ww3 "${CMAKE_CURRENT_LIST_DIR}/../../WW3" ABSOLUTE)
