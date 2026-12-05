@@ -41,6 +41,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 #include "iopo_state.hpp"
@@ -136,9 +137,17 @@ inline int w3iope(IopoState& o, const IopeFields& f, const float* a) {
 
   f.cx[0] = 0.0f;  // :1038
   f.cy[0] = 0.0f;  // :1039
+  if (nopts <= 0) return 0;
 
-  std::vector<float> fac1(nk1), fac2(nk1), fac3(nk1), fac4(nk1);  // FAC1..FAC4(NK), :1017-1018
-  float* const fac[4] = {fac1.data(), fac2.data(), fac3.data(), fac4.data()};
+  constexpr size_t kStackNk = 64;
+  float fac_stack[4 * kStackNk];
+  std::vector<float> fac_heap;
+  float* fac_buf = fac_stack;
+  if (nk1 > kStackNk) {
+    fac_heap.resize(4 * nk1);
+    fac_buf = fac_heap.data();
+  }
+  float* const fac[4] = {fac_buf, fac_buf + nk1, fac_buf + 2 * nk1, fac_buf + 3 * nk1};
 
   for (std::int32_t i = 0; i < nopts; ++i) {  // DO I=1, NOPTS (:1043)
     const size_t ip = static_cast<size_t>(i);
@@ -213,11 +222,12 @@ inline int w3iope(IopoState& o, const IopeFields& f, const float* a) {
     }
 
     // SHRD: SP(ITH,IK,J) = A(ITH,IK,IS(J)) (:1211-1217).
-    for (int j = 0; j < 4; ++j)
-      for (size_t ik = 0; ik < nk1; ++ik)
-        for (size_t ith = 0; ith < nth1; ++ith)
-          f.sppnt[ith + nth1 * (ik + nk1 * static_cast<size_t>(j))] =
-              a[ith + nth1 * (ik + nk1 * static_cast<size_t>(is[j]))];
+    const size_t s4 = nth1 * nk1;  // stride of SP's third index
+    if (s4 > 0) {
+      for (int j = 0; j < 4; ++j)
+        std::memcpy(f.sppnt + static_cast<size_t>(j) * s4,
+                    a + static_cast<size_t>(is[j]) * s4, s4 * sizeof(float));
+    }
 
     // FACn(IK) = TPI * SIG(IK) / CG(IK,IS(n)) (:1230-1235); SIG and CG have lower bound 0.
     for (size_t ik = 1; ik <= nk1; ++ik) {
@@ -227,16 +237,25 @@ inline int w3iope(IopoState& o, const IopeFields& f, const float* a) {
     }
 
     // SPCO(ISP,I), ISP = ITH + (IK-1)*NTH (:1237-1248).
-    for (size_t ik = 0; ik < nk1; ++ik)
+    float* const spco_pt = o.spco.data() + nspec_stride * ip;
+    for (size_t ik = 0; ik < nk1; ++ik) {
+      const size_t base = ik * nth1;
+      const float* const sp0 = f.sppnt + base;
+      const float* const sp1 = sp0 + s4;
+      const float* const sp2 = sp0 + 2 * s4;
+      const float* const sp3 = sp0 + 3 * s4;
+      const float f0 = fac[0][ik];
+      const float f1 = fac[1][ik];
+      const float f2 = fac[2][ik];
+      const float f3 = fac[3][ik];
+      float* const dst = spco_pt + base;
       for (size_t ith = 0; ith < nth1; ++ith) {
-        const size_t isp = ith + ik * nth1;
-        const float* sp = f.sppnt + ith + nth1 * ik;
-        const size_t s4 = nth1 * nk1;  // stride of SP's third index
-        float v = rd[0] * sp[0] * fac[0][ik] + rd[1] * sp[s4] * fac[1][ik];
-        v = v + rd[2] * sp[2 * s4] * fac[2][ik];
-        v = v + rd[3] * sp[3 * s4] * fac[3][ik];
-        o.spco[isp + nspec_stride * ip] = v;
+        float v = rd[0] * sp0[ith] * f0 + rd[1] * sp1[ith] * f1;
+        v = v + rd[2] * sp2[ith] * f2;
+        v = v + rd[3] * sp3[ith] * f3;
+        dst[ith] = v;
       }
+    }
   }
   return 0;
 }
