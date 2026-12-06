@@ -139,13 +139,14 @@ medida ⚠. [Comando, revisões e tempos](docs/log/2026-12-06-quarter-degree-run
 
 ### ensemble maior em grade de 0,25°
 
-(v) O caso maior roda três membros independentes de seis horas em uma
-grade de 121 × 21 pontos a 0,25°. Cada membro usa os recursos de CPU
+O caso maior usa cinco membros independentes de seis horas em uma
+grade de 241 × 41 pontos a 0,25°. Cada membro usa os recursos de CPU
 disponíveis. O Fortran NOAA usa threads OpenMP, e o MetOcean 7.14 usa
 processos MPI. A comparação também executa Kokkos residente com OpenMP e CUDA.
+O pré-processamento da grade passou (v). Medição completa pendente ⚠.
 
 ```bash
-just benchmark-quarter-degree --grid 121 21 --members 3 --parallel
+just benchmark-quarter-degree --grid 241 41 --members 5 --parallel
 ```
 
 [Configuração do paralelismo e método de medição](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members) (em inglês).
