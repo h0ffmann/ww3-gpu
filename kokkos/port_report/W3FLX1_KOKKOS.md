@@ -1,6 +1,6 @@
 # W3FLX1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) calls it at `w3srcemd.F90:1308` behind `WW_KOKKOS_FLX1` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) calls it at `w3srcemd.F90:1308` behind `WW_KOKKOS_FLX1` (default off). A targeted strict CUDA replay passed (v).
 
 Friction velocity, roughness length and drag coefficient from the 10 m wind after Wu (1980)
 (switch `FLX1`): `CD = 0.001*(0.8+0.065*U10)`, `Z0 = ZWND*EXP(-0.4/SQRT(CD))`,
@@ -54,4 +54,6 @@ None. No timing without parity (`AGENTS.md`).
 
 ## How it was regtested
 
-Not yet, and nothing was run.
+(v) The [single-part CUDA replay](../../docs/log/2026-12-05-cuda-w3sin1-parity.md) of
+`ww3_ts3:ST1_PR1_OMP` recorded FLX1 execution and zero differing files
+across 20 comparisons. Other switches are pending ⚠.
