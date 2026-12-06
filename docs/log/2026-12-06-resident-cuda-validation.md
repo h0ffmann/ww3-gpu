@@ -163,17 +163,18 @@ rg 'two different operation' \
 `libmpeu.a`, `libmct.a`, `libscrip.a` and `libpsmile.MPI1.a`
 under the pinned CUDA shell. Coupled WW3 replay is pending ⚠.
 
-(v) Entry 064 built both executables. Both logs report
-`unexpected run_cmake_test MPI launcher arguments` before
-`ww3_ounf` tries to open the missing gridded output.
-At WW3 `cd057c92`, `regtests/bin/run_cmake_test:1530–1546` splits
-the requested ranks between WW3 and the toy coupler. The generated
-launcher expects the configured rank count in its first segment.
-With one requested rank, the coupled command passes zero there.
+(v) Entries 064 and 070 built but stopped at the CUDA MPI launcher
+in both paths. Their driver logs show the literal `-n $halfnp`
+because the CTest argument expansion leaves that token unresolved.
+Entry 064 subsequently failed to open the missing gridded output.
+Its coupled runner at WW3 `cd057c92`,
+`regtests/bin/run_cmake_test:1530–1546`, also splits the requested
+ranks between WW3 and the toy coupler. A coupled replay needs a rank
+count that leaves both programs with a rank.
 
 ```bash
 matrix=build/ww3-gpu-matrix-cuda-mpi-resident
-rg -n 'unexpected run_cmake_test|ww3_ounf execution' "$matrix"/logs/64.{F,K}.log
+rg -n 'Running now|unexpected run_cmake_test' "$matrix"/logs/{64,70}.{F,K}.log
 ```
 
 ## Isolated replays of entries 013 and 038
