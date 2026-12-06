@@ -48,7 +48,7 @@ def make_case(case, nx, ny, wind):
     (case / "mask.inp").write_text(("0 " + " ".join(["1"] * (nx - 1)) + "\n") * ny)
 
 
-def build_noaa(output, ref, jobs):
+def build_noaa(output, ref, jobs, switch):
     source = output / "noaa-source"
     run("git", "init", "-q", source)
     run("git", "-C", source, "fetch", "--depth=1", "--", NOAA, ref)
@@ -57,7 +57,7 @@ def build_noaa(output, ref, jobs):
     shell = ("nix", "develop", "./picasso/labs/pratico#ww3", "--command")
     with (output / "noaa-build.log").open("w") as log:
         run(*shell, "cmake", "-S", source, "-B", build,
-            f"-DSWITCH={ROOT / 'switches' / SWITCH}", "-DCMAKE_BUILD_TYPE=Release", stdout=log)
+            f"-DSWITCH={ROOT / 'switches' / switch}", "-DCMAKE_BUILD_TYPE=Release", stdout=log)
         run(*shell, "cmake", "--build", build, "-j", str(jobs),
             "--target", "ww3_grid", "ww3_shel", "ww3_ounf", stdout=log)
 
@@ -100,14 +100,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--noaa-ref", default="refs/heads/develop", help="NOAA branch, tag or commit")
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--threads", type=int,
+                        help="Kokkos host threads and, with --parallel, Fortran workers")
+    parser.add_argument("--parallel", action="store_true",
+                        help="run NOAA with OpenMP and MetOcean with MPI on the available CPUs")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--grid", type=int, nargs=2, metavar=("NX", "NY"), default=(61, 5))
     parser.add_argument("--members", type=int, default=1,
                         help="independent wind members, evenly spaced from 8 to 12 m/s")
     parser.add_argument("--cpu-only", action="store_true")
     args = parser.parse_args()
-    if not (3 <= args.runs <= 99 and args.threads > 0 and args.jobs > 0):
+    threads = args.threads
+    if threads is None:
+        threads = len(os.sched_getaffinity(0)) if args.parallel else 4
+    if not (3 <= args.runs <= 99 and threads > 0 and args.jobs > 0):
         parser.error("use 3–99 runs and positive thread and job counts")
 
     nx, ny = args.grid
@@ -128,9 +134,14 @@ def main():
 
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("WW3GPU_", "WW_KOKKOS_", "KOKKOS_NUM_THREADS"))}
-    env.update(WW3GPU_SWITCH=SWITCH, WW3GPU_PERF_REF_SWITCH=SWITCH,
-               OMP_NUM_THREADS=str(args.threads), OMP_DYNAMIC="FALSE",
+    noaa_switch = "switch_lab_ompg" if args.parallel else SWITCH
+    metocean_switch = "switch_lab_mpi" if args.parallel else SWITCH
+    ranks = threads if args.parallel else 1
+    env.update(WW3GPU_SWITCH=SWITCH, WW3GPU_PERF_REF_SWITCH=metocean_switch,
+               OMP_NUM_THREADS=str(threads), OMP_DYNAMIC="FALSE",
                OMP_PROC_BIND="false", JOBS=str(args.jobs))
+    if args.parallel:
+        env["WW3GPU_PERF_REF_MPI_RANKS"] = str(ranks)
     load_start = os.getloadavg()[0]
     summary = output / "summary.tsv"
     columns = ("build", "source revision", "median s", "runs s")
@@ -149,7 +160,7 @@ def main():
             writer.writerow((case.name, f"{wind:.6f}", *timing_row(name, rev, values)))
             stream.flush()
 
-        noaa_rev, noaa_bin = build_noaa(output, args.noaa_ref, args.jobs)
+        noaa_rev, noaa_bin = build_noaa(output, args.noaa_ref, args.jobs, noaa_switch)
         for case, wind in cases:
             times = noaa_runs(output, case, noaa_bin, args.runs, env)
             record(case, wind, "NOAA Fortran", noaa_rev, times)
@@ -168,7 +179,10 @@ def main():
     with summary.open("w") as stream:
         stream.write(f"# ww3-gpu: {revision(ROOT)}\n")
         stream.write(f"# grid: {nx} x {ny} at 0.25 degrees; six hours; members: {args.members}\n")
-        stream.write(f"# switch: {SWITCH}; Kokkos host threads: {args.threads}\n")
+        noaa_threads = threads if args.parallel else 1
+        stream.write(f"# NOAA: {noaa_switch}, {noaa_threads} threads\n")
+        stream.write(f"# MetOcean: {metocean_switch}, {ranks} ranks\n")
+        stream.write(f"# Kokkos: {SWITCH}, {threads} host threads\n")
         stream.write(f"# 1-minute load before benchmark: {load_start:.2f}\n")
         writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
         writer.writerow(columns)

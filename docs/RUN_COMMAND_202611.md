@@ -448,13 +448,18 @@ outputs. The NOAA and MetOcean timings retain their own source revisions.
 ### Run a larger grid with ensemble members
 
 ```bash
-just benchmark-quarter-degree --grid 81 9 --members 3
+just benchmark-quarter-degree --grid 121 21 --members 3 --parallel
 ```
 
-This run uses 81 × 9 grid points at 0.25° and six simulated hours per member.
-The three members use uniform winds of 8, 10 and 12 m/s. Each runtime starts
-each member independently with the same inputs. The benchmark runs the members
-sequentially and uses the selected repeat count for each member.
+This run uses 121 × 21 grid points at 0.25° and six simulated hours per member.
+The three members use uniform winds of 8, 10 and 12 m/s. Each runtime receives
+the same inputs. Members run sequentially so each can use the available CPUs.
+
+With `--parallel`, NOAA Fortran uses OpenMP with `switch_lab_ompg`.
+MetOcean Fortran uses MPI with `switch_lab_mpi`. The driver assigns one
+NOAA thread, one MetOcean rank and one Kokkos host thread per logical CPU
+available to the process. Pass `--threads N` to set all three counts explicitly.
+Resident CUDA uses one GPU.
 
 `members.tsv` reports the wind speed and individual wall times. In
 `summary.tsv`, the driver sums the member times within each repetition and
