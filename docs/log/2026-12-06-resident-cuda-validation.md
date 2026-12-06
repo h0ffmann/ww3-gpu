@@ -175,3 +175,17 @@ With one requested rank, the coupled command passes zero there.
 matrix=build/ww3-gpu-matrix-cuda-mpi-resident
 rg -n 'unexpected run_cmake_test|ww3_ounf execution' "$matrix"/logs/64.{F,K}.log
 ```
+
+## Isolated replays of entries 013 and 038
+
+(v) At ww3-gpu `712b002` and WW3 `cd057c92`, a separate single-job
+CUDA matrix completed both pairs. Entry 013 matched all 25 files and
+entry 038 matched all 44 files. Both passed the tolerance check. The
+isolated replay trace peaked at 52 °C across 398 samples. These verdicts
+apply to the replay revision.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 1 mpi \
+  -R '^(selection:count$|013:|038:)'
+```
