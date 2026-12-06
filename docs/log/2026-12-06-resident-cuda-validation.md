@@ -209,3 +209,10 @@ matrix=build/ww3-gpu-matrix-cuda-mpi-resident
 cat "$matrix"/logs/{69,71}.test_comp.port.log
 rg 'NaN/fill|nccmp-tol: PASS' "$matrix"/logs/{69,71}.nccmp.log
 ```
+
+(v) Entry 072 repeats this failure on `grdset_d`. The Fortran repeat
+matched all 29 files, and the CUDA path differed in the same two global
+gridded products. Its diagnostic reports 3731, 1063 and 147 missing
+cells for partitions 0, 1 and 2 in each of `phs`, `ptp` and `pdir`.
+The evidence is in `logs/72.test_comp.port.log` and `logs/72.nccmp.log`
+under the MPI matrix build directory.
