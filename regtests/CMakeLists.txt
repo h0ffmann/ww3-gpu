@@ -225,7 +225,8 @@ else()
 endif()
 message(STATUS "ww3-gpu-matrix: ${_count} ${WW3GPU_SELECTION} entries of ${_base} with ${WW3GPU_PHYSICS} ${WW3GPU_WORDS}; ${_what} on ${WW3GPU_BACKEND}")
 
-set(_kbuild "${WW3GPU_ROOT}/kokkos/build/${WW3GPU_BACKEND}-release")
+# Give each matrix directory its own Kokkos build and install.
+set(_kbuild "${CMAKE_CURRENT_BINARY_DIR}/kokkos-${WW3GPU_BACKEND}-release")
 set(_config "${CMAKE_CURRENT_BINARY_DIR}/ww3gpu_config.cmake")
 file(WRITE "${_config}" "# written by ${CMAKE_CURRENT_LIST_FILE}; reconfigure to change\n")
 foreach(kv
