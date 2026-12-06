@@ -1,7 +1,7 @@
 # W3SPR4_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not regtested: waiting for the ST4 checkpoint
-(ADR-0011). Selected by `WW_KOKKOS_SPR4=1`; every flag defaults to 0, so WW3 runs the Fortran.
+**Status:** Ported. Strict comparison passed in the serial OpenMP matrix.
+`WW_KOKKOS_SPR4=1` selects the port. The flag defaults to 0.
 
 ST4 mean spectral parameters (energy, mean frequencies and wavenumber, peak), and the friction velocity through `CALC_USTAR`. Only the non-`W3_FLX5` branch: `ww_st4_init` refuses `W3_FLX5`.
 
@@ -50,12 +50,8 @@ same commit (`AGENTS.md`, "No timing without parity").
 
 ## How it was regtested
 
-Not yet. ST4 is one unit under [ADR-0011](../../docs/ADRs.md#adr-0011):
-its checkpoint runs `just smoke-ww3-gpu`, `just full-ww3-gpu` and `just ww3-gpu-matrix` with
-`WW3GPU_PHYSICS=ST4`, one flag at a time, after the CMake changes of
-[`ST4_KOKKOS_PLAN_202610.md`](../../docs/ST4_KOKKOS_PLAN_202610.md) §10.3 and the `WW3/` pin bump
-to `ww3-gpu/kokkos-st4`. Until then every parity statement above is ⚠. What did run, 2026-10-15
-(v): `just kokkos-test serial-debug` and `openmp-release` (10/10 each; those tests are the intro
-programs' and tools', the port has none, ADR-0010), the `cuda-release` preset compiled (never run),
-and the fork branch `ww3-gpu/kokkos-st4` (`c9a6a0c6`) building and linking `ww3_shel` and
-`ww3_grid` with `KOKKOS`, not run.
+(v) The serial OpenMP selection passed strict comparison on 2026-12-06.
+This routine ran in 44 entries. See the
+[run command and execution counters](../../docs/log/2026-12-06-serial-matrix-and-cuda-resident-batches.md#serial-openmp-routine-counters).
+The [earlier CPU checkpoint](../../docs/log/2026-10-15-st4-checkpoint.md)
+also passed the smoke and full replays with each flag enabled separately.

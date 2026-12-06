@@ -83,3 +83,20 @@ whole serial selection in one invocation to reuse Kokkos setup across cases:
 WW3GPU_KOKKOS=resident WW3GPU_LAB_SWITCH=ON WW3GPU_OMP_THREADS=1 \
   just ww3-gpu-matrix-cuda 1 serial
 ```
+
+## Serial OpenMP routine counters
+
+(v) In the serial OpenMP summary above, SDS4, SIN4 and SPR4 each recorded
+positive execution counters in 44 entries. Every model row reported zero
+differing files. Count the executed entries from the run directory as follows.
+
+```bash
+awk -F '\t' '$1 ~ /^[0-9]+$/ {
+  for (i = 1; i <= split($11, counters, ","); i++) {
+    split(counters[i], part, ":")
+    if (part[1] ~ /^(SDS4|SIN4|SPR4)$/ && part[2] + 0 > 0) count[part[1]]++
+  }
+}
+END { for (part in count) print part, count[part] }' \
+  build/ww3-gpu-matrix-serial-SNL1-SDS4-SIN4-SPR4/summary.tsv
+```

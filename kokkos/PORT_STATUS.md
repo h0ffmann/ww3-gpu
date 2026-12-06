@@ -30,7 +30,7 @@ Profile: full (bench_small, 120 x 80, 9 520 sea points, 12 h), Release -pg, swit
 | 1 | `w3snl1md:w3snl1` | 63.53 | 48.4 | 48.4 | L2 |
 | 2 | `w3src4md:w3sds4` | 30.52 | 23.2 | 71.6 | ported |
 | 3 | `w3src4md:w3sin4` | 16.63 | 12.7 | 84.2 | ported |
-| 4 | `w3srcemd:w3srce` | 7.36 | 5.6 | 89.8 | ported |
+| 4 | `w3srcemd:w3srce` | 7.36 | 5.6 | 89.8 | gpu |
 | 5 | `w3src4md:w3spr4` | 4.10 | 3.1 | 93.0 | ported |
 | 6 | `w3pro3md:w3xyp3` | 3.92 | 3.0 | 95.9 | ported |
 | 7 | `w3uqckmd:w3qck3` | 1.50 | 1.1 | 97.1 | ported |
@@ -47,11 +47,11 @@ Profile: full (bench_small, 120 x 80, 9 520 sea points, 12 h), Release -pg, swit
 |---|---|---|---|---|---|
 | translated | **99.3 %** | 77268 of 263375 (29.34 %) | 344 of 1023 (33.63 %) | 70 of 147 | a Kokkos translation exists in kokkos/src |
 | ported | **99.3 %** | 23995 of 263375 (9.11 %) | 91 of 1023 (8.90 %) | 35 of 147 | WW3 at the WW3/ pin calls the Kokkos code, behind its run-time flag |
-| regtested | **48.6 %** | 3151 of 263375 (1.20 %) | 14 of 1023 (1.37 %) | 7 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
+| regtested | **93.2 %** | 6815 of 263375 (2.59 %) | 18 of 1023 (1.76 %) | 9 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
 
 The port itself: 75119 lines in 380 files, the C++ under kokkos/src (every .cpp and .hpp line).
 
-On a GPU: none yet. The CUDA build links; the RTX 4090 run, `just smoke-ww3-gpu gpu`, is the owner's, supervised.
+On a GPU: `w3srcemd:w3srce`
 <!-- port-score:end -->
 
 SPDX-License-Identifier: MIT
@@ -61,7 +61,7 @@ SPDX-License-Identifier: MIT
 | Routine | WW3 file:lines | Phase | Shim | L1 parity | L2 replay | Serial ms | OpenMP ms | CUDA ms | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | `W3SNL1` + `INSNL1` | `model/src/w3snl1md.F90:115-473`, `:483-786` | 1 (copy-in / kernel / copy-out) | `ww_snl1_init`, `ww_snl1` | **bit-identical** on all three presets, 2026-09-15 (CPU presets re-run 2026-10-14); removed with the tests, 2026-10-14 (see [L1 / L2](#l1--l2)) | **PASS on the CPU** inside WW3 (h0ffmann/WW3 `hoff/kokkos-snl1`): `just smoke-ww3-gpu`, `just full-ww3-gpu`, `just ww3-gpu-matrix` (100 entries): **byte-identical** to the Fortran DIA, 2026-10-15 ([`port_report/W3SNL1_KOKKOS.md`](port_report/W3SNL1_KOKKOS.md)) | [25.88](#where-the-numbers-come-from) | [5.95](#where-the-numbers-come-from) | [0.75](#where-the-numbers-come-from) | 1 000 points/call, end-to-end through the shim. Kernel alone: 24.96 / 5.02 / **0.047** ms. Timed with `-ffp-contract=off`; see below. Level-0 team scratch per point = (NSPECY+NTH) + 8(NSPECX+NTH) + NSPEC floats (`snl1_dia.cpp`): 28 608 B = 27.9 KiB at NK=25/NTH=24 (XFR 1.1, λ 0.25); 52 992 B ≈ 52 KiB at NK=32/NTH=36. When the request exceeds `TeamPolicy::scratch_size_max(0)` (for the Kokkos 5.2 CUDA backend the device's opt-in shared-memory limit minus ~24.6 KB, ≈75 KB on the RTX 4090; on OpenMP less than the 39 248 B that `ww3_ts1`'s NK=36 NTH=24 needs), the kernel falls back to level-1 scratch (2026-10-14, `docs/PORT_ASSESSMENT_202610.md` §3); it throws (→ `WW_KOKKOS_ERR_KERNEL`) only when level 1 is too small too. WW4's default grid (NK=50/NTH=36, XFR 1.07) is one of them on the 4090: see [Level-0 scratch at WW4's default grid](#level-0-scratch-at-ww4s-default-grid). |
-| ST4: `W3SDS4`, `W3SIN4`, `W3SPR4`, `CALC_USTAR`, `INSIN4`, `TABU_*` | `model/src/w3src4md.F90` | 1 | `ww_sds4`, `ww_sin4`, `ww_spr4` (`st4_shim.cpp`), wired at the `WW3/` pin | — | ADR-0011 checkpoint under way: `just smoke-ww3-gpu` and `just full-ww3-gpu` byte-identical to the Fortran with each flag and all together, 2026-10-15 ([`docs/log/2026-10-15-st4-checkpoint.md`](../docs/log/2026-10-15-st4-checkpoint.md)); the regtest matrix is not recorded | — | — | — | No timing: no timing without parity. |
+| ST4: `W3SDS4`, `W3SIN4`, `W3SPR4`, `CALC_USTAR`, `INSIN4`, `TABU_*` | `model/src/w3src4md.F90` | 1 | `ww_sds4`, `ww_sin4`, `ww_spr4` (`st4_shim.cpp`), wired at the `WW3/` pin | — | (v) Strict serial OpenMP replay passed. Each of the three ported ST4 routines ran in 44 entries ([run record](../docs/log/2026-12-06-serial-matrix-and-cuda-resident-batches.md#serial-openmp-routine-counters)). | — | — | — | No timing: no timing without parity. |
 | `W3SRCE` with `W3SLN1`, `W3SBT1`, `W3SDB1` | `model/src/w3srcemd.F90` and callees | 1 | `ww_srce` (`srce_shim.cpp`), on the fork branch `ww3-gpu/kokkos-srce`, not the pin | — | waiting for its checkpoint | — | — | — | |
 | Propagation (`PR3`, `UQ`), `W3WAVE` support, dispersion | `w3pro3md`, `w3uqckmd`, `w3wavemd`, `w3updtmd`, `w3dispmd` | translated | none yet | — | — | — | — | — | Header-only; static parity by object comparison, one fresh review per routine ([`docs/W3WAVE_SUPPORT_KOKKOS_PLAN_202610.md`](../docs/W3WAVE_SUPPORT_KOKKOS_PLAN_202610.md)). |
 | NOAA operational batches A to C: `PDLIB`, `IC4`, `REF1`, `TR1`, `BT4`, `IS1`, `IC1`, partitioning, `NL3` | `w3profsmd_pdlib`, `w3sic4md`, `w3ref1md`, … `w3snl3md` | translated; REF1, IC4 and TR1 wired in covered source branches | `W3SREF` on resident `VA`, `W3SIC4` and `W3STR1` in the resident batch | — | — | — | — | — | Source runtime parity and CUDA execution pending; `PDLIB` and `IG1` REF1 arms remain on Fortran ([`docs/NOAA_OPS_KOKKOS_PLAN_202610.md`](../docs/NOAA_OPS_KOKKOS_PLAN_202610.md), [`port_report/W3SREF_KOKKOS.md`](port_report/W3SREF_KOKKOS.md)). |

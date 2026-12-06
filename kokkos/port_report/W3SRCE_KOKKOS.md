@@ -1,7 +1,6 @@
 # W3SRCE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not regtested: waiting for the checkpoint of the W3SRCE
-unit (ADR-0011), itself after the ST4 checkpoint. Selected by `WW_KOKKOS_SRCE=1`; the flag
+**Status:** Ported. Strict comparison passed for the resident serial CUDA selection. Selected by `WW_KOKKOS_SRCE=1`; the flag
 defaults to 0, so WW3 runs the Fortran. Wired: WW3 at the `WW3/` pin (`513954a6`,
 `ww3-gpu/kokkos-resident`) calls it for every sea point of a time step in one call at
 `w3wavemd.F90:2383-2384` (`W3KOKKOS_SRCE_BATCH`, set-up `w3initmd.F90:825`) behind
@@ -285,7 +284,12 @@ numbers, so they are not a speed-up or slow-down of unit 2 ⚠. A quiet machine 
 
 ## How it was regtested
 
-The resident path: the runs of [Resident spectrum](#resident-spectrum-wfip-0005-units-1-and-2), pair to pair; not the regtest matrix. The batched path: smoke and full, pair to pair, above; not the regtest matrix. Before it: What ran, 2026-10-15 (v): `openmp-release` and `serial-debug` built with no warning, ctest
+(v) The resident CUDA selection passed all seven model entries on 2026-12-06.
+Five entries recorded W3SRCE execution. See the
+[serial CUDA run record](../../docs/log/2026-12-06-st4-cuda-resident-serial.md)
+for the command, source pins and comparator results.
+
+Earlier CPU smoke and full replays are described above. On 2026-10-15 (v), `openmp-release` and `serial-debug` built with no warning, ctest
 10/10 each (the intro programs' and tools' tests; the port has none, ADR-0010); `cuda-release`
 compiled, never run; the fork branch built and linked `ww3_shel` with `KOKKOS`, not run. The
 checkpoint (plan §7) adds `SRCE` to `WW3GPU_ROUTINES` and runs `just smoke-ww3-gpu`,
