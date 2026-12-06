@@ -1,5 +1,33 @@
 # Production readiness of the Kokkos runtime: GFS-Wave operations and an upstream second runtime
 
+## Status on 2026-12-06
+
+**Production and upstream acceptance remain open.** The recorded strict passes
+cover specific configurations of the fork. GFS-Wave operational parity and
+upstream acceptance remain unverified ⚠.
+
+| Area | Verified evidence | Remaining validation |
+|---|---|---|
+| Source terms on CPU | (v) The serial OpenMP selection passed all 104 model entries, with zero differing files across 2,317 comparisons. The logs record positive counters for the ST4 source terms. [Run record](log/2026-12-06-serial-matrix-and-cuda-resident-batches.md#serial-openmp-replay) | Replay the operational source switches on the target mosaic. |
+| Resident CUDA | (v) The serial ST4/NL1 lab selection at ww3-gpu `f31d181` and WW3 `cd057c92` passed all seven entries, with zero differing files across 190 comparisons. [Run record](log/2026-12-06-st4-cuda-resident-serial.md) | Validate the operational switches, scale and output set. |
+| MPI and nested grids | (v) The shared-memory mosaic has passing exchange replays. The MPI build sweep and the single-device MPI preflight are recorded. [Shared-memory replay](log/2026-10-18-u3-regtests-v2.md), [MPI build sweep](log/2026-12-04-mpi-build-only-sweep.md), [CUDA MPI preflight](log/2026-12-06-resident-cuda-validation.md#mpi-fixture-preflight) | Obtain strict runtime verdicts for the operational multi-rank mosaic, including restart and rank-to-device placement. |
+| Compiler and platform | (v) The full OpenMP and CUDA runs matched the same-executable Fortran for raw grid and NetCDF field output on the i9-14900 and RTX 4090. [Timing and parity record](WW3_FULL_MODEL_TIMING_202612.md#output-checks) | Validate the operational compiler, math libraries and target machine. |
+| Upstream integration | (v) The fork provides a selectable runtime and an install-only build. [Integration contract](../kokkos/src/fortran_iface/PATCH.md), [Kokkos build guide](../kokkos/README.md) | Resolve distribution and maintenance of the library under [ADR-0018](ADRs.md#adr-0018) and confirm the upstream acceptance suite. |
+
+(v) On ww3-gpu `bd3d879` and WW3 `cd057c92`, the 5 km Adriatic replay
+reported zero differences across 23 files. The ST1 non-MPI OpenMP mosaic
+reported zero across 27. The execution counters identify the source terms
+that ran in each case. [Replay commands and verdicts](log/2026-12-06-adriatic-st1-openmp-replays.md)
+
+The [port ledger](../kokkos/PORT_STATUS.md) reports coverage against the
+reference profile. That percentage describes the measured case and the
+routines with evidence in the ledger. Read the [MPI validation handoff](RUN_COMMAND_202611.md#mpi-validation-handoff-2026-12-05)
+for the matrix commands and evidence to capture.
+
+## Historical gap assessment, 2026-10-18
+
+The October assessment below retains its original revisions and verdicts.
+
 2026-10-18. Status: **gap list, read against the code, nothing run.** Issue
 [#42](https://github.com/h0ffmann/ww3-gpu/issues/42), the port planner. Every WW3 line below is
 at the fork pin `WW3@80644ba9` (h0ffmann/WW3, `ww3-gpu/kokkos-pnt`; `WW3-noaa/` is pure NOAA WW3

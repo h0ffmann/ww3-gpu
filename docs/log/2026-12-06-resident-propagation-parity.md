@@ -74,3 +74,7 @@ and `W3QCK1`. The total rises from 18 routines and 93.2 % to 22 routines and
 98.6 % of the self time in the committed single-core profile
 (`just profile-case full`). The verdict covers the resident serial lab
 selection. MPI parity and the wavenumber-shift branch remain pending ⚠.
+
+**Update, 6 December 2026 (v).** Merged `main` independently credited four
+ST1 routines in #422. Regenerating the ledger with both sets of evidence
+gives 26 routines and 98.6 % of the profiled self time.

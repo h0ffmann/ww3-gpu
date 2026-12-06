@@ -47,7 +47,7 @@ Profile: full (bench_small, 120 x 80, 9 520 sea points, 12 h), Release -pg, swit
 |---|---|---|---|---|---|
 | translated | **99.3 %** | 77268 of 263375 (29.34 %) | 344 of 1023 (33.63 %) | 70 of 147 | a Kokkos translation exists in kokkos/src |
 | ported | **99.3 %** | 23995 of 263375 (9.11 %) | 91 of 1023 (8.90 %) | 35 of 147 | WW3 at the WW3/ pin calls the Kokkos code, behind its run-time flag |
-| regtested | **98.6 %** | 8871 of 263375 (3.37 %) | 22 of 1023 (2.15 %) | 10 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
+| regtested | **98.6 %** | 9456 of 263375 (3.59 %) | 26 of 1023 (2.54 %) | 12 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
 
 The port itself: 75119 lines in 380 files, the C++ under kokkos/src (every .cpp and .hpp line).
 
@@ -77,6 +77,18 @@ generated [`PORT_TABLE.tsv`](PORT_TABLE.tsv).
 keeps `VA` resident on the device and the copies disappear. Every routine starts
 at phase 1 because phase 1 is what can be validated against the Fortran one call
 at a time.
+
+## Strict OpenMP replays on 2026-12-06
+
+(v) The 5 km Adriatic case (`ww3_tp2.15`, entry 007) reported zero differences
+across 23 files. The NetCDF comparison passed for `dir,dp,fp,hs`. Execution
+counters were positive for SNL1, SDS4, SIN4 and SPR4.
+
+(v) The `mww3_test_05:ST1_PR3_UNO_OMP` replay reported zero differences across
+27 files. The `hs` NetCDF comparison passed. Execution counters were positive
+for FLX1, SPR1, SIN1 and SDS1. See the
+[replay record](../docs/log/2026-12-06-adriatic-st1-openmp-replays.md) for the source
+revisions, command and counters.
 
 ## Where the numbers come from
 

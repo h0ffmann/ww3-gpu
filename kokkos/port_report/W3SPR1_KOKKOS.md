@@ -1,6 +1,6 @@
 # W3SPR1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) calls it at `w3srcemd.F90:1098, :2212` behind `WW_KOKKOS_SPR1` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) calls it at `w3srcemd.F90:1098, :2212` behind `WW_KOKKOS_SPR1` (default off). A targeted strict CUDA replay passed (v).
 
 Mean wave parameters of the WAM-3 source terms (switch `ST1`): the spectral energy
 `EMEAN`, the mean frequency `FMEAN`, the mean wavenumber `WNMEAN` and the largest action
@@ -67,4 +67,6 @@ None. No timing without parity (`AGENTS.md`).
 
 ## How it was regtested
 
-Not yet, and nothing was run.
+(v) The [single-part CUDA replay](../../docs/log/2026-12-05-cuda-w3sin1-parity.md) of
+`ww3_ts3:ST1_PR1_OMP` recorded SPR1 execution and zero differing files
+across 20 comparisons. Other switches are pending ⚠.
