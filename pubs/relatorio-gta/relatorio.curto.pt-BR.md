@@ -80,7 +80,11 @@ produzem com `-O3`. Todo número de velocidade desta fase leva a marca "regtest 
 O ww3-gpu não edita o WW3. O código do WW3 vem de submódulos do git, e o ww3-gpu acrescenta só a
 reescrita em C++ e as ferramentas em volta (v, [`README.pt-BR.md`][readme-pt], "como funciona"):
 
-- `WW3-noaa/` é o WW3 da NOAA no commit `03adda91`, sem mudança. É a referência.
+- `WW3-metocean-7.14/` contém a referência atual do projeto, o
+  [WAVEWATCH III da MetOcean](https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6),
+  tag `7.14.mos-92e2cf6` (v, a tag corresponde ao commit do submódulo).
+- `WW3-noaa/` contém o WW3 da NOAA no commit `03adda91`, sem mudança.
+  É a base do fork usada nas comparações deste relatório.
 - `WW3/` é o fork [h0ffmann/WW3](https://github.com/h0ffmann/WW3) no commit `96892c95`: o WW3 da
   NOAA mais o patch que chama o código novo, atrás da chave de compilação `KOKKOS`. O patch muda 9
   arquivos e acrescenta 7, com 5.902 linhas acrescentadas e nenhuma removida (v,

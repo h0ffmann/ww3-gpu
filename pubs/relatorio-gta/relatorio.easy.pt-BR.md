@@ -110,7 +110,8 @@ em volta (v, [`README.pt-BR.md`][readme-pt], "como funciona").
 
 | Diretório | O que é | Para que serve |
 |---|---|---|
-| `WW3-noaa/` | o WW3 da NOAA, [NOAA-EMC/WW3](https://github.com/NOAA-EMC/WW3) no commit `03adda91`, sem mudança | a referência: o resultado que o projeto precisa reproduzir |
+| `WW3-metocean-7.14/` | [WAVEWATCH III da MetOcean](https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6), tag `7.14.mos-92e2cf6` | referência atual do projeto, compilada por `--ww3` (v, a tag corresponde ao commit do submódulo) |
+| `WW3-noaa/` | o WW3 da NOAA, [NOAA-EMC/WW3](https://github.com/NOAA-EMC/WW3) no commit `03adda91`, sem mudança | base do fork usada nas comparações deste relatório |
 | `WW3/` | o fork [h0ffmann/WW3](https://github.com/h0ffmann/WW3) no commit `96892c95` (branch `ww3-gpu/gfs-srce-be5bdbea`): o WW3 da NOAA mais o patch KOKKOS. O patch muda 9 arquivos e acrescenta 7 módulos em `model/src/`, com 5.902 linhas acrescentadas e nenhuma linha removida | colocar dentro do WW3 a chamada para o código novo |
 | `WW4/` | o fork [h0ffmann/WW4](https://github.com/h0ffmann/WW4), branch `develop`: o WAVEWATCH IV, que a NOAA reescreve em C++ | acompanhar o sucessor do WW3 |
 | `picasso/` | [h0ffmann/picasso](https://github.com/h0ffmann/picasso) ([10.5281/zenodo.23311208](https://doi.org/10.5281/zenodo.23311208)): o conjunto de compiladores fixado com Nix | dar a todas as pessoas as mesmas versões de compilador |
@@ -123,9 +124,11 @@ repositório não edita o WW3, então o fork guarda essa chamada. A chamada fica
 compilação `KOKKOS`. Antes de cada execução, o script `scripts/ww3-gpu.sh` compara o fork com o WW3
 da NOAA. Se o fork muda um arquivo fora do patch, o script termina com o código de saída 3.
 
-### Os três modos de executar
+### Os modos de executar no período do relatório
 
-O script `scripts/ww3-gpu.sh` controla os três modos:
+O script `scripts/ww3-gpu.sh` controlava os três modos abaixo no período
+deste relatório. A [documentação atual do comando](../../docs/RUN_COMMAND_202611.md)
+descreve também o modo de referência `--ww3`.
 
 | Modo | O que executa | Compilado de |
 |---|---|---|
