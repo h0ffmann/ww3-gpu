@@ -15,6 +15,11 @@
 
 </div>
 
+> [!WARNING]
+> **v1.0.0 is planned for mid-January 2027.** Release requires 100% bit-for-bit parity with
+> Fortran for the ported routines across the supported WW3 regtest matrix. Full validation
+> is pending ⚠. See the [current port status](kokkos/PORT_STATUS.md).
+
 > [!IMPORTANT]
 > **Used by the Federal University of Santa Catarina (UFSC).** The operational wave forecast of
 > LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), is the first user of
