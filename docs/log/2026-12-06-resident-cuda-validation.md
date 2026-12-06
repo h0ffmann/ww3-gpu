@@ -57,3 +57,35 @@ differences across 190 file comparisons. The 5 km Adriatic entry (004) records
 
 (v) Across 604 samples in `run-evidence/serial-thermal.csv`, the GPU ranged from
 39 to 48 °C. The thermal stop did not trigger.
+
+## Single-rank MPI result through the four-job handoff
+
+(v) The MPI run used ww3-gpu `5e179e8` and WW3 `cd057c92`. The first
+batch ran one case at a time and passed entries 001 through 011. The
+two-job batch added 18 passing entries. Entry 012, the 5 km Adriatic grid,
+matched all 23 files and processed 137000 spectra through `W3SRCE`.
+
+(v) The two-job batch produced five completed failure verdicts that still
+stand at this revision. Entries 020 and 034 each differed on eight files
+and had missing T01 and T02 primary-swell partition values. Entry 021
+differed on three restart files. Entry 035 differed on 11 files and
+failed the peak-frequency tolerance check. Each Fortran repeat matched
+its original. On entry 032, both paths stopped at the same SCRIP
+integration limit before generating comparable output. A later runtime
+commit passed entry 020 separately. See the
+[partition-output replay](2026-12-06-mpi-partition-output-parity.md).
+
+(v) Entry 013 had a build failure and was selected for a clean retry.
+At the four-job handoff, 29 cases had passed and 48 were selected for
+execution, including the retry. The two-job telemetry peaked at 49 °C.
+The four-job batch keeps one MPI rank per case on GPU 0 and retains
+the 78 °C stop threshold.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 4 mpi \
+  -R '^(selection:count$|013:|03[6-9]:|0[4-7][0-9]:|08[0-2]:)'
+```
+
+The four-job outcome and the full MPI verdict on the later runtime
+revision remain pending ⚠.
