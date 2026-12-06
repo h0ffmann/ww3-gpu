@@ -141,7 +141,7 @@ The comparison also runs resident Kokkos with OpenMP and CUDA.
 Grid preprocessing passed (v). Full timing run pending ⚠.
 
 ```bash
-just benchmark-quarter-degree --grid 241 41 --members 5 --hours 24 --parallel
+just benchmark-quarter-degree-heavy
 ```
 
 [Worker settings and timing method](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members).

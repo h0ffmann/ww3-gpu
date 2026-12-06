@@ -146,7 +146,7 @@ processos MPI. A comparação também executa Kokkos residente com OpenMP e CUDA
 O pré-processamento da grade passou (v). Medição completa pendente ⚠.
 
 ```bash
-just benchmark-quarter-degree --grid 241 41 --members 5 --hours 24 --parallel
+just benchmark-quarter-degree-heavy
 ```
 
 [Configuração do paralelismo e método de medição](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members) (em inglês).

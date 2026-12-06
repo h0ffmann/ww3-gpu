@@ -448,7 +448,7 @@ outputs. The NOAA and MetOcean timings retain their own source revisions.
 ### Run a larger grid with ensemble members
 
 ```bash
-just benchmark-quarter-degree --grid 241 41 --members 5 --hours 24 --parallel
+just benchmark-quarter-degree-heavy
 ```
 
 This run uses 241 × 41 grid points at 0.25° and 24 simulated hours per member.
