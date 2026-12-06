@@ -445,6 +445,28 @@ NetCDF conversion are outside the measured interval. The Kokkos runner checks
 against its same-executable Fortran path and checks repeatability of its
 outputs. The NOAA and MetOcean timings retain their own source revisions.
 
+### Run a larger grid with ensemble members
+
+```bash
+just benchmark-quarter-degree --grid 121 21 --members 3 --parallel
+```
+
+This run uses 121 × 21 grid points at 0.25° and six simulated hours per member.
+The three members use uniform winds of 8, 10 and 12 m/s. Each runtime receives
+the same inputs. Members run sequentially so each can use the available CPUs.
+
+With `--parallel`, NOAA Fortran uses OpenMP with `switch_lab_ompg`.
+MetOcean Fortran uses MPI with `switch_lab_mpi`. The driver assigns one
+NOAA thread, one MetOcean rank and one Kokkos host thread per logical CPU
+available to the process. Open MPI counts hardware threads as slots. Pass
+`--threads N` to set all three counts explicitly.
+Resident CUDA uses one GPU.
+
+`members.tsv` reports the wind speed and individual wall times. In
+`summary.tsv`, the driver sums the member times within each repetition and
+reports the median of those ensemble totals. The totals cover `ww3_shel`
+only. The default command retains one member on the 61 × 5 sample grid.
+
 ### Recorded OpenMP and CUDA regtests
 
 Each row counts WW3 matrix entries for one configuration. The commands and source revisions are in the run records.

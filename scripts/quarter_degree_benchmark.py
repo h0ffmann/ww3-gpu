@@ -29,21 +29,26 @@ def revision(tree):
     ).strip()
 
 
-def make_case(case):
+def make_case(case, nx, ny, wind):
     case.mkdir()
     for namelist in (ROOT / "examples/01-fetch-limited-growth").glob("*.nml"):
         shutil.copy2(namelist, case)
     grid = case / "ww3_grid.nml"
     text = grid.read_text().replace("'CART'", "'SPHE'")
     text = text.replace("FETCH CHANNEL 20KM", "FETCH CHANNEL 0.25 DEG")
-    grid.write_text(re.sub(r"(RECT%S[XY]\s*=\s*)20000\.", r"\g<1>0.25", text))
+    text = re.sub(r"(RECT%S[XY]\s*=\s*)20000\.", r"\g<1>0.25", text)
+    for axis, size in (("X", nx), ("Y", ny)):
+        text = re.sub(rf"(RECT%N{axis}\s*=\s*)\d+", rf"\g<1>{size}", text)
+    grid.write_text(text)
     shel = case / "ww3_shel.nml"
-    shel.write_text(shel.read_text().replace("20200103 000000", "20200101 060000"))
-    (case / "depth.inp").write_text((" ".join(["250"] * 61) + "\n") * 5)
-    (case / "mask.inp").write_text(("0 " + " ".join(["1"] * 60) + "\n") * 5)
+    text = shel.read_text().replace("20200103 000000", "20200101 060000")
+    text = re.sub(r"(HOMOG_INPUT\(1\)%VALUE1\s*=\s*)10\.", rf"\g<1>{wind:.6f}", text)
+    shel.write_text(text)
+    (case / "depth.inp").write_text((" ".join(["250"] * nx) + "\n") * ny)
+    (case / "mask.inp").write_text(("0 " + " ".join(["1"] * (nx - 1)) + "\n") * ny)
 
 
-def noaa_runs(output, case, ref, repeats, jobs, env):
+def build_noaa(output, ref, jobs, switch):
     source = output / "noaa-source"
     run("git", "init", "-q", source)
     run("git", "-C", source, "fetch", "--depth=1", "--", NOAA, ref)
@@ -52,28 +57,32 @@ def noaa_runs(output, case, ref, repeats, jobs, env):
     shell = ("nix", "develop", "./picasso/labs/pratico#ww3", "--command")
     with (output / "noaa-build.log").open("w") as log:
         run(*shell, "cmake", "-S", source, "-B", build,
-            f"-DSWITCH={ROOT / 'switches' / SWITCH}", "-DCMAKE_BUILD_TYPE=Release", stdout=log)
+            f"-DSWITCH={ROOT / 'switches' / switch}", "-DCMAKE_BUILD_TYPE=Release", stdout=log)
         run(*shell, "cmake", "--build", build, "-j", str(jobs),
             "--target", "ww3_grid", "ww3_shel", "ww3_ounf", stdout=log)
 
+    return revision(source), build / "bin"
+
+
+def noaa_runs(output, case, bin_dir, repeats, env):
     times = []
     for repeat in range(1, repeats + 1):
-        work = output / f"noaa-{repeat}"
+        work = output / f"noaa-{case.name}-{repeat}"
         shutil.copytree(case, work)
         with (work / "grid.log").open("w") as log:
-            run(build / "bin/ww3_grid", cwd=work, env=env, stdout=log)
+            run(bin_dir / "ww3_grid", cwd=work, env=env, stdout=log)
         with (work / "shel.log").open("w") as log:
             start = time.perf_counter()
-            run(build / "bin/ww3_shel", cwd=work, env=env, stdout=log)
+            run(bin_dir / "ww3_shel", cwd=work, env=env, stdout=log)
             elapsed = time.perf_counter() - start
         if "End of program" not in (work / "shel.log").read_text():
             raise SystemExit(f"NOAA model did not finish. See {work / 'shel.log'}")
         with (work / "ounf.log").open("w") as log:
-            run(build / "bin/ww3_ounf", cwd=work, env=env, stdout=log)
-        if not filecmp.cmp(output / "noaa-1/out_grd.ww3", work / "out_grd.ww3", shallow=False):
+            run(bin_dir / "ww3_ounf", cwd=work, env=env, stdout=log)
+        if not filecmp.cmp(output / f"noaa-{case.name}-1/out_grd.ww3", work / "out_grd.ww3", shallow=False):
             raise SystemExit(f"NOAA repeat {repeat} produced different grid output")
         times.append(elapsed)
-    return revision(source), times
+    return times
 
 
 def kokkos_runs(output, case, device, repeats, env):
@@ -91,51 +100,99 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--noaa-ref", default="refs/heads/develop", help="NOAA branch, tag or commit")
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--threads", type=int,
+                        help="Kokkos host threads and, with --parallel, Fortran workers")
+    parser.add_argument("--parallel", action="store_true",
+                        help="run NOAA with OpenMP and MetOcean with MPI on the available CPUs")
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--grid", type=int, nargs=2, metavar=("NX", "NY"), default=(61, 5))
+    parser.add_argument("--members", type=int, default=1,
+                        help="independent wind members, evenly spaced from 8 to 12 m/s")
     parser.add_argument("--cpu-only", action="store_true")
     args = parser.parse_args()
-    if not (3 <= args.runs <= 99 and args.threads > 0 and args.jobs > 0):
+    threads = args.threads
+    if threads is None:
+        threads = len(os.sched_getaffinity(0)) if args.parallel else 4
+    if not (3 <= args.runs <= 99 and threads > 0 and args.jobs > 0):
         parser.error("use 3–99 runs and positive thread and job counts")
+
+    nx, ny = args.grid
+    if not (5 <= nx <= 721 and 5 <= ny <= 121 and args.members > 0):
+        parser.error("use 5–721 columns, 5–121 rows and a positive member count")
 
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="quarter-degree-", dir=build))
     print(f"Benchmark output: {output}", flush=True)
-    case = output / "quarter-degree-6h"
-    make_case(case)
+    cases = []
+    for member in range(args.members):
+        wind = 10.0 if args.members == 1 else 8.0 + 4.0 * member / (args.members - 1)
+        suffix = "" if args.members == 1 else f"-{member + 1:03d}"
+        case = output / f"quarter-degree-6h{suffix}"
+        make_case(case, nx, ny, wind)
+        cases.append((case, wind))
 
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("WW3GPU_", "WW_KOKKOS_", "KOKKOS_NUM_THREADS"))}
-    env.update(WW3GPU_SWITCH=SWITCH, WW3GPU_PERF_REF_SWITCH=SWITCH,
-               OMP_NUM_THREADS=str(args.threads), OMP_DYNAMIC="FALSE",
+    noaa_switch = "switch_lab_ompg" if args.parallel else SWITCH
+    metocean_switch = "switch_lab_mpi" if args.parallel else SWITCH
+    ranks = threads if args.parallel else 1
+    env.update(WW3GPU_SWITCH=SWITCH, WW3GPU_PERF_REF_SWITCH=metocean_switch,
+               OMP_NUM_THREADS=str(threads), OMP_DYNAMIC="FALSE",
                OMP_PROC_BIND="false", JOBS=str(args.jobs))
+    if args.parallel:
+        env["WW3GPU_PERF_REF_MPI_RANKS"] = str(ranks)
+        env["WW3GPU_MPI_HWTHREADS"] = "1"
     load_start = os.getloadavg()[0]
     summary = output / "summary.tsv"
-    with summary.open("w") as stream:
-        stream.write(f"# ww3-gpu: {revision(ROOT)}\n")
-        stream.write(f"# switch: {SWITCH}; Kokkos host threads: {args.threads}\n")
-        stream.write(f"# 1-minute load before benchmark: {load_start:.2f}\n")
-        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
-        writer.writerow(("build", "source revision", "median s", "runs s"))
+    columns = ("build", "source revision", "median s", "runs s")
+    series = {}
 
-        def report(name, rev, values):
-            row = (name, rev, f"{statistics.median(values):.3f}",
-                   " ".join(f"{value:.3f}" for value in values))
-            writer.writerow(row)
+    def timing_row(name, rev, values):
+        return (name, rev, f"{statistics.median(values):.3f}",
+                " ".join(f"{value:.3f}" for value in values))
+
+    with (output / "members.tsv").open("w") as stream:
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        writer.writerow(("member", "wind m/s", *columns))
+
+        def record(case, wind, name, rev, values):
+            series.setdefault((name, rev), []).append(values)
+            writer.writerow((case.name, f"{wind:.6f}", *timing_row(name, rev, values)))
             stream.flush()
 
-        noaa_rev, times = noaa_runs(output, case, args.noaa_ref, args.runs, args.jobs, env)
-        report("NOAA Fortran", noaa_rev, times)
-        cpu = kokkos_runs(output, case, "cpu", args.runs, env)
-        report("MetOcean Fortran", cpu["perf_ref_commit"], list(map(float, cpu["ww3_s"].split())))
-        report("Kokkos OpenMP resident", cpu["ww3_commit"], list(map(float, cpu["ww3gpu_s"].split())))
+        noaa_rev, noaa_bin = build_noaa(output, args.noaa_ref, args.jobs, noaa_switch)
+        for case, wind in cases:
+            times = noaa_runs(output, case, noaa_bin, args.runs, env)
+            record(case, wind, "NOAA Fortran", noaa_rev, times)
+        for case, wind in cases:
+            cpu = kokkos_runs(output, case, "cpu", args.runs, env)
+            record(case, wind, "MetOcean Fortran", cpu["perf_ref_commit"],
+                   list(map(float, cpu["ww3_s"].split())))
+            record(case, wind, "Kokkos OpenMP resident", cpu["ww3_commit"],
+                   list(map(float, cpu["ww3gpu_s"].split())))
         if not args.cpu_only:
-            gpu = kokkos_runs(output, case, "gpu", args.runs, env)
-            report("Kokkos CUDA resident", gpu["ww3_commit"], list(map(float, gpu["ww3gpu_s"].split())))
+            for case, wind in cases:
+                gpu = kokkos_runs(output, case, "gpu", args.runs, env)
+                record(case, wind, "Kokkos CUDA resident", gpu["ww3_commit"],
+                       list(map(float, gpu["ww3gpu_s"].split())))
+
+    with summary.open("w") as stream:
+        stream.write(f"# ww3-gpu: {revision(ROOT)}\n")
+        stream.write(f"# grid: {nx} x {ny} at 0.25 degrees; six hours; members: {args.members}\n")
+        noaa_threads = threads if args.parallel else 1
+        stream.write(f"# NOAA: {noaa_switch}, {noaa_threads} threads\n")
+        stream.write(f"# MetOcean: {metocean_switch}, {ranks} ranks\n")
+        stream.write(f"# Kokkos: {SWITCH}, {threads} host threads\n")
+        stream.write(f"# 1-minute load before benchmark: {load_start:.2f}\n")
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        writer.writerow(columns)
+        for (name, rev), results in series.items():
+            totals = [sum(repeat) for repeat in zip(*results, strict=True)]
+            writer.writerow(timing_row(name, rev, totals))
         stream.write(f"# 1-minute load after benchmark: {os.getloadavg()[0]:.2f}\n")
     print(summary.read_text(), end="")
-    print(f"Wall times in {summary} (ww3_shel only).")
+    print(f"Ensemble wall times: {summary}. Per-member times: {output / 'members.tsv'}.")
 
 
 if __name__ == "__main__":
