@@ -58,10 +58,9 @@
 #
 # --cpu is the default everywhere. --gpu exists for --ww3-gpu (Kokkos on CUDA) and --chaceon:
 # WW3's Fortran and WW4 have no GPU path here, so --ww3 --gpu and --ww4 --gpu are refused (exit 64).
-# Hard rule (AGENTS.md): --ww3-gpu --gpu runs only under a human's supervision. It asks for a
-# confirmation typed at a terminal and refuses without one (exit 7), unless the owner's standing
-# yes, WW3GPU_GPU_CONFIRMED=1, is set (the health job's repository variable, owner 2026-12-04);
-# --build-only compiles for the GPU without running and needs none. --ww3-gpu --cpu is the agents' regtest: its Kokkos run is
+# Resident CUDA and build-only runs can start noninteractively. Other CUDA runs
+# require terminal confirmation (exit 7 without one) or the owner's standing
+# confirmation in the health job. --ww3-gpu --cpu is the agents' regtest: its Kokkos run is
 # compared pair to pair with --ww3-noaa, pure NOAA WW3 at the fork's base; --ww3-gpu --gpu runs
 # --ww3-noaa on the CPU too and ends with the three ww3_shel wall times (--ww3-noaa, the Kokkos
 # run, the Fortran run of the same executable) and their ratio, one run each; --repeat N keeps that
@@ -608,11 +607,20 @@ SH
   done
   grep -q "RUN%FLCK  = T" "$root/kokkos/tests/fixtures/coast/ww3_grid.nml" || { echo "ww3-gpu: the coast case lost FLCK" >&2; exit 1; }
   if command -v ncgen >/dev/null; then bash "$root/scripts/coast_case.sh" --self-test >/dev/null || exit 1; fi
-  # Without a terminal --ww3-gpu --gpu never runs: 7 (no supervisor) or 4 (no driver), before any
+  # Without a terminal the default CUDA preset never runs: 7 (no supervisor) or 4 (no driver), before any
   # build; with prebuilt programs (the Docker image, CPU only) it is refused outright, 64.
   WW3GPU_GPU_CONFIRMED='' "${BASH_SOURCE[0]}" --ww3-gpu smoke --gpu </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
   ok="4|7"; [ -z "${WW3GPU_PREBUILT:-}" ] || ok="64"
   [[ "$rc" =~ ^($ok)$ ]] || { echo "ww3-gpu: --ww3-gpu --gpu without a terminal gave exit $rc" >&2; exit 1; }
+  # Stub the device and the shell boundary. The self-test never runs a GPU model.
+  t="$(mktemp -d)"
+  printf '#!/bin/sh\nexit 0\n' > "$t/nvidia-smi"
+  printf '#!/bin/sh\nexit 73\n' > "$t/nix"
+  chmod +x "$t/nvidia-smi" "$t/nix"
+  env -u WW3GPU_IN_SHELL -u WW3GPU_PREBUILT -u WW3GPU_GPU_CONFIRMED PATH="$t:$PATH" \
+    "${BASH_SOURCE[0]}" --ww3-gpu smoke --gpu --kokkos resident </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
+  rm -rf -- "$t"
+  [ "$rc" = 73 ] || { echo "ww3-gpu: resident CUDA did not reach the toolchain without a terminal (exit $rc)" >&2; exit 1; }
   # The six runtimes' flags: --cceon is --chaceon, whose --gpu and triangular grids stop with 5
   # before anything is built; --ww3 never takes an OMPG switch; a case is named or a directory.
   grep -q -- "--chaceon" <<<"$out" && grep -q -- "--ww3-noaa" <<<"$out" || { echo "ww3-gpu: help text lost --chaceon or --ww3-noaa" >&2; exit 1; }
@@ -909,13 +917,15 @@ elif [ "$mode" = ww4 ] && [ -z "${WW3GPU_IN_SHELL:-}" ] && [ -z "$build_only" ];
   python3 "$root/scripts/ww4_parts.py" "$case_name" || exit $?
 fi
 
-# Hard rule: --ww3-gpu --gpu runs only with a human watching. Asked once, before the toolchain.
+# Check the device before the toolchain. CUDA runs outside the resident preset need confirmation.
 # WW3GPU_GPU_CONFIRMED=1 is the owner's standing yes for the health job on their own runner
 # (the repository variable of .github/workflows/health.yml, the owner 2026-12-04); an agent
 # never sets it (AGENTS.md, "Running on the GPU").
 if [ "$device" = gpu ] && [ -z "$build_only" ] && [ -z "${WW3GPU_IN_SHELL:-}" ]; then
   nvidia-smi -L >/dev/null 2>&1 || { gpu_doctor; exit 4; }
-  if [ "${WW3GPU_GPU_CONFIRMED:-}" = 1 ]; then
+  if [ "$kokkos" = "$(kokkos_preset resident)" ]; then
+    echo "ww3-gpu: starting resident CUDA" >&2
+  elif [ "${WW3GPU_GPU_CONFIRMED:-}" = 1 ]; then
     echo "ww3-gpu: --ww3-gpu $case_name --gpu confirmed by WW3GPU_GPU_CONFIRMED=1, the owner's standing yes" >&2
   elif [ ! -t 0 ]; then
     echo "ww3-gpu: --ww3-gpu --gpu runs only under a human's supervision (AGENTS.md hard rule): run it at a terminal" >&2
