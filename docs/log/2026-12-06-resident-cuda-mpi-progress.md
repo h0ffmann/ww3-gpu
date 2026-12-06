@@ -44,3 +44,7 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
 (v) Entries 040 and 041 (`mww3_test_04`, `PR3_UQ_MPI_SCRIP`) passed strict
 comparison with zero differences across 25 files each. Replay them with the
 command above using the filter `-R '^(selection:count$|04[01]:)'`.
+
+(v) Entry 042 (`mww3_test_04`, `PR3_UQ_MPI_SCRIP`) passed strict
+comparison with zero differences across 27 files. Replay it with the
+command above using the filter `-R '^(selection:count$|042:)'`.
