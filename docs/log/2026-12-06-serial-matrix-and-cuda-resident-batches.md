@@ -68,3 +68,18 @@ cuda_resident_batch '004'      # Batch 5
 ```
 
 CUDA resident execution is pending owner supervision ⚠.
+
+## Resident results and full-selection command
+
+(v) The owner ran the batch commands above on the RTX 4090. The CTest output
+records passes for entries 001, 002, 003, 005, 006 and 007. The repeated
+transcript for batch 2 counts once. Entry 004 has no passing verdict in the
+supplied output ⚠.
+
+The resident CUDA matrix now starts without an interactive prompt. Run the
+whole serial selection in one invocation to reuse Kokkos setup across cases:
+
+```bash
+WW3GPU_KOKKOS=resident WW3GPU_LAB_SWITCH=ON WW3GPU_OMP_THREADS=1 \
+  just ww3-gpu-matrix-cuda 1 serial
+```

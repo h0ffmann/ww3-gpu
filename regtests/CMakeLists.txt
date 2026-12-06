@@ -54,7 +54,7 @@
 #   exports (PT-Scotch static, METIS + ParMETIS); ctest runs in that shell.
 #   WW3GPU_BACKEND      the Kokkos backend of every entry's build: openmp (the default, the agents'
 #                     regtest) or cuda (the kokkos/ cuda-release preset, WW3 built with nvcc_wrapper),
-#                     which runs on the GPU and so only under the owner's supervision
+#                     which requires supervision for non-resident selections
 #                     (`just ww3-gpu-matrix-cuda`, AGENTS.md "Running on the GPU")
 #   WW3GPU_OMP_NESTED   export OMP_MAX_ACTIVE_LEVELS=2 for both runs of an entry (default OFF). Kokkos
 #                     5.2.0's OpenMP backend aborts when the shim is called inside W3WAVE's
@@ -65,8 +65,7 @@
 # Tests: setup:kokkos and setup:stage (FIXTURES_SETUP ww3-gpu), NNN:<test>:<switch> per entry
 # (LABELS entry and the selection), record:summary (FIXTURES_CLEANUP ww3-gpu: <build>/summary.tsv),
 # selection:count (the number of entries the pin is expected to give). CPU by default; with
-# WW3GPU_BACKEND=cuda the Kokkos runs are on the GPU, which are the owner's (AGENTS.md, "Running on
-# the GPU").
+# WW3GPU_BACKEND=cuda the Kokkos runs use the GPU.
 cmake_minimum_required(VERSION 3.21)
 project(ww3gpu_matrix NONE)
 
