@@ -70,7 +70,10 @@ grid on one CPU core.
 |---|---|---|
 | rewritten: a C++ version exists | 344 of 1 023 | 99.3 % |
 | connected: WW3 calls the C++ version when its switch is on | 91 | 99.3 % |
-| checked against WW3's own test suite | 22 | 93.2 % |
+| checked against WW3's own test suite | 26 | 98.6 % |
+
+The four propagation routines added to this count passed within the
+[strict resident serial test selection](docs/log/2026-12-06-resident-propagation-parity.md) (v).
 
 Earlier results:
 

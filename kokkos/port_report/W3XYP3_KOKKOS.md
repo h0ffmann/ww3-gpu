@@ -1,7 +1,6 @@
 # W3XYP3_KOKKOS
 
-**Status:** ported, phase 1, wired, opt-in (`WW_KOKKOS_XYP3=1`), batched: every spectral component of a step in one call (2026-10-17). Run byte-identical inside WW3 on the CPU in
-the full case; not regtested: the regtest matrix has not run.
+**Status:** ported, phase 1, wired, opt-in (`WW_KOKKOS_XYP3=1`), batched: every spectral component of a step in one call (2026-10-17). Strict parity passed in the resident serial selection (v).
 
 Spatial propagation of one spectral component on a regular grid with UQ: the sub-steps, the garden-sprinkler averaging, the two `W3QCK3` sweeps and the boundary input.
 
@@ -49,6 +48,13 @@ spectral components of `W3XYP3` in parallel, where WW3's `DO ISPEC` loop is seri
 switch, not from any change of arithmetic.
 
 ## How it was regtested
+
+On 2026-12-06, strict comparison passed for all seven resident serial ST4/NL1 entries (v).
+Entries 003 to 007 recorded positive XYP3 counters.
+The [propagation parity log](../../docs/log/2026-12-06-resident-propagation-parity.md)
+records the commands and the scope of the verdict.
+
+### Earlier checks
 
 Not yet, and nothing was run. What was done, 2026-10-16 (v): the `serial-debug`, `openmp-release`
 and `cuda-release` presets compiled with the header included (`prop.cpp`), with no warning from it.

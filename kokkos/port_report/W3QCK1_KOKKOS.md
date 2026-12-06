@@ -1,7 +1,6 @@
 # W3QCK1_KOKKOS
 
-**Status:** ported, phase 1, wired inside the Kokkos `W3KTP3` (`WW_KOKKOS_KTP3=1`) (2026-10-17). Run byte-identical inside WW3 on the CPU in
-the full case; not regtested: the regtest matrix has not run.
+**Status:** ported, phase 1, wired inside the Kokkos `W3KTP3` (`WW_KOKKOS_KTP3=1`) (2026-10-17). Strict parity passed in the resident serial selection (v).
 
 UQ (ULTIMATE QUICKEST) advection in one direction with closure: the direction pass of `W3KTP3`.
 
@@ -29,6 +28,13 @@ the translator and a fresh reviewer, 2026-10-16.
 None of its own: it runs inside `W3KTP3`, whose report has the timings of 2026-10-17 ([W3KTP3_KOKKOS.md](W3KTP3_KOKKOS.md)).
 
 ## How it was regtested
+
+On 2026-12-06, strict comparison passed for all seven resident serial ST4/NL1 entries (v).
+Entries 003 to 006 recorded positive KTP3 counters and enabled refraction.
+The [propagation parity log](../../docs/log/2026-12-06-resident-propagation-parity.md)
+records the commands and the scope of the verdict.
+
+### Earlier checks
 
 Not yet, and nothing was run. What was done, 2026-10-16 (v): the `serial-debug`, `openmp-release`
 and `cuda-release` presets compiled with the header included (`prop.cpp`), with no warning from it.
