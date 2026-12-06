@@ -390,14 +390,16 @@ enters the Fortran's: [`docs/GPU_LIBM_BITS_202610.md`](docs/GPU_LIBM_BITS_202610
 The owner, 14 October 2026: "never run --ww3-gpu --gpu without supervision, only --ww3-gpu --cpu must
 be regtested pair to pair to existing ww3 src."
 
-- **Never run `--ww3-gpu --gpu` without the owner supervising that run.** That is
+- **GPU runs require owner supervision except for resident CUDA matrices.** The owner
+  made `WW3GPU_KOKKOS=resident` and `WW3GPU_PROFILE=mpi-resident` matrix runs
+  noninteractive on 6 December 2026. Supervised runs include
   `scripts/ww3-gpu.sh --ww3-gpu <case> --gpu`, `just smoke-ww3-gpu gpu`, `just full-ww3-gpu gpu`,
-  `just perf-ww3-gpu`, `just ww3-gpu-matrix-cuda` (the regtest matrix on Kokkos' CUDA backend) and
+  `just perf-ww3-gpu`, non-resident selections of `just ww3-gpu-matrix-cuda` and
   their Docker forms (`just dsmoke-ww3-gpu gpu`, `just dfull-ww3-gpu gpu`, `just dperf-ww3-gpu`).
   The same holds for `scripts/libm_bits.sh --device`, which asks for the same "yes".
   `ww3-gpu.sh` and `scripts/gpu_supervised.sh` ask for a "yes" typed at a terminal and exit 7
   without one. Never work around it: no faked terminal, no `WW3GPU_IN_SHELL`, no
-  `WW3GPU_GPU_CONFIRMED` (which the CUDA matrix's `setup:kokkos` and entries require), no piped
+  `WW3GPU_GPU_CONFIRMED` (which non-resident CUDA matrix fixtures and entries require), no piped
   answer. `--build-only` compiles for the GPU without running it and is allowed.
   The one standing yes is the owner's own (2026-12-04): the job h2 of
   `.github/workflows/health-piabrota3.yml`, dispatch-only and owner-only on the owner's

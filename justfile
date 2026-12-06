@@ -177,8 +177,8 @@ ww3-gpu-matrix jobs="8" selection="serial" *ctest_args="":
 
 # WW3's regtest matrix with the Kokkos runs on Kokkos' CUDA backend (WFIP-0003, WW3GPU_BACKEND=cuda):
 # per entry, the Fortran and the CUDA Kokkos of one executable built with nvcc_wrapper, test.comp
-# and nccmp-tol, in a CUDA-specific build directory. It runs on the GPU, so it asks the
-# supervising human for "yes" first (scripts/gpu_supervised.sh, AGENTS.md). It accepts the same
+# and nccmp-tol, in a CUDA-specific build directory. Resident selections are noninteractive.
+# Other selections ask for GPU supervision (AGENTS.md). The recipe accepts the same
 # selection, routine, preset, switch-word and lab-switch filters as ww3-gpu-matrix; jobs share the one GPU.
 ww3-gpu-matrix-cuda jobs="2" selection="serial" *ctest_args="":
     #!/usr/bin/env bash
@@ -190,7 +190,11 @@ ww3-gpu-matrix-cuda jobs="2" selection="serial" *ctest_args="":
     profile="${WW3GPU_PROFILE:-generic}"
     [[ "$profile" = generic || "$profile" = mpi-resident ]] || { echo "ww3-gpu-matrix-cuda: profile must be generic or mpi-resident, not '$profile'" >&2; exit 64; }
     if [ "$profile" = mpi-resident ]; then sel=mpi; fi
-    bash scripts/gpu_supervised.sh "just ww3-gpu-matrix-cuda $jobs $sel"
+    confirmation=()
+    if [ "$profile" != mpi-resident ] && [ "${WW3GPU_KOKKOS:-}" != resident ]; then
+      bash scripts/gpu_supervised.sh "just ww3-gpu-matrix-cuda $jobs $sel"
+      confirmation=(WW3GPU_GPU_CONFIRMED=1)
+    fi
     t=$(( $(nproc --all) / jobs )); t=${WW3GPU_OMP_THREADS:-$(( t > 0 ? t : 1 ))}
     data=$(nix build --no-link --print-out-paths "{{pratico}}#ww3-regtest-data")
     routines="${WW3GPU_ROUTINES:-SNL1}"; routines="${routines//[ ,]/;}"
@@ -214,7 +218,7 @@ ww3-gpu-matrix-cuda jobs="2" selection="serial" *ctest_args="":
       WW3GPU_COMMAND="${WW3GPU_ROUTINES:+WW3GPU_ROUTINES=$WW3GPU_ROUTINES }${kk:+WW3GPU_KOKKOS=$kk }${WW3GPU_SWITCH_WORDS:+WW3GPU_SWITCH_WORDS=$WW3GPU_SWITCH_WORDS }${WW3GPU_LAB_SWITCH:+WW3GPU_LAB_SWITCH=$WW3GPU_LAB_SWITCH }${WW3GPU_OMP_THREADS:+WW3GPU_OMP_THREADS=$WW3GPU_OMP_THREADS }${WW3GPU_OMP_NESTED:+WW3GPU_OMP_NESTED=$WW3GPU_OMP_NESTED }just ww3-gpu-matrix-cuda $jobs $sel"
     fi
     WW3GPU_COMMAND="$WW3GPU_COMMAND" \
-      WW3GPU_GPU_CONFIRMED=1 "${cuda[@]}" ctest --test-dir "$b" -j "$jobs" --output-on-failure "${rest[@]}"
+      env "${confirmation[@]}" "${cuda[@]}" ctest --test-dir "$b" -j "$jobs" --output-on-failure "${rest[@]}"
 
 # The entries of a selection, as CTest test names (NNN:<test>:<switch>), without running them.
 ww3-gpu-matrix-list selection="serial":
