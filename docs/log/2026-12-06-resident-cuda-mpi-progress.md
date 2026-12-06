@@ -29,14 +29,14 @@ one-rank case results and preserves the existing port status.
 
 ## Four-worker SCRIP replays
 
-(v) Entries 036 and 037 (`mww3_test_03`, `PR3_UQ_MPI_SCRIP`)
-passed strict comparison with zero differences across 35 and 47 files,
-respectively. Both rows reported `nccmp-tol=PASS` and `SRCE:0`.
+(v) Entries 036, 037 and 039 (`mww3_test_03`, `PR3_UQ_MPI_SCRIP`)
+passed strict comparison with zero differences across 35, 47 and 27 files,
+respectively. All three rows reported `nccmp-tol=PASS` and `SRCE:0`.
 Their results establish parity for these cases. The fused source-term
-kernel processed zero spectra in both.
+kernel processed zero spectra in all three.
 
 ```bash
 WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
   WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 4 mpi \
-  -R '^(selection:count$|03[67]:)'
+  -R '^(selection:count$|03[679]:)'
 ```
