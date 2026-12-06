@@ -139,3 +139,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-06 | [Serial OpenMP replay, CUDA progress and five resident batches](2026-12-06-serial-matrix-and-cuda-resident-batches.md) | #350, WFIP-0003 |
 | 2026-12-06 | [Resident CUDA matrix validation](2026-12-06-resident-cuda-validation.md) | WFIP-0003, #416 |
 | 2026-12-06 | [Strict resident propagation parity](2026-12-06-resident-propagation-parity.md) | WFIP-0003, #400 |
+| 2026-12-06 | [Six-hour quarter-degree runtime comparison](2026-12-06-quarter-degree-runtime-comparison.md) | #429, #430 |

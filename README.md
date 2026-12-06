@@ -110,6 +110,26 @@ runs. Strict regtest pending ⚠ at the timing revision. [Commands, revisions, a
 <a href="docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device"><img width="48%" src="docs/archify/ww3-full-case-cpu-gpu.png" alt="What runs on the CPU and GPU" /></a>
 <a href="docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from"><img width="48%" src="docs/archify/ww3-full-case-25x.png" alt="Where the 25.47× ratio comes from" /></a>
 
+### six-hour quarter-degree comparison
+
+[![Archify comparison of NOAA Fortran, MetOcean Fortran, Kokkos OpenMP and resident CUDA runtimes](docs/archify/ww3-quarter-degree-runtimes.png)](https://h0ffmann.github.io/ww3-gpu/figures/ww3-quarter-degree-runtimes/)
+
+<details open>
+<summary>How to read this figure</summary>
+
+**Takeaway.** (v) Resident CUDA took **0.51 s**. Resident Kokkos OpenMP
+took **8.06× as long** and MetOcean Fortran took **20.73× as long**.
+
+**How to read.** Each box shows the median `ww3_shel` wall time for three runs.
+The ratio divides that build's time by the CUDA median. All four builds ran the
+same six-hour 0.25° case on a shared i9-14900 and RTX 4090 workstation.
+
+**Evidence.** The Kokkos outputs matched the Fortran path of their own executable
+(v). Strict matrix regtest pending ⚠ at the timing revision.
+[Run command, revisions and raw times](docs/log/2026-12-06-quarter-degree-runtime-comparison.md).
+
+</details>
+
 ## publications
 
 | What | Read |

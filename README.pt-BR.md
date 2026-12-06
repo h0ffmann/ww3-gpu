@@ -114,6 +114,27 @@ pendente na revisão usada para medir os tempos ⚠. [Comandos, revisões e comp
 <a href="docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device"><img width="48%" src="docs/archify/ww3-full-case-cpu-gpu.png" alt="O que roda na CPU e na GPU" /></a>
 <a href="docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from"><img width="48%" src="docs/archify/ww3-full-case-25x.png" alt="De onde vem o fator de 25,47×" /></a>
 
+### tempos de seis horas em grade de 0,25°
+
+[![Comparação Archify dos tempos de Fortran NOAA, Fortran MetOcean, Kokkos OpenMP e CUDA residente](docs/archify/ww3-quarter-degree-runtimes-pt.png)](https://h0ffmann.github.io/ww3-gpu/figures/ww3-quarter-degree-runtimes-pt/)
+
+<details open>
+<summary>Como ler esta figura</summary>
+
+**Em uma frase.** (v) O CUDA residente levou **0,51 s**. O Kokkos OpenMP
+residente levou **8,06 vezes** esse tempo, e o Fortran MetOcean, **20,73 vezes**.
+
+**Como ler.** Cada bloco mostra a mediana de três tempos do `ww3_shel`.
+A razão divide o tempo de cada versão pelo tempo com CUDA. As quatro versões
+rodaram o mesmo caso de seis horas em grade de 0,25°, numa estação
+compartilhada com i9-14900 e RTX 4090.
+
+**Evidência.** As saídas do Kokkos coincidiram com as do caminho Fortran do
+mesmo executável (v). A matriz estrita de regressão segue pendente na revisão
+medida ⚠. [Comando, revisões e tempos](docs/log/2026-12-06-quarter-degree-runtime-comparison.md).
+
+</details>
+
 ## publicações
 
 | O quê | Ler |
