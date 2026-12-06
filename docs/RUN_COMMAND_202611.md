@@ -355,6 +355,76 @@ are in `model/src/w3profsmd.F90`; the owner's "triangle grids like the one propo
 from NOAA" is read as that grid type ⚠ (asked). The script takes the type from the namelist, so a
 case needs no flag for it.
 
+### Run a 0.25° sample grid
+
+Use the fetch-limited growth example with a regular longitude-latitude grid.
+The case has 61 × 5 grid points, a flat 250 m seabed and uniform wind.
+Run these commands from the repository root in Bash.
+
+```bash
+case_root=$(mktemp -d)
+case_dir="$case_root/quarter-degree"
+mkdir "$case_dir"
+cp examples/01-fetch-limited-growth/*.nml "$case_dir/"
+
+sed -i -E \
+  -e "s/'FETCH CHANNEL 20KM'/'FETCH CHANNEL 0.25 DEG'/" \
+  -e "s/'CART'/'SPHE'/" \
+  -e 's/(RECT%S[XY] *= *)20000\./\10.25/' \
+  "$case_dir/ww3_grid.nml"
+
+awk 'BEGIN {
+  for (j = 1; j <= 5; j++)
+    for (i = 1; i <= 61; i++)
+      printf "250%s", (i == 61 ? "\n" : " ")
+}' > "$case_dir/depth.inp"
+awk 'BEGIN {
+  for (j = 1; j <= 5; j++)
+    for (i = 1; i <= 61; i++)
+      printf "%d%s", (i > 1), (i == 61 ? "\n" : " ")
+}' > "$case_dir/mask.inp"
+```
+
+Use the same case directory for each command. The first run can build the executable.
+
+```bash
+# MetOcean Fortran on CPU
+just run --ww3 --cpu --case "$case_dir"
+
+# NOAA Fortran on CPU
+just run --ww3-noaa --cpu --case "$case_dir"
+
+# Kokkos on CPU with OpenMP
+OMP_NUM_THREADS=4 just run --ww3-gpu --cpu --case "$case_dir" --repeat 3
+
+# Kokkos on one NVIDIA GPU with CUDA
+OMP_NUM_THREADS=4 just run --ww3-gpu --gpu --case "$case_dir" --repeat 3
+
+# Chaceon on CPU
+just run --chaceon --cpu --case "$case_dir"
+```
+
+For Kokkos, read `perf.tsv` in the backend's run directory for the model wall times.
+The runner also compares the Kokkos output with the Fortran output from the same executable.
+Chaceon CUDA is unavailable. The WW4 runner accepts its own built-in `smoke` and `full` cases.
+Run `just run --ww4 --cpu smoke` to try the built-in WW4 smoke case.
+See the [full-model timing report](WW3_FULL_MODEL_TIMING_202612.md) for the measured case and the commands to reproduce it.
+
+(v) The NOAA Fortran command above completed and wrote `ww3.field.nc`.
+The other runtime commands still need a replay on this grid ⚠.
+
+### Recorded OpenMP and CUDA regtests
+
+Each row counts WW3 matrix entries for one configuration. The commands and source revisions are in the run records.
+
+| Kokkos backend | WW3 matrix selection | Strict result |
+|---|---|---|
+| OpenMP, one thread | Serial selection for SNL1, SDS4, SIN4 and SPR4 | (v) 104 of 104 model entries passed, with zero differences across 2,317 file comparisons. [Run record](https://github.com/h0ffmann/ww3-gpu/blob/f31d181/docs/log/2026-12-06-serial-matrix-and-cuda-resident-batches.md#serial-openmp-replay) |
+| OpenMP, eight threads | Shared-memory NL1 selection for W3SNL1 | (v) 25 of 25 entries passed, with zero differing files in each entry. [Run record](log/2026-10-15-hoff-matrix-omp.md) |
+| CUDA | Serial ST4/NL1 lab selection | (v) 41 of 41 model entries passed byte comparison across 946 files. The W3SRCE counter was positive in 37 entries. The separate selection-count check failed. [Run record](https://github.com/h0ffmann/ww3-gpu/blob/f31d181/docs/log/2026-12-05-strict-cuda-serial-replay.md) |
+| CUDA, four OpenMP host threads | Non-MPI ST1 OpenMP selection | (v) 10 of 10 entries passed strict comparison across the recorded replays. The completion record is in local commit `c6fbf3d`. [Published post-merge replay](https://github.com/h0ffmann/ww3-gpu/blob/f31d181/docs/log/2026-12-05-cuda-st1-postmerge-replay.md) |
+| CUDA | Serial resident lab selection | (v) Six of seven entries have a recorded pass. Entry 004 still needs a passing verdict ⚠. [Run record](https://github.com/h0ffmann/ww3-gpu/blob/f31d181/docs/log/2026-12-06-serial-matrix-and-cuda-resident-batches.md#resident-results-and-full-selection-command) |
+
 ## Wind: `--wind ifs` is `just wind`
 
 `just wind` (an alias of `just ifs-get`, [`IFS_FORCING_202611.md`](IFS_FORCING_202611.md)) fetches
