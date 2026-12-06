@@ -19,6 +19,11 @@ reported zero differences across 23 files. The ST1 non-MPI OpenMP mosaic
 reported zero across 27. The execution counters identify the source terms
 that ran in each case. [Replay commands and verdicts](log/2026-12-06-adriatic-st1-openmp-replays.md)
 
+(v) The SRCE-only 5 km Adriatic lab replay also passed strict comparison,
+with zero differences across 23 files. The DB1 source term ran inside the
+Kokkos source-term batch. This verdict covers the serial OpenMP lab configuration.
+[Command and execution evidence](log/2026-12-06-adriatic-st1-openmp-replays.md#db1-in-the-openmp-source-term-batch).
+
 The [port ledger](../kokkos/PORT_STATUS.md) reports coverage against the
 reference profile. That percentage describes the measured case and the
 routines with evidence in the ledger. Read the [MPI validation handoff](RUN_COMMAND_202611.md#mpi-validation-handoff-2026-12-05)

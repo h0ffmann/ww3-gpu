@@ -47,9 +47,9 @@ Profile: full (bench_small, 120 x 80, 9 520 sea points, 12 h), Release -pg, swit
 |---|---|---|---|---|---|
 | translated | **99.3 %** | 77268 of 263375 (29.34 %) | 344 of 1023 (33.63 %) | 70 of 147 | a Kokkos translation exists in kokkos/src |
 | ported | **99.3 %** | 23995 of 263375 (9.11 %) | 91 of 1023 (8.90 %) | 35 of 147 | WW3 at the WW3/ pin calls the Kokkos code, behind its run-time flag |
-| regtested | **98.6 %** | 9456 of 263375 (3.59 %) | 26 of 1023 (2.54 %) | 12 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
+| regtested | **99.0 %** | 9743 of 263375 (3.70 %) | 27 of 1023 (2.64 %) | 13 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
 
-The port itself: 75119 lines in 380 files, the C++ under kokkos/src (every .cpp and .hpp line).
+The port itself: 75139 lines in 380 files, the C++ under kokkos/src (every .cpp and .hpp line).
 
 On a GPU: `w3srcemd:w3srce`, `w3pro3md:w3xyp3`, `w3uqckmd:w3qck3`, `w3uqckmd:w3qck1`, `w3pro3md:w3ktp3`
 <!-- port-score:end -->
@@ -89,6 +89,12 @@ counters were positive for SNL1, SDS4, SIN4 and SPR4.
 for FLX1, SPR1, SIN1 and SDS1. See the
 [replay record](../docs/log/2026-12-06-adriatic-st1-openmp-replays.md) for the source
 revisions, command and counters.
+
+(v) The SRCE-only replay of the 5 km Adriatic case (entry 004) passed
+strict comparison with zero differences across 23 files. The NetCDF
+comparison passed and the Kokkos source-term batch processed 137,000 spectra
+under the DB1 lab switch.
+[DB1 coverage and replay command](../docs/log/2026-12-06-adriatic-st1-openmp-replays.md#db1-in-the-openmp-source-term-batch).
 
 ## Where the numbers come from
 

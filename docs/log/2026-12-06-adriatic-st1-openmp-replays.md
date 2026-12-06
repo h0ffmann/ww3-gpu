@@ -29,3 +29,31 @@ Each build directory's `summary.tsv` gives the verdict and execution counts.
 |---|---|---|---|---|
 | `007:ww3_tp2.15:default` (5 km) | 1 | (v) 0/23 | PASS, `dir,dp,fp,hs` | `SNL1:2171782,SDS4:2171782,SIN4:4475084,SPR4:2440302` |
 | `010:mww3_test_05:ST1_PR3_UNO_OMP` | 4 | (v) 0/27 | PASS, `hs` | `FLX1:300876,SPR1:1486426,SIN1:1185550,SDS1:1185550` |
+
+## DB1 in the OpenMP source-term batch
+
+The follow-up used the same source revisions, toolchain and machine as the
+replays above. It enabled only the Kokkos `SRCE` part and used the lab switch
+overlay for the 5 km Adriatic case.
+
+```bash
+WW3GPU_KOKKOS=SRCE WW3GPU_LAB_SWITCH=ON WW3GPU_OMP_THREADS=1 \
+  WW3GPU_SWITCH_WORDS='ST4;NL1;PR3;UQ;SHRD;!PDLIB;!MGP;!MGG' \
+  just ww3-gpu-matrix 1 serial -R '^004:ww3_tp2\.15:default$'
+```
+
+(v) The staged switch at
+`build/ww3-gpu-matrix-serial-kokkos-SRCE-lab/regtests/ww3_tp2.15/input/switch_KOKKOS`
+contains `DB1`. At WW3 `cd057c92`,
+`model/src/w3srcemd.F90:1656-1659` dispatches the Fortran `W3SDB1` under
+`W3_DB1`. In ww3-gpu `bd3d879`, the Kokkos integration calls
+`w3sdb1_point` in [the point path](../../kokkos/src/ww_kokkos/srce_kernel.hpp#L423)
+and `w3sdb1_team` in [the team path](../../kokkos/src/ww_kokkos/srce_kernel.hpp#L1243).
+The source-term counter measures work done by the batch. The replay does
+not report separate counters for the internal DB1 branches.
+
+(v) Entry 004 passed strict `test.comp`, with zero differences across 23
+files. The NetCDF comparison passed for `dir,dp,fp,hs`. The summary records
+`SRCE:137000`, and the Kokkos log records 25 W3SRCE batch calls. The selection
+and the call sites establish DB1 coverage in this source-term batch. Other
+configurations and individual DB1 branch coverage remain pending ⚠.
