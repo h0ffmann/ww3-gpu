@@ -1,7 +1,6 @@
 # W3KTP3_KOKKOS
 
-**Status:** ported, phase 1, wired, opt-in (`WW_KOKKOS_KTP3=1`), batched: every sea point of an intra-spectral part in one call (2026-10-17). Run byte-identical inside WW3 on the CPU in
-the full case; not regtested: the regtest matrix has not run.
+**Status:** ported, phase 1, wired, opt-in (`WW_KOKKOS_KTP3=1`), batched: every sea point of an intra-spectral part in one call (2026-10-17). Strict parity passed in the resident serial selection (v).
 
 Propagation in spectral space for one sea point: refraction in direction and the wavenumber shift from depth and current gradients, through `W3QCK1` and `W3QCK2`.
 
@@ -49,6 +48,13 @@ spectral components of `W3XYP3` in parallel, where WW3's `DO ISPEC` loop is seri
 switch, not from any change of arithmetic.
 
 ## How it was regtested
+
+On 2026-12-06, strict comparison passed for all seven resident serial ST4/NL1 entries (v).
+Entries 003 to 006 recorded positive KTP3 counters.
+The [propagation parity log](../../docs/log/2026-12-06-resident-propagation-parity.md)
+records the commands and the scope of the verdict.
+
+### Earlier checks
 
 Not yet, and nothing was run. What was done, 2026-10-16 (v): the `serial-debug`, `openmp-release`
 and `cuda-release` presets compiled with the header included (`prop.cpp`), with no warning from it.

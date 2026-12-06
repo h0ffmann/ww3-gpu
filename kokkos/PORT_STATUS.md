@@ -32,12 +32,12 @@ Profile: full (bench_small, 120 x 80, 9 520 sea points, 12 h), Release -pg, swit
 | 3 | `w3src4md:w3sin4` | 16.63 | 12.7 | 84.2 | ported |
 | 4 | `w3srcemd:w3srce` | 7.36 | 5.6 | 89.8 | gpu |
 | 5 | `w3src4md:w3spr4` | 4.10 | 3.1 | 93.0 | ported |
-| 6 | `w3pro3md:w3xyp3` | 3.92 | 3.0 | 95.9 | ported |
-| 7 | `w3uqckmd:w3qck3` | 1.50 | 1.1 | 97.1 | ported |
-| 8 | `w3uqckmd:w3qck1` | 1.19 | 0.9 | 98.0 | ported |
+| 6 | `w3pro3md:w3xyp3` | 3.92 | 3.0 | 95.9 | gpu |
+| 7 | `w3uqckmd:w3qck3` | 1.50 | 1.1 | 97.1 | gpu |
+| 8 | `w3uqckmd:w3qck1` | 1.19 | 0.9 | 98.0 | gpu |
 | 9 | `init` | 0.86 | 0.7 | 98.6 | Fortran |
 | 10 | `w3sdb1md:w3sdb1` | 0.51 | 0.4 | 99.0 | ported |
-| 11 | `w3pro3md:w3ktp3` | 0.40 | 0.3 | 99.3 | ported |
+| 11 | `w3pro3md:w3ktp3` | 0.40 | 0.3 | 99.3 | gpu |
 | 12 | `w3sbt1md:w3sbt1` | 0.28 | 0.2 | 99.6 | ported |
 | 13 | `w3wavemd:w3scat` | 0.21 | 0.2 | 99.7 | ported |
 | 14 | `w3sln1md:w3sln1` | 0.17 | 0.1 | 99.8 | ported |
@@ -47,11 +47,11 @@ Profile: full (bench_small, 120 x 80, 9 520 sea points, 12 h), Release -pg, swit
 |---|---|---|---|---|---|
 | translated | **99.3 %** | 77268 of 263375 (29.34 %) | 344 of 1023 (33.63 %) | 70 of 147 | a Kokkos translation exists in kokkos/src |
 | ported | **99.3 %** | 23995 of 263375 (9.11 %) | 91 of 1023 (8.90 %) | 35 of 147 | WW3 at the WW3/ pin calls the Kokkos code, behind its run-time flag |
-| regtested | **93.2 %** | 6815 of 263375 (2.59 %) | 18 of 1023 (1.76 %) | 9 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
+| regtested | **98.6 %** | 8871 of 263375 (3.37 %) | 22 of 1023 (2.15 %) | 10 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
 
 The port itself: 75119 lines in 380 files, the C++ under kokkos/src (every .cpp and .hpp line).
 
-On a GPU: `w3srcemd:w3srce`
+On a GPU: `w3srcemd:w3srce`, `w3pro3md:w3xyp3`, `w3uqckmd:w3qck3`, `w3uqckmd:w3qck1`, `w3pro3md:w3ktp3`
 <!-- port-score:end -->
 
 SPDX-License-Identifier: MIT
