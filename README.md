@@ -70,7 +70,7 @@ grid on one CPU core.
 |---|---|---|
 | rewritten: a C++ version exists | 344 of 1 023 | 99.3 % |
 | connected: WW3 calls the C++ version when its switch is on | 91 | 99.3 % |
-| checked against WW3's own test suite | 14 | 48.6 % |
+| checked against WW3's own test suite | 18 | 93.2 % |
 
 Earlier results:
 
