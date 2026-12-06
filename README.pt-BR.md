@@ -15,6 +15,12 @@
 
 </div>
 
+> [!WARNING]
+> **A versão v1.0.0 está prevista para meados de janeiro de 2027.** O lançamento exige
+> paridade de 100%, bit a bit, com o Fortran para as rotinas portadas em toda a matriz de
+> testes de regressão do WW3 que o projeto dá suporte. A validação completa está pendente ⚠.
+> Veja o [estado atual do porte](kokkos/PORT_STATUS.md).
+
 > [!IMPORTANT]
 > **Usado pela Universidade Federal de Santa Catarina (UFSC).** A previsão operacional de ondas do
 > LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), é a primeira usuária do
