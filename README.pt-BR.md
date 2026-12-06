@@ -72,7 +72,7 @@ gerado por `just port-score`. A fração do tempo de execução foi medida numa 
 |---|---|---|
 | reescritas: existe uma versão em C++ | 344 de 1 023 | 99,3 % |
 | conectadas: o WW3 chama a versão em C++ quando a chave está ligada | 91 | 99,3 % |
-| conferidas com a bateria de testes do próprio WW3 | 18 | 93,2 % |
+| conferidas com a bateria de testes do próprio WW3 | 22 | 93,2 % |
 
 Resultados anteriores:
 

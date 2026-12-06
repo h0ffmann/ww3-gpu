@@ -422,7 +422,7 @@ Each row counts WW3 matrix entries for one configuration. The commands and sourc
 | OpenMP, one thread | Serial selection for SNL1, SDS4, SIN4 and SPR4 | (v) 104 of 104 model entries passed, with zero differences across 2,317 file comparisons. [Run record](https://github.com/h0ffmann/ww3-gpu/blob/f31d181/docs/log/2026-12-06-serial-matrix-and-cuda-resident-batches.md#serial-openmp-replay) |
 | OpenMP, eight threads | Shared-memory NL1 selection for W3SNL1 | (v) 25 of 25 entries passed, with zero differing files in each entry. [Run record](log/2026-10-15-hoff-matrix-omp.md) |
 | CUDA | Serial ST4/NL1 lab selection | (v) 41 of 41 model entries passed byte comparison across 946 files. The W3SRCE counter was positive in 37 entries. The separate selection-count check failed. [Run record](https://github.com/h0ffmann/ww3-gpu/blob/f31d181/docs/log/2026-12-05-strict-cuda-serial-replay.md) |
-| CUDA, four OpenMP host threads | Non-MPI ST1 OpenMP selection | (v) 10 of 10 entries passed strict comparison across the recorded replays. The completion record is in local commit `c6fbf3d`. [Published post-merge replay](https://github.com/h0ffmann/ww3-gpu/blob/f31d181/docs/log/2026-12-05-cuda-st1-postmerge-replay.md) |
+| CUDA, four OpenMP host threads | Non-MPI ST1 OpenMP selection | (v) 10 of 10 entries passed strict comparison across the recorded replays. [Completion record](log/2026-12-05-cuda-st1-omp-completion.md) |
 | CUDA | Serial resident lab selection | (v) All seven model entries passed strict comparison, with zero differences across 190 file comparisons. [Run record](log/2026-12-06-st4-cuda-resident-serial.md) |
 
 ## Wind: `--wind ifs` is `just wind`

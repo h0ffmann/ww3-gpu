@@ -2,7 +2,7 @@
 
 **Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) calls it at `w3srcemd.F90:1442` behind `WW_KOKKOS_SIN1` (default off); targeted CPU and CUDA replay passed (v).
 [The December wind-direction parity log](../../docs/log/2026-12-05-cuda-w3sin1-parity.md)
-records the switch, command and strict comparison. Broader ST1 matrix coverage is pending ⚠.
+records the switch, command and strict comparison. The non-MPI ST1 OpenMP selection also passed on CUDA (v).
 
 The WAM cycle 3 wind input of the `ST1` source-term package (Snyder et al. 1981, Komen et al.
 1984), `D = SINC1 * SIG2 * MAX(0, USTAR*cos(theta - USDIR)*K/SIG2 - 0.035714)` and `S = D * A`,
@@ -56,4 +56,6 @@ None. No timing without parity (`AGENTS.md`).
 
 ## How it was regtested
 
-Not yet, and nothing was run.
+(v) The single-part wind-input replay passed strict comparison on OpenMP and CUDA.
+All ten entries of the non-MPI ST1 OpenMP selection then passed on CUDA
+across the [recorded replays](../../docs/log/2026-12-05-cuda-st1-omp-completion.md).
