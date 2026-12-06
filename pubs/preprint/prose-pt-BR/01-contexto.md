@@ -1,5 +1,3 @@
-`\setcounter{section}{-1}`{=latex}
-
 # Contexto: um modelo oceânico portado por um modelo de linguagem {#sec:context}
 
 Koldunov et al. [@koldunov2026] relatam o porte de um modelo oceânico inteiro por um modelo de

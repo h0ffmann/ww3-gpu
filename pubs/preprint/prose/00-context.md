@@ -1,5 +1,3 @@
-`\setcounter{section}{-1}`{=latex}
-
 # Context: an ocean model ported by a language model {#sec:context}
 
 Koldunov et al. [@koldunov2026] report the port of a whole ocean model by a large language model.
