@@ -136,3 +136,11 @@ rg 'BT1.*IC0' "$matrix"/build_{49..57}_SHRD/switch
 ```
 
 (v) The four-job temperature peak remained 50 °C.
+
+(v) Entries 054 through 058 repeated the shared `ww3_shel.inp` error.
+Entries 062 and 063 stopped while building the coupling dependency on
+both paths. For entry 062, `COMP.err` reports that the archiver received
+conflicting operation options. In the generated MPEU build directory,
+`make -n libmpeu.a` prints `ar libmpeu.a ...` with no operation argument.
+The resulting missing MCT module prevents the coupling build from
+finishing. The dependency build failure supplies no port comparison.
