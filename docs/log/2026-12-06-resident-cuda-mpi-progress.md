@@ -60,3 +60,8 @@ using the filter `-R '^(selection:count$|04[34]:)'`.
 comparison with zero differences across 21 files each. The CUDA
 `W3SRCE` path processed 36288 spectra per entry. Replay both cases with
 the command above using the filter `-R '^(selection:count$|04[67]:)'`.
+
+(v) Entry 045 (`mww3_test_08`, `ST4_PR3_UQ_MPI`) passed strict
+comparison with zero differences across 21 files. The CUDA `W3SRCE`
+path processed 116928 spectra. Replay it with the command above using
+the filter `-R '^(selection:count$|045:)'`.
