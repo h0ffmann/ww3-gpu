@@ -162,3 +162,16 @@ rg 'two different operation' \
 `lib/mct/Makefile.conf.in` let `make -f TopMakefileOasis3` produce
 `libmpeu.a`, `libmct.a`, `libscrip.a` and `libpsmile.MPI1.a`
 under the pinned CUDA shell. Coupled WW3 replay is pending ⚠.
+
+(v) Entry 064 built both executables. Both logs report
+`unexpected run_cmake_test MPI launcher arguments` before
+`ww3_ounf` tries to open the missing gridded output.
+At WW3 `cd057c92`, `regtests/bin/run_cmake_test:1530–1546` splits
+the requested ranks between WW3 and the toy coupler. The generated
+launcher expects the configured rank count in its first segment.
+With one requested rank, the coupled command passes zero there.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg -n 'unexpected run_cmake_test|ww3_ounf execution' "$matrix"/logs/64.{F,K}.log
+```
