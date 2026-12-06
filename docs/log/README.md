@@ -136,3 +136,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-05 | [Strict CUDA serial replay for ST4 and NL1](2026-12-05-strict-cuda-serial-replay.md) | #350 |
 | 2026-12-05 | [CUDA W3SIN1 wind-direction parity](2026-12-05-cuda-w3sin1-parity.md) | #350, #400 |
 | 2026-12-05 | [Strict CUDA replay of the remaining ST1 failures](2026-12-05-cuda-st1-postmerge-replay.md) | #350, #400 |
+| 2026-12-06 | [Serial OpenMP replay, CUDA progress and five resident batches](2026-12-06-serial-matrix-and-cuda-resident-batches.md) | #350, WFIP-0003 |
