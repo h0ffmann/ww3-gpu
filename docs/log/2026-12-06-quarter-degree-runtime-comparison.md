@@ -37,3 +37,9 @@ three Kokkos runs. The one-minute load average went from 16.49 to 11.87
 across the benchmark (v, `summary.tsv`). These times describe the small
 case on a shared workstation. Strict matrix regtest pending ⚠ at the
 timing revision.
+
+Generate the README bar charts from the [captured summary](../data/ww3_quarter_degree_6h_20261206.tsv):
+
+```bash
+python3 scripts/full_model_timing_plot.py --quarter-degree
+```

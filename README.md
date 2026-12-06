@@ -112,7 +112,9 @@ runs. Strict regtest pending ⚠ at the timing revision. [Commands, revisions, a
 
 ### six-hour quarter-degree comparison
 
-[![Archify comparison of NOAA Fortran, MetOcean Fortran, Kokkos OpenMP and resident CUDA runtimes](docs/archify/ww3-quarter-degree-runtimes.png)](https://h0ffmann.github.io/ww3-gpu/figures/ww3-quarter-degree-runtimes/)
+[![Wall-time bars for NOAA Fortran, MetOcean Fortran, Kokkos OpenMP and resident CUDA](docs/media/quarter-degree-runtime.png)](docs/log/2026-12-06-quarter-degree-runtime-comparison.md)
+
+[Interactive Archify view](https://h0ffmann.github.io/ww3-gpu/figures/ww3-quarter-degree-runtimes/)
 
 <details open>
 <summary>How to read this figure</summary>
@@ -120,7 +122,7 @@ runs. Strict regtest pending ⚠ at the timing revision. [Commands, revisions, a
 **Takeaway.** (v) Resident CUDA took **0.51 s**. Resident Kokkos OpenMP
 took **8.06× as long** and MetOcean Fortran took **20.73× as long**.
 
-**How to read.** Each box shows the median `ww3_shel` wall time for three runs.
+**How to read.** Each bar shows the median `ww3_shel` wall time for three runs.
 The ratio divides that build's time by the CUDA median. All four builds ran the
 same six-hour 0.25° case on a shared i9-14900 and RTX 4090 workstation.
 
