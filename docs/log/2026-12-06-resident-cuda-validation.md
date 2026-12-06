@@ -115,3 +115,10 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
   WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 4 mpi \
   -R '^(selection:count$|01[23]:|03[6-9]:|0[4-7][0-9]:|08[0-2]:)'
 ```
+
+(v) Entry 048 added a strict pass, bringing the count to 41 distinct
+passes. Entries 050 through 053 stopped on both paths while reading
+`ww3_shel.inp`. All eight logs report the same bad-integer error at
+`model/src/ww3_shel.F90:1333` at WW3 `cd057c92`. The failure occurs
+during model input, whereas entry 049 reaches NetCDF post-processing.
+The four-job temperature peak remained 50 °C.
