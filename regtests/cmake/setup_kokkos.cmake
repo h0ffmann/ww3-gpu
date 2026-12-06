@@ -23,6 +23,7 @@ file(MAKE_DIRECTORY "${WW3GPU_KBUILD}")
 file(WRITE "${WW3GPU_KBUILD}/toolchain" "${_tc}\n")
 if(NOT EXISTS "${WW3GPU_KBUILD}/CMakeCache.txt")
   execute_process(COMMAND "${CMAKE_COMMAND}" -S "${WW3GPU_ROOT}/kokkos" --preset ${WW3GPU_BACKEND}-release
+                  -B "${WW3GPU_KBUILD}"
                   WORKING_DIRECTORY "${WW3GPU_ROOT}/kokkos" OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
 endif()
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${WW3GPU_KBUILD}" -j ${ncpu} OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
