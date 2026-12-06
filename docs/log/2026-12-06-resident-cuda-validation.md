@@ -190,3 +190,22 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
   WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 1 mpi \
   -R '^(selection:count$|013:|038:)'
 ```
+
+## UFS gridded output parity
+
+(v) Entries 069 and 071 (`ww3_ufs1.1`) each differ in two of 30
+files: `out_grd.glo_5deg` and `ww3_ounf_glo_5deg/ww3.202104.nc`.
+Both repeat Fortran comparisons match all 30 files. The CUDA
+`W3SRCE` counter reports 33286 spectra in each case.
+
+(v) The tolerance diagnostic passes the judged variables and reports
+missing partition values in the CUDA NetCDF output. For each of
+`phs`, `ptp` and `pdir`, partitions 0, 1 and 2 have 4343, 1411
+and 250 cells, respectively, where the Fortran output is valid.
+Both entries fail strict comparison.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+cat "$matrix"/logs/{69,71}.test_comp.port.log
+rg 'NaN/fill|nccmp-tol: PASS' "$matrix"/logs/{69,71}.nccmp.log
+```
