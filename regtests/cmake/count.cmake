@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.21)
 include("${CONFIG}")
 include("${CMAKE_CURRENT_LIST_DIR}/ww3gpu_common.cmake")
-ww3gpu_select_entries(E "${WW3GPU_WW3}/regtests/bin/matrix.base" "${WW3GPU_WW3}/regtests" "${WW3GPU_SELECTION}" "${WW3GPU_PHYSICS}" "${WW3GPU_WORDS}")
+ww3gpu_select_entries(E "${WW3GPU_WW3}/regtests/bin/matrix.base" "${WW3GPU_WW3}/regtests" "${WW3GPU_SELECTION}" "${WW3GPU_PHYSICS}" "${WW3GPU_WORDS}" "${WW3GPU_PROFILE}")
 list(LENGTH E_TESTS n)
 execute_process(COMMAND git -C "${WW3GPU_WW3}" rev-parse --short HEAD OUTPUT_VARIABLE rev OUTPUT_STRIP_TRAILING_WHITESPACE)
 if(NOT n EQUAL WW3GPU_EXPECTED)

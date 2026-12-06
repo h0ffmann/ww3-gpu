@@ -1,0 +1,59 @@
+# CUDA resident matrix validation on one RTX 4090
+
+6 December 2026. Related work is [WFIP-0003](../WFIPs/WFIP-0003-kokkos-regtest-matrix.md) and #416.
+
+## Test configuration
+
+(v) The run uses ww3-gpu `f31d181` and its WW3 pin `cd057c92` in a separate
+worktree with the pinned toolchain. The machine has an Intel Core i9-14900 and
+one NVIDIA GeForce RTX 4090. CTest uses strict file comparison and runs each
+matrix as one batch with one active test at a time.
+
+```bash
+WW3GPU_KOKKOS=resident WW3GPU_LAB_SWITCH=ON WW3GPU_OMP_THREADS=1 \
+  just ww3-gpu-matrix-cuda 1 serial
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 1 mpi
+```
+
+(v) A CUDA matrix listing selects seven serial cases and 82 MPI cases at this
+pin. The single-rank MPI run maps rank 0 to GPU 0. The launcher requires
+distinct devices for multiple local ranks, so this configuration provides
+single-rank coverage only.
+
+## Temperature monitoring
+
+(v) A local supervisor samples the RTX 4090 about every two seconds using
+the following query and records the timestamp with each sample.
+
+```bash
+nvidia-smi -i 0 \
+  --query-gpu=temperature.gpu,utilization.gpu,power.draw,memory.used \
+  --format=csv,noheader,nounits
+```
+
+The supervisor starts a batch below 72 °C. It stops its matrix process group
+if a sample reaches 78 °C or the sensor query fails. The two matrices run
+sequentially on the same GPU. Telemetry represents the whole device.
+
+## MPI fixture preflight
+
+(v) Before starting the MPI cases, CTest passed the package build and data
+staging. Its count fixture reported 88 entries while CTest had registered
+82. The fixture omitted the profile argument to `ww3gpu_select_entries`,
+so it counted six cases outside the resident grid filter. Passing the same
+profile as the configuration restored the count of 82 and preserved the
+serial count of seven. The MPI batch uses the count-fixture fix.
+
+## Serial result
+
+(v) The serial invocation passed all 11 CTest checks, including all seven model
+pairs. The strict `test_comp` column in
+`build/ww3-gpu-matrix-cuda-serial-kokkos-resident-lab/summary.tsv` records zero
+differences across 190 file comparisons. The 5 km Adriatic entry (004) records
+`0/23`, a passing `nccmp-tol` verdict and 137000 spectra processed by
+`W3SRCE`. Six cases had a passing `nccmp-tol` verdict and entry 007 records
+`n/a`.
+
+(v) Across 604 samples in `run-evidence/serial-thermal.csv`, the GPU ranged from
+39 to 48 °C. The thermal stop did not trigger.
