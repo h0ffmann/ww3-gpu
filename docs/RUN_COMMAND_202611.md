@@ -458,7 +458,8 @@ the same inputs. Members run sequentially so each can use the available CPUs.
 With `--parallel`, NOAA Fortran uses OpenMP with `switch_lab_ompg`.
 MetOcean Fortran uses MPI with `switch_lab_mpi`. The driver assigns one
 NOAA thread, one MetOcean rank and one Kokkos host thread per logical CPU
-available to the process. Pass `--threads N` to set all three counts explicitly.
+available to the process. Open MPI counts hardware threads as slots. Pass
+`--threads N` to set all three counts explicitly.
 Resident CUDA uses one GPU.
 
 `members.tsv` reports the wind speed and individual wall times. In

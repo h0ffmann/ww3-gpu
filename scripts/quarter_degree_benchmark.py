@@ -142,6 +142,7 @@ def main():
                OMP_PROC_BIND="false", JOBS=str(args.jobs))
     if args.parallel:
         env["WW3GPU_PERF_REF_MPI_RANKS"] = str(ranks)
+        env["WW3GPU_MPI_HWTHREADS"] = "1"
     load_start = os.getloadavg()[0]
     summary = output / "summary.tsv"
     columns = ("build", "source revision", "median s", "runs s")

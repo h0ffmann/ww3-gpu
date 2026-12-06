@@ -76,6 +76,7 @@
 # files of the KOKKOS patch (kokkos_patch below) and exits 3 when it does not.
 #   add --build-only to build and stop before the run (a machine without the GPU can still compile)
 #   scripts/ww3-gpu.sh --self-test
+# WW3GPU_MPI_HWTHREADS=1 counts local hardware threads as Open MPI slots.
 # WW3GPU_MPI_RANKS=<n> with an MPI switch (WW3GPU_SWITCH=switch_lab_mpi) runs ww3_shel under mpirun
 # in the --ww3, --ww3-noaa, Fortran and Kokkos runs alike. For a supervised source CUDA run,
 # CUDA_VISIBLE_DEVICES must list one distinct GPU per rank on this node. An MPI switch without
@@ -876,6 +877,9 @@ if [ -n "${WW3GPU_MPI_RANKS:-}" ]; then
   [ "$mode" != ww4 ] && [ "$mode" != chaceon ] && [ -z "$pre" ] \
     || { echo "ww3-gpu: WW3GPU_MPI_RANKS needs --ww3, --ww3-noaa or --ww3-gpu from source" >&2; exit 64; }
   launch=("$mpi_run" -n "$WW3GPU_MPI_RANKS" --bind-to none)
+  if [ "${WW3GPU_MPI_HWTHREADS:-0}" = 1 ]; then
+    launch+=(--use-hwthread-cpus)
+  fi
   if [ "$device" = gpu ]; then
     # Validate before supervision or toolchain setup. CUDA can silently truncate an invalid list.
     # Build-only does not need any visible devices.
