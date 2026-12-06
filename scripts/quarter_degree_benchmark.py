@@ -105,7 +105,6 @@ def main():
     case = output / "quarter-degree-6h"
     make_case(case)
 
-    # Leave terminal input with the standard runner for the supervised GPU prompt.
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("WW3GPU_", "WW_KOKKOS_", "KOKKOS_NUM_THREADS"))}
     env.update(WW3GPU_SWITCH=SWITCH, WW3GPU_PERF_REF_SWITCH=SWITCH,

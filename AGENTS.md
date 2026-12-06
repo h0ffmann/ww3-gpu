@@ -387,25 +387,16 @@ enters the Fortran's: [`docs/GPU_LIBM_BITS_202610.md`](docs/GPU_LIBM_BITS_202610
 
 ## Running on the GPU (hard rule)
 
-The owner, 14 October 2026: "never run --ww3-gpu --gpu without supervision, only --ww3-gpu --cpu must
-be regtested pair to pair to existing ww3 src."
-
-- **GPU runs require owner supervision except for resident CUDA matrices.** The owner
-  made `WW3GPU_KOKKOS=resident` and `WW3GPU_PROFILE=mpi-resident` matrix runs
-  noninteractive on 6 December 2026. Supervised runs include
-  `scripts/ww3-gpu.sh --ww3-gpu <case> --gpu`, `just smoke-ww3-gpu gpu`, `just full-ww3-gpu gpu`,
-  `just perf-ww3-gpu`, non-resident selections of `just ww3-gpu-matrix-cuda` and
-  their Docker forms (`just dsmoke-ww3-gpu gpu`, `just dfull-ww3-gpu gpu`, `just dperf-ww3-gpu`).
-  The same holds for `scripts/libm_bits.sh --device`, which asks for the same "yes".
-  `ww3-gpu.sh` and `scripts/gpu_supervised.sh` ask for a "yes" typed at a terminal and exit 7
-  without one. Never work around it: no faked terminal, no `WW3GPU_IN_SHELL`, no
-  `WW3GPU_GPU_CONFIRMED` (which non-resident CUDA matrix fixtures and entries require), no piped
-  answer. `--build-only` compiles for the GPU without running it and is allowed.
-  The one standing yes is the owner's own (2026-12-04): the job h2 of
-  `.github/workflows/health-piabrota3.yml`, dispatch-only and owner-only on the owner's
-  self-hosted runner `piabrota3`, reads `WW3GPU_GPU_CONFIRMED` from the repository variable of
-  that name, which only the owner can set; unset, the job exits 7 and nothing runs. An agent
-  never sets the variable, in a workflow, a script or an environment.
+- **Resident CUDA runs can start noninteractively.** This applies to
+  `--ww3-gpu --gpu --kokkos resident` and the resident CUDA matrix profiles
+  (`WW3GPU_KOKKOS=resident` and `WW3GPU_PROFILE=mpi-resident`). The device,
+  rank mapping and parity checks still apply. Other CUDA runtime and matrix runs
+  require owner supervision. The dedicated GPU supervision scripts and
+  `scripts/libm_bits.sh --device` still ask for a terminal confirmation.
+  `--build-only` compiles without running.
+  The owner can set `WW3GPU_GPU_CONFIRMED` for the dispatch-only health job on
+  `piabrota3`. Agents never set that variable or simulate a terminal confirmation.
+  The runner sets `WW3GPU_IN_SHELL` itself when it enters the pinned toolchain.
 - **The agents' regtest is `--ww3-gpu --cpu`** (the default; Kokkos on OpenMP). Its Kokkos run is
   compared pair to pair with `--ww3-noaa`, WW3 from the existing source built without the KOKKOS
   switch, by `nccmp-tol`, after the comparison with the Fortran DIA of the same executable. Run

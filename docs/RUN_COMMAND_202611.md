@@ -435,8 +435,8 @@ revision. The project reference is the pinned
 
 Both Fortran builds use the shared-memory serial switch. The Kokkos builds
 use the resident preset with four OpenMP host threads by default. Use
-`--threads N` to change that count. The standard runner asks for confirmation
-before it runs CUDA. Run it while you supervise the GPU.
+`--threads N` to change that count. The resident CUDA benchmark runs
+noninteractively on a CUDA-capable device.
 
 The output directory under `build/quarter-degree-*` contains the inputs,
 model logs and `summary.tsv`. The table reports each run and the median of
