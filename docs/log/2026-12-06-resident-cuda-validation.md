@@ -89,3 +89,130 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
 
 The four-job outcome and the full MPI verdict on the later runtime
 revision remain pending ⚠.
+
+## Four-job MPI checkpoint
+
+(v) At the checkpoint after entry 049 reported its result, the four-job
+phase had added 11 distinct passes (036, 037 and 039 through 047).
+Their strict rows recorded zero differences across 299 file comparisons.
+That brings the combined count to 40 distinct passes from the 82-entry
+selection. The repeat of entry 012 again matched all 23 files, so it
+counts once. The four-job temperature trace had peaked at 50 °C.
+
+(v) Entry 049 (`ww3_tbt1.1`, `BT8_MPI`) stopped at the model start-time
+read in both paths. NetCDF post-processing also reported an error after
+the model stopped. Entry 049 produced no completed comparison pair.
+Entry 038 completed only the Kokkos path, so it also has no comparison
+verdict. The isolated replay will revisit both cases.
+
+The four-job continuation repeated entry 012 after the handoff. The
+command for the checkpoint uses the same runtime and WW3 revisions as
+the preceding MPI section.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 4 mpi \
+  -R '^(selection:count$|01[23]:|03[6-9]:|0[4-7][0-9]:|08[0-2]:)'
+```
+
+(v) Entry 048 added a strict pass, bringing the count to 41 distinct
+passes. Entries 049 through 061 stopped on both paths while reading
+`ww3_shel.inp`. At WW3 `cd057c92`, both logs for each case report
+the same bad-integer error at `model/src/ww3_shel.F90:1333`.
+
+(v) The generated switches for 049 through 061 all contain `BT1 IC0`.
+The resident profile applies the lab switch in
+`regtests/cmake/stage.cmake:47–48`. In WW3 at this pin,
+`model/src/ww3_shel.F90:658–680` sets the first forcing index to
+`-7` when the original experimental bottom-friction or ice switch
+is active. With the lab switch, the legacy forcing loop at lines
+1244–1251 reads fewer records. The start-time read then encounters
+a forcing flag in place of an integer.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg -B1 'Bad integer' "$matrix"/logs/{49..61}.{F,K}.log
+rg 'BT1.*IC0' "$matrix"/build_{49..61}_SHRD/switch
+```
+
+(v) The four-job temperature peak remained 50 °C.
+
+(v) Entries 054 through 058 repeated the shared `ww3_shel.inp` error.
+Entries 062 and 063 stopped while building the coupling dependency on
+both paths. For entry 062, `COMP.err` reports that the archiver received
+conflicting operation options. In the generated MPEU build directory,
+`make -n libmpeu.a` prints `ar libmpeu.a ...` with no operation argument.
+The resulting missing MCT module prevents the coupling build from
+finishing. The dependency build failure supplies no port comparison.
+
+## OASIS dependency build
+
+(v) Entries 062, 063 and 065 through 068 stopped during the OASIS3-MCT
+build. The MCT makefile expands its archiver command to
+`ar libmpeu.a …`. The archiver rejects the command and the later
+PSMILe compile cannot find `mct_mod.mod`.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg 'two different operation' \
+  "$matrix"/regtests/ww3_tp2.14/work_F_{62,63,65,66,67,68}/work_oasis3-mct/COMP.err
+```
+
+(v) In a scratch copy of OASIS3-MCT, setting `AR = @AR@ cr` in
+`lib/mct/Makefile.conf.in` let `make -f TopMakefileOasis3` produce
+`libmpeu.a`, `libmct.a`, `libscrip.a` and `libpsmile.MPI1.a`
+under the pinned CUDA shell. Coupled WW3 replay is pending ⚠.
+
+(v) Entries 064 and 070 built but stopped at the CUDA MPI launcher
+in both paths. Their driver logs show the literal `-n $halfnp`
+because the CTest argument expansion leaves that token unresolved.
+Entry 064 subsequently failed to open the missing gridded output.
+Its coupled runner at WW3 `cd057c92`,
+`regtests/bin/run_cmake_test:1530–1546`, also splits the requested
+ranks between WW3 and the toy coupler. A coupled replay needs a rank
+count that leaves both programs with a rank.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg -n 'Running now|unexpected run_cmake_test' "$matrix"/logs/{64,70}.{F,K}.log
+```
+
+## Isolated replays of entries 013 and 038
+
+(v) At ww3-gpu `712b002` and WW3 `cd057c92`, a separate single-job
+CUDA matrix completed both pairs. Entry 013 matched all 25 files and
+entry 038 matched all 44 files. Both passed the tolerance check. The
+isolated replay trace peaked at 52 °C across 398 samples. These verdicts
+apply to the replay revision.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 1 mpi \
+  -R '^(selection:count$|013:|038:)'
+```
+
+## UFS gridded output parity
+
+(v) Entries 069 and 071 (`ww3_ufs1.1`) each differ in two of 30
+files: `out_grd.glo_5deg` and `ww3_ounf_glo_5deg/ww3.202104.nc`.
+Both repeat Fortran comparisons match all 30 files. The CUDA
+`W3SRCE` counter reports 33286 spectra in each case.
+
+(v) The tolerance diagnostic passes the judged variables and reports
+missing partition values in the CUDA NetCDF output. For each of
+`phs`, `ptp` and `pdir`, partitions 0, 1 and 2 have 4343, 1411
+and 250 cells, respectively, where the Fortran output is valid.
+Both entries fail strict comparison.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+cat "$matrix"/logs/{69,71}.test_comp.port.log
+rg 'NaN/fill|nccmp-tol: PASS' "$matrix"/logs/{69,71}.nccmp.log
+```
+
+(v) Entry 072 repeats this failure on `grdset_d`. The Fortran repeat
+matched all 29 files, and the CUDA path differed in the same two global
+gridded products. Its diagnostic reports 3731, 1063 and 147 missing
+cells for partitions 0, 1 and 2 in each of `phs`, `ptp` and `pdir`.
+The evidence is in `logs/72.test_comp.port.log` and `logs/72.nccmp.log`
+under the MPI matrix build directory.
