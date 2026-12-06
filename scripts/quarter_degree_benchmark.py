@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Compare six-hour WW3 runtimes on the quarter-degree sample case."""
+
+import argparse
+import csv
+import filecmp
+import os
+from pathlib import Path
+import re
+import shutil
+import statistics
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+NOAA = "https://github.com/NOAA-EMC/WW3.git"
+SWITCH = "switch_lab_shrd"
+
+
+def run(*args, cwd=ROOT, env=None, stdout=None):
+    stderr = subprocess.STDOUT if stdout is not None else None
+    subprocess.run(args, cwd=cwd, env=env, stdout=stdout, stderr=stderr, check=True)
+
+
+def revision(tree):
+    return subprocess.check_output(
+        ["git", "-C", tree, "rev-parse", "HEAD"], text=True
+    ).strip()
+
+
+def make_case(case):
+    case.mkdir()
+    for namelist in (ROOT / "examples/01-fetch-limited-growth").glob("*.nml"):
+        shutil.copy2(namelist, case)
+    grid = case / "ww3_grid.nml"
+    text = grid.read_text().replace("'CART'", "'SPHE'")
+    text = text.replace("FETCH CHANNEL 20KM", "FETCH CHANNEL 0.25 DEG")
+    grid.write_text(re.sub(r"(RECT%S[XY]\s*=\s*)20000\.", r"\g<1>0.25", text))
+    shel = case / "ww3_shel.nml"
+    shel.write_text(shel.read_text().replace("20200103 000000", "20200101 060000"))
+    (case / "depth.inp").write_text((" ".join(["250"] * 61) + "\n") * 5)
+    (case / "mask.inp").write_text(("0 " + " ".join(["1"] * 60) + "\n") * 5)
+
+
+def noaa_runs(output, case, ref, repeats, jobs, env):
+    source = output / "noaa-source"
+    run("git", "init", "-q", source)
+    run("git", "-C", source, "fetch", "--depth=1", "--", NOAA, ref)
+    run("git", "-C", source, "checkout", "-q", "--detach", "FETCH_HEAD")
+    build = output / "noaa-build"
+    shell = ("nix", "develop", "./picasso/labs/pratico#ww3", "--command")
+    with (output / "noaa-build.log").open("w") as log:
+        run(*shell, "cmake", "-S", source, "-B", build,
+            f"-DSWITCH={ROOT / 'switches' / SWITCH}", "-DCMAKE_BUILD_TYPE=Release", stdout=log)
+        run(*shell, "cmake", "--build", build, "-j", str(jobs),
+            "--target", "ww3_grid", "ww3_shel", "ww3_ounf", stdout=log)
+
+    times = []
+    for repeat in range(1, repeats + 1):
+        work = output / f"noaa-{repeat}"
+        shutil.copytree(case, work)
+        with (work / "grid.log").open("w") as log:
+            run(build / "bin/ww3_grid", cwd=work, env=env, stdout=log)
+        with (work / "shel.log").open("w") as log:
+            start = time.perf_counter()
+            run(build / "bin/ww3_shel", cwd=work, env=env, stdout=log)
+            elapsed = time.perf_counter() - start
+        if "End of program" not in (work / "shel.log").read_text():
+            raise SystemExit(f"NOAA model did not finish. See {work / 'shel.log'}")
+        with (work / "ounf.log").open("w") as log:
+            run(build / "bin/ww3_ounf", cwd=work, env=env, stdout=log)
+        if not filecmp.cmp(output / "noaa-1/out_grd.ww3", work / "out_grd.ww3", shallow=False):
+            raise SystemExit(f"NOAA repeat {repeat} produced different grid output")
+        times.append(elapsed)
+    return revision(source), times
+
+
+def kokkos_runs(output, case, device, repeats, env):
+    runs = output / device
+    run("bash", "scripts/ww3-gpu.sh", "--ww3-gpu", "--case", case,
+        f"--{device}", "--kokkos", "resident", "--repeat", str(repeats),
+        env={**env, "WW3GPU_RUNS": str(runs)})
+    backend = {"cpu": "openmp", "gpu": "cuda"}[device]
+    perf = runs / f"ww3-gpu-{case.name}-{backend}" / "perf.tsv"
+    with perf.open() as stream:
+        return dict(csv.reader(stream, delimiter="\t"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--noaa-ref", default="refs/heads/develop", help="NOAA branch, tag or commit")
+    parser.add_argument("--runs", type=int, default=3)
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--cpu-only", action="store_true")
+    args = parser.parse_args()
+    if not (3 <= args.runs <= 99 and args.threads > 0 and args.jobs > 0):
+        parser.error("use 3–99 runs and positive thread and job counts")
+
+    build = ROOT / "build"
+    build.mkdir(exist_ok=True)
+    output = Path(tempfile.mkdtemp(prefix="quarter-degree-", dir=build))
+    print(f"Benchmark output: {output}", flush=True)
+    case = output / "quarter-degree-6h"
+    make_case(case)
+
+    # Leave terminal input with the standard runner for the supervised GPU prompt.
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith(("WW3GPU_", "WW_KOKKOS_", "KOKKOS_NUM_THREADS"))}
+    env.update(WW3GPU_SWITCH=SWITCH, WW3GPU_PERF_REF_SWITCH=SWITCH,
+               OMP_NUM_THREADS=str(args.threads), OMP_DYNAMIC="FALSE",
+               OMP_PROC_BIND="false", JOBS=str(args.jobs))
+    load_start = os.getloadavg()[0]
+    summary = output / "summary.tsv"
+    with summary.open("w") as stream:
+        stream.write(f"# ww3-gpu: {revision(ROOT)}\n")
+        stream.write(f"# switch: {SWITCH}; Kokkos host threads: {args.threads}\n")
+        stream.write(f"# 1-minute load before benchmark: {load_start:.2f}\n")
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        writer.writerow(("build", "source revision", "median s", "runs s"))
+
+        def report(name, rev, values):
+            row = (name, rev, f"{statistics.median(values):.3f}",
+                   " ".join(f"{value:.3f}" for value in values))
+            writer.writerow(row)
+            stream.flush()
+
+        noaa_rev, times = noaa_runs(output, case, args.noaa_ref, args.runs, args.jobs, env)
+        report("NOAA Fortran", noaa_rev, times)
+        cpu = kokkos_runs(output, case, "cpu", args.runs, env)
+        report("MetOcean Fortran", cpu["perf_ref_commit"], list(map(float, cpu["ww3_s"].split())))
+        report("Kokkos OpenMP resident", cpu["ww3_commit"], list(map(float, cpu["ww3gpu_s"].split())))
+        if not args.cpu_only:
+            gpu = kokkos_runs(output, case, "gpu", args.runs, env)
+            report("Kokkos CUDA resident", gpu["ww3_commit"], list(map(float, gpu["ww3gpu_s"].split())))
+        stream.write(f"# 1-minute load after benchmark: {os.getloadavg()[0]:.2f}\n")
+    print(summary.read_text(), end="")
+    print(f"Wall times in {summary} (ww3_shel only).")
+
+
+if __name__ == "__main__":
+    main()

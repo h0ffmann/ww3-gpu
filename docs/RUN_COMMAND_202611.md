@@ -417,6 +417,34 @@ See the [full-model timing report](WW3_FULL_MODEL_TIMING_202612.md) for the meas
 (v) The NOAA Fortran command above completed and wrote `ww3.field.nc`.
 The other runtime commands still need a replay on this grid ⚠.
 
+### Compare six-hour runtimes on the 0.25° grid
+
+Run the comparison from a terminal in the repository root. Initialize the
+`WW3`, `WW3-metocean-7.14` and `picasso` submodules first.
+
+```bash
+just benchmark-quarter-degree
+just benchmark-quarter-degree --cpu-only
+```
+
+The command uses the sample grid above and stops each model after six simulated
+hours. It fetches NOAA WAVEWATCH III from its `develop` branch and records the
+source revision. Pass `--noaa-ref <commit>` to repeat the comparison at a fixed
+revision. The project reference is the pinned
+[MetOcean release `7.14.mos-92e2cf6`](https://github.com/metocean/WW3/releases/tag/7.14.mos-92e2cf6).
+
+Both Fortran builds use the shared-memory serial switch. The Kokkos builds
+use the resident preset with four OpenMP host threads by default. Use
+`--threads N` to change that count. The standard runner asks for confirmation
+before it runs CUDA. Run it while you supervise the GPU.
+
+The output directory under `build/quarter-degree-*` contains the inputs,
+model logs and `summary.tsv`. The table reports each run and the median of
+three `ww3_shel` wall times in seconds. Compilation, grid preprocessing and
+NetCDF conversion are outside the measured interval. The Kokkos runner checks
+against its same-executable Fortran path and checks repeatability of its
+outputs. The NOAA and MetOcean timings retain their own source revisions.
+
 ### Recorded OpenMP and CUDA regtests
 
 Each row counts WW3 matrix entries for one configuration. The commands and source revisions are in the run records.
