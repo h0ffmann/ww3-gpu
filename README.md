@@ -134,13 +134,14 @@ same six-hour 0.25° case on a shared i9-14900 and RTX 4090 workstation.
 
 ### larger quarter-degree ensemble
 
-(v) The larger case runs three independent six-hour wind members on a
-121 × 21 grid at 0.25°. Each member uses the available CPU workers.
+The larger case uses five independent 24-hour wind members on a
+241 × 41 grid at 0.25°. Each member uses the available CPU workers.
 NOAA Fortran uses OpenMP threads and MetOcean 7.14 uses MPI ranks.
 The comparison also runs resident Kokkos with OpenMP and CUDA.
+Grid preprocessing passed (v). Full timing run pending ⚠.
 
 ```bash
-just benchmark-quarter-degree --grid 121 21 --members 3 --parallel
+just benchmark-quarter-degree-heavy
 ```
 
 [Worker settings and timing method](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members).

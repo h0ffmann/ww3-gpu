@@ -75,9 +75,13 @@ toolchain-smoke:
 run *args:
     @bash scripts/ww3-gpu.sh "$@"
 
-# Compare six-hour WW3 runtimes on the 0.25-degree sample grid.
+# Compare WW3 runtimes on the 0.25-degree sample grid.
 benchmark-quarter-degree *args:
     python3 scripts/quarter_degree_benchmark.py "$@"
+
+# Compare five 24-hour members on a 241 × 41 quarter-degree grid.
+benchmark-quarter-degree-heavy *args:
+    python3 scripts/quarter_degree_benchmark.py --grid 241 41 --members 5 --hours 24 --parallel "$@"
 
 # Compare CPU (OpenMP/MPI) and CUDA on one case (add --build-only to compile both without running).
 compare-ww3-gpu *args:
