@@ -445,6 +445,22 @@ NetCDF conversion are outside the measured interval. The Kokkos runner checks
 against its same-executable Fortran path and checks repeatability of its
 outputs. The NOAA and MetOcean timings retain their own source revisions.
 
+### Run a larger grid with ensemble members
+
+```bash
+just benchmark-quarter-degree --grid 81 9 --members 3
+```
+
+This run uses 81 × 9 grid points at 0.25° and six simulated hours per member.
+The three members use uniform winds of 8, 10 and 12 m/s. Each runtime starts
+each member independently with the same inputs. The benchmark runs the members
+sequentially and uses the selected repeat count for each member.
+
+`members.tsv` reports the wind speed and individual wall times. In
+`summary.tsv`, the driver sums the member times within each repetition and
+reports the median of those ensemble totals. The totals cover `ww3_shel`
+only. The default command retains one member on the 61 × 5 sample grid.
+
 ### Recorded OpenMP and CUDA regtests
 
 Each row counts WW3 matrix entries for one configuration. The commands and source revisions are in the run records.
