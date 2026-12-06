@@ -53,3 +53,10 @@ command above using the filter `-R '^(selection:count$|042:)'`.
 `PR3_UQ_MPI_SCRIPNC`, respectively) passed strict comparison with zero
 differences across 25 files each. Replay them with the command above
 using the filter `-R '^(selection:count$|04[34]:)'`.
+
+## Four-worker multigrid replays
+
+(v) Entries 046 and 047 (`mww3_test_08`, default switch) passed strict
+comparison with zero differences across 21 files each. The CUDA
+`W3SRCE` path processed 36288 spectra per entry. Replay both cases with
+the command above using the filter `-R '^(selection:count$|04[67]:)'`.
