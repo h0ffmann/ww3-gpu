@@ -187,8 +187,8 @@ e \texttt{ww3\_shel} sem Fortran, e 96 arquivos de saída são idênticos
 byte a byte à referência. Em um caso completo numa RTX 4090, o ww3-gpu
 produziu saídas de grade idênticas byte a byte às do caminho Fortran. A
 mediana do tempo de execução foi de 2,29 s, ante 58,32 s do MetOcean WW3
-7.14 com 24 processos MPI. A matriz estrita de testes de regressão está
-pendente na revisão usada para medir os tempos.
+7.14.mos com 24 processos MPI. A matriz estrita de testes de regressão
+está pendente na revisão usada para medir os tempos.
 
 \textbf{Palavras-chave:} WAVEWATCH III; reprodutibilidade bit a
 bit; Kokkos; Rust; porte para GPU; agentes de programação.
@@ -320,9 +320,10 @@ chaceon (Rust)
 Forma & Dentro do WW3: o Fortran chama C++ por um shim \texttt{bind(C)},
 uma flag para cada rotina & Substitui o WW3: nenhum Fortran num processo
 do chaceon \\
-Referência & NOAA-EMC/WW3 \texttt{03adda91}, por um fork que acrescenta
-5.687 linhas e não remove nenhuma & MetOcean WW3 7.14,
-\texttt{92e2cf66} \\
+Referência do WW3 & WW3 da MetOcean \texttt{7.14.mos-92e2cf6}
+(\citeproc{ref-metoceanww3}{MetOcean, s.d.}) & WW3 da MetOcean
+\texttt{7.14.mos-92e2cf6} (\citeproc{ref-metoceanww3}{MetOcean,
+s.d.}) \\
 Paridade na CPU contra & o caminho Fortran do mesmo executável & uma
 referência compilada em separado \\
 Alvos de dispositivo & Kokkos 5.2.2, backend CUDA (\texttt{sm\_89});
@@ -392,35 +393,28 @@ ww3-dia-gpu-v2 (\citeproc{ref-diagpuv2}{Hoffmann 2026d}). O repositório
 ww3-dia-gpu-v2 compara o porte com um kernel CUDA anterior da mesma
 rotina.
 
-A Figura~\ref{fig:runtimes} mostra os seis runtimes de um comando só,
-\texttt{scripts/ww3-gpu.sh}. O \texttt{-\/-ww3} roda o Fortran do WW3 e
-é a referência: cada um dos outros runtimes precisa dar os bits do
-\texttt{-\/-ww3}. O \texttt{-\/-ww3-gpu} compila o fork com a switch
-KOKKOS e liga o porte Kokkos. Com \texttt{-\/-cpu}, o
-\texttt{-\/-ww3-gpu} roda em OpenMP. Com \texttt{-\/-gpu}, roda em CUDA.
-Nesse executável, uma flag para cada rotina escolhe o código Fortran ou
-o código Kokkos. O \texttt{-\/-chaceon}, ou \texttt{-\/-cceon}, roda o
-WW3 reescrito em Rust, sem Fortran no processo, na CPU ou em uma GPU. O
-\texttt{-\/-ww4} é para o WAVEWATCH IV quando ele for lançado. Hoje, o
-\texttt{-\/-ww4} compila o código de desenvolvimento a partir de um fork
-e para com o código de saída 5 quando o caso precisa de uma parte não
-portada. O \texttt{-\/-ww3} compila o WW3 7.14 da MetOcean em
-\texttt{92e2cf66}, e o script compara os arquivos de uma execução do
-\texttt{-\/-chaceon} com os do \texttt{-\/-ww3}, compilado com o switch
-do chaceon. Duas setas da figura são o desenho, e ainda não o que o
-script faz ⚠. O script compara o \texttt{-\/-ww3-gpu} com o WW3 da NOAA
-em \texttt{03adda91}, a base do fork, até o fork passar para o WW3 da
-MetOcean. E o \texttt{-\/-chaceon\ -\/-gpu} para com o código de saída
-5, porque o chaceon ainda não rodou em uma GPU real.
+A Figura~\ref{fig:runtimes} mostra os seis runtimes de
+\texttt{scripts/ww3-gpu.sh}. A referência do projeto é o WAVEWATCH III
+\texttt{7.14.mos-92e2cf6} da MetOcean, no commit \texttt{92e2cf66}
+(\citeproc{ref-metoceanww3}{MetOcean, s.d.}). O comando \texttt{-\/-ww3}
+compila essa versão. O \texttt{-\/-chaceon\ -\/-cpu} compara seus
+resultados com essa versão, compilada com o switch do chaceon. O comando
+\texttt{-\/-ww3-gpu} roda o porte Kokkos em OpenMP ou CUDA. Os testes
+estritos comparam os caminhos Kokkos e Fortran do mesmo executável. O
+script também usa \texttt{-\/-ww3-noaa} para comparar a execução Kokkos
+com a base NOAA do fork em \texttt{03adda91}. A paridade estrita do
+Kokkos com a versão da MetOcean ainda está pendente ⚠. O
+\texttt{-\/-chaceon\ -\/-gpu} para com código de saída 5. O runtime do
+WW4 também retorna esse código quando o caso exige uma parte que ainda
+falta.
 
 \begin{figure}
 \centering
-\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Os seis runtimes do ww3-gpu. Uma seta tracejada aponta para a execução que precisa dar os mesmos bits: as cinco apontam para o -\/-ww3, a referência. Hoje o script compara o -\/-ww3-gpu com o WW3 da NOAA em 03adda91. Desenho do Archify a partir de docs/archify/ww3-gpu-runtimes-pt.json (Hoffmann 2026c).}]{figures/runtimes.pt-BR.pdf}
-\caption{Os seis runtimes do ww3-gpu. Uma seta tracejada aponta para a
-execução que precisa dar os mesmos bits: as cinco apontam para o
-\texttt{-\/-ww3}, a referência. Hoje o script compara o
-\texttt{-\/-ww3-gpu} com o WW3 da NOAA em \texttt{03adda91}. Desenho do
-Archify a partir de \texttt{docs/archify/ww3-gpu-runtimes-pt.json}
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Os seis runtimes e a comparação prevista com a referência da MetOcean. O teste de paridade do Kokkos usa o caminho Fortran do mesmo executável. Desenho do Archify a partir de docs/archify/ww3-gpu-runtimes-pt.json (Hoffmann 2026c).}]{figures/runtimes.pt-BR.pdf}
+\caption{Os seis runtimes e a comparação prevista com a referência da
+MetOcean. O teste de paridade do Kokkos usa o caminho Fortran do mesmo
+executável. Desenho do Archify a partir de
+\texttt{docs/archify/ww3-gpu-runtimes-pt.json}
 (\citeproc{ref-ww3gpu}{Hoffmann 2026c}).}\label{fig:runtimes}
 \end{figure}
 
@@ -749,13 +743,13 @@ mediana de três execuções por versão
 (\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
 
 O CUDA residente levou 2,29 s, e o Kokkos OpenMP levou 13,89 s na
-estação de trabalho compartilhada. O Fortran do MetOcean WW3 7.14, com
-24 processos MPI, levou 58,32 s na comparação com CUDA. A razão entre os
-tempos foi de 25,47 (v). Esse valor vale para as versões, o equipamento
-e o caso testados. O Fortran do NOAA WW3 7.14 com OpenMP levou 27,75 s.
-A razão entre esse tempo e o do CUDA foi de 12,12 (v). Faltam medir a
-aceleração na previsão operacional e a contribuição de cada otimização ⚠
-(\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
+estação de trabalho compartilhada. O Fortran do MetOcean WW3 7.14.mos,
+com 24 processos MPI, levou 58,32 s na comparação com CUDA. A razão
+entre os tempos foi de 25,47 (v). Esse valor vale para as versões, o
+equipamento e o caso testados. O Fortran do NOAA WW3 7.14 com OpenMP
+levou 27,75 s. A razão entre esse tempo e o do CUDA foi de 12,12 (v).
+Faltam medir a aceleração na previsão operacional e a contribuição de
+cada otimização ⚠ (\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
 
 A saída de grade e o arquivo NetCDF foram idênticos byte a byte à saída
 Fortran do mesmo executável em todas as repetições com CUDA (v). A
@@ -778,7 +772,8 @@ Os autores planejam quatro passos:
 \item
   Rodar os testes de regressão selecionados numa NVIDIA H100 da UFSC.
 \item
-  Fixar todos os runtimes no WW3 7.14.
+  Alinhar o fork Kokkos à referência WAVEWATCH III da MetOcean,
+  \texttt{7.14.mos-92e2cf6}.
 \item
   Publicar a versão 1.0.0 do ww3-gpu e do chaceon antes de fevereiro de
   2027.
@@ -887,6 +882,10 @@ Ported by a Large Language Model: Experience and Lessons from {FESOM2}
 \bibitem[\citeproctext]{ref-renomo}
 LabECO/UFSC. 2025. {``{ReNOMO}: Rede Nacional de Observação e
 Monitoramento Oceânico''}. \url{https://labeco.ufsc.br/renomo/}.
+
+\bibitem[\citeproctext]{ref-metoceanww3}
+MetOcean. s.d. {``{WAVEWATCH III} MetOcean release''}.
+\url{https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6}.
 
 \bibitem[\citeproctext]{ref-ww4}
 NOAA Environmental Modeling Center. 2026. {``{WAVEWATCH IV}''}.

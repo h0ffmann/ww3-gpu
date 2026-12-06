@@ -8,7 +8,7 @@ altura significativa de onda. Medimos o tempo de execução do `ww3_shel` e
 tomamos a mediana de três execuções por versão [@fullmodeltiming].
 
 O CUDA residente levou 2,29 s, e o Kokkos OpenMP levou 13,89 s na estação de
-trabalho compartilhada. O Fortran do MetOcean WW3 7.14, com 24 processos MPI,
+trabalho compartilhada. O Fortran do MetOcean WW3 7.14.mos, com 24 processos MPI,
 levou 58,32 s na comparação com CUDA. A razão entre os tempos foi de 25,47 (v).
 Esse valor vale para as versões, o equipamento e o caso testados. O Fortran
 do NOAA WW3 7.14 com OpenMP levou 27,75 s. A razão entre esse tempo e o do

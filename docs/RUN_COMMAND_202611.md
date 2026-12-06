@@ -15,6 +15,10 @@ nothing here is a reference time or a bit-for-bit verdict, and no GPU was used.
 
 ## The six runtimes
 
+The WW3 reference is MetOcean WAVEWATCH III `7.14.mos-92e2cf6`, built by
+`--ww3` (v, the release tag matches the `WW3-metocean-7.14/` pin).
+The strict Kokkos matrix compares each run with Fortran in the same executable.
+
 ```bash
 just run --ww3      <case> [--cpu]
 just run --ww3-gpu  <case> [--cpu|--gpu] [--kokkos all|none|<PART,...>]
