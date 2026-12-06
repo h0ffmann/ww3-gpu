@@ -26,3 +26,47 @@ awk -F '\t' '$4=="yes" && $5=="yes" && $7 ~ /^0\// && $8!="FAIL" {
 
 The full MPI matrix verdict is pending ⚠. This snapshot records
 one-rank case results and preserves the existing port status.
+
+## Four-worker SCRIP replays
+
+(v) Entries 036, 037 and 039 (`mww3_test_03`, `PR3_UQ_MPI_SCRIP`)
+passed strict comparison with zero differences across 35, 47 and 27 files,
+respectively. All three rows reported `nccmp-tol=PASS` and `SRCE:0`.
+Their results establish parity for these cases. The fused source-term
+kernel processed zero spectra in all three.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 4 mpi \
+  -R '^(selection:count$|03[679]:)'
+```
+
+(v) Entries 040 and 041 (`mww3_test_04`, `PR3_UQ_MPI_SCRIP`) passed strict
+comparison with zero differences across 25 files each. Replay them with the
+command above using the filter `-R '^(selection:count$|04[01]:)'`.
+
+(v) Entry 042 (`mww3_test_04`, `PR3_UQ_MPI_SCRIP`) passed strict
+comparison with zero differences across 27 files. Replay it with the
+command above using the filter `-R '^(selection:count$|042:)'`.
+
+(v) Entries 043 and 044 (`mww3_test_04`, `PR3_UQ_MPI_SCRIP` and
+`PR3_UQ_MPI_SCRIPNC`, respectively) passed strict comparison with zero
+differences across 25 files each. Replay them with the command above
+using the filter `-R '^(selection:count$|04[34]:)'`.
+
+## Four-worker multigrid replays
+
+(v) Entries 046 and 047 (`mww3_test_08`, default switch) passed strict
+comparison with zero differences across 21 files each. The CUDA
+`W3SRCE` path processed 36288 spectra per entry. Replay both cases with
+the command above using the filter `-R '^(selection:count$|04[67]:)'`.
+
+(v) Entry 045 (`mww3_test_08`, `ST4_PR3_UQ_MPI`) passed strict
+comparison with zero differences across 21 files. The CUDA `W3SRCE`
+path processed 116928 spectra. Replay it with the command above using
+the filter `-R '^(selection:count$|045:)'`.
+
+(v) Entry 048 (`ww3_tp2.5`, `PR3_UQ_MPI`) passed strict comparison
+with zero differences across 30 files and `nccmp-tol=PASS`. Its CUDA
+`W3SRCE` count was zero. Replay it with the command above using the
+filter `-R '^(selection:count$|048:)'`.
