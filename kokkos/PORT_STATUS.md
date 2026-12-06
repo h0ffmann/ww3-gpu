@@ -49,7 +49,7 @@ Profile: full (bench_small, 120 x 80, 9 520 sea points, 12 h), Release -pg, swit
 | ported | **99.3 %** | 23995 of 263375 (9.11 %) | 91 of 1023 (8.90 %) | 35 of 147 | WW3 at the WW3/ pin calls the Kokkos code, behind its run-time flag |
 | regtested | **93.2 %** | 7400 of 263375 (2.81 %) | 22 of 1023 (2.15 %) | 11 of 147 | WW3's regtests ran with it on Kokkos and agreed with the Fortran |
 
-The port itself: 75119 lines in 380 files, the C++ under kokkos/src (every .cpp and .hpp line).
+The port itself: 75139 lines in 380 files, the C++ under kokkos/src (every .cpp and .hpp line).
 
 On a GPU: `w3srcemd:w3srce`
 <!-- port-score:end -->
