@@ -22,3 +22,5 @@ openrig-port-feed	810
 ww3-mpi-cpu-cuda-readiness	440
 ww3-full-case-cpu-gpu	482
 ww3-full-case-25x	473
+ww3-quarter-degree-runtimes	300	0	0	1095
+ww3-quarter-degree-runtimes-pt	300	0	0	1095

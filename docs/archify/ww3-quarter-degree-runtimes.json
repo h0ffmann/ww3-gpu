@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Six-hour WW3 runtime comparison on a 0.25° grid",
+    "quality_profile": "showcase",
+    "output": "docs/archify/ww3-quarter-degree-runtimes.html",
+    "repository": {
+      "url": "https://github.com/h0ffmann/ww3-gpu.git",
+      "revision": "4ba034471d8d7a6bc4990fc3acecd3e0d876b14a"
+    }
+  },
+  "components": [
+    {
+      "id": "case",
+      "type": "external",
+      "label": "6-hour forecast at 0.25° · median of 3 runs",
+      "sublabel": "Matheus Hoffmann · Advised by Pedro Veras Guimarães, PhD",
+      "pos": [
+        328,
+        36
+      ],
+      "size": [
+        430,
+        79
+      ],
+      "sources": [
+        {
+          "path": "scripts/quarter_degree_benchmark.py",
+          "line": 32,
+          "end_line": 43
+        }
+      ]
+    },
+    {
+      "id": "noaa",
+      "type": "external",
+      "label": "NOAA Fortran",
+      "sublabel": "9.665 s · 18.95× CUDA time",
+      "pos": [
+        24,
+        190
+      ],
+      "size": [
+        240,
+        76
+      ],
+      "sources": [
+        {
+          "path": "scripts/quarter_degree_benchmark.py",
+          "line": 129,
+          "end_line": 129
+        }
+      ]
+    },
+    {
+      "id": "metocean",
+      "type": "external",
+      "label": "MetOcean Fortran",
+      "sublabel": "10.570 s · 20.73× CUDA time",
+      "pos": [
+        293,
+        190
+      ],
+      "size": [
+        240,
+        76
+      ],
+      "sources": [
+        {
+          "path": "scripts/quarter_degree_benchmark.py",
+          "line": 130,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "openmp",
+      "type": "backend",
+      "label": "Kokkos OpenMP",
+      "sublabel": "4.110 s · 8.06× CUDA time",
+      "pos": [
+        562,
+        190
+      ],
+      "size": [
+        240,
+        76
+      ],
+      "sources": [
+        {
+          "path": "scripts/quarter_degree_benchmark.py",
+          "line": 131,
+          "end_line": 131
+        }
+      ]
+    },
+    {
+      "id": "cuda",
+      "type": "backend",
+      "label": "Kokkos CUDA resident",
+      "sublabel": "0.510 s · RTX 4090",
+      "pos": [
+        831,
+        190
+      ],
+      "size": [
+        240,
+        76
+      ],
+      "sources": [
+        {
+          "path": "scripts/quarter_degree_benchmark.py",
+          "line": 132,
+          "end_line": 135
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "case-noaa",
+      "from": "case",
+      "to": "noaa"
+    },
+    {
+      "id": "case-metocean",
+      "from": "case",
+      "to": "metocean"
+    },
+    {
+      "id": "case-openmp",
+      "from": "case",
+      "to": "openmp"
+    },
+    {
+      "id": "case-cuda",
+      "from": "case",
+      "to": "cuda"
+    }
+  ]
+}

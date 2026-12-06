@@ -1,0 +1,9 @@
+# ww3-gpu: 4ba034471d8d7a6bc4990fc3acecd3e0d876b14a
+# switch: switch_lab_shrd; Kokkos host threads: 4
+# 1-minute load before benchmark: 16.49
+build	source revision	median s	runs s
+NOAA Fortran	dea641c427588e5abae00c2fc16de283bf0cf67d	9.665	15.625 7.706 9.665
+MetOcean Fortran	92e2cf6	10.570	8.810 10.570 19.340
+Kokkos OpenMP resident	cd057c92	4.110	4.950 2.500 4.110
+Kokkos CUDA resident	cd057c92	0.510	0.580 0.470 0.510
+# 1-minute load after benchmark: 11.87
