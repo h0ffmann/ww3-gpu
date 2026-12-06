@@ -78,6 +78,18 @@ keeps `VA` resident on the device and the copies disappear. Every routine starts
 at phase 1 because phase 1 is what can be validated against the Fortran one call
 at a time.
 
+## Strict OpenMP replays on 2026-12-06
+
+(v) The 5 km Adriatic case (`ww3_tp2.15`, entry 007) reported zero differences
+across 23 files. The NetCDF comparison passed for `dir,dp,fp,hs`. Execution
+counters were positive for SNL1, SDS4, SIN4 and SPR4.
+
+(v) The `mww3_test_05:ST1_PR3_UNO_OMP` replay reported zero differences across
+27 files. The `hs` NetCDF comparison passed. Execution counters were positive
+for FLX1, SPR1, SIN1 and SDS1. See the
+[replay record](../docs/log/2026-12-06-adriatic-st1-openmp-replays.md) for the source
+revisions, command and counters.
+
 ## Where the numbers come from
 
 ```bash
