@@ -183,8 +183,8 @@ case of 9 520 points. chaceon runs \texttt{ww3\_grid},
 Fortran, and 96 output files are byte-identical to the reference. In one
 full case, ww3-gpu on an RTX 4090 produced byte-identical grid outputs
 against its Fortran path. The median runtime was 2.29 s, versus 58.32 s
-for the 24-rank MetOcean WW3 7.14 MPI build. Strict matrix replay at the
-timing revision is pending.
+for the 24-rank MetOcean WW3 7.14.mos MPI build. Strict matrix replay at
+the timing revision is pending.
 
 \textbf{Keywords:} WAVEWATCH III; bit-for-bit
 reproducibility; Kokkos; Rust; GPU porting; coding agents.
@@ -310,8 +310,10 @@ chaceon (Rust)
 Shape & Inside WW3: the Fortran calls C++ through a \texttt{bind(C)}
 shim, one flag for each routine & Replaces WW3: no Fortran in a chaceon
 process \\
-Reference & NOAA-EMC/WW3 \texttt{03adda91}, through a fork that adds 5
-687 lines and removes none & MetOcean WW3 7.14, \texttt{92e2cf66} \\
+WW3 reference & MetOcean WW3 \texttt{7.14.mos-92e2cf6}
+(\citeproc{ref-metoceanww3}{MetOcean, n.d.}) & MetOcean WW3
+\texttt{7.14.mos-92e2cf6} (\citeproc{ref-metoceanww3}{MetOcean,
+n.d.}) \\
 CPU parity against & the Fortran path of the same executable & a
 reference that is compiled separately \\
 Device targets & Kokkos 5.2.2, CUDA backend (\texttt{sm\_89}); OpenMP on
@@ -379,33 +381,25 @@ published alone as ww3-dia-gpu-v2 (\citeproc{ref-diagpuv2}{Hoffmann
 2026d}). That repository compares the port with an earlier CUDA kernel
 of the same routine.
 
-Figure~\ref{fig:runtimes} shows the six runtimes of one command,
-\texttt{scripts/ww3-gpu.sh}. \texttt{-\/-ww3} runs the Fortran of WW3
-and is the reference: each other runtime must give its bits.
-\texttt{-\/-ww3-gpu} builds the fork with the KOKKOS switch and links
-the Kokkos port. With \texttt{-\/-cpu} it runs on OpenMP, and with
-\texttt{-\/-gpu} it runs on CUDA. In that executable, one flag for each
-routine selects the Fortran or the Kokkos code. \texttt{-\/-chaceon}, or
-\texttt{-\/-cceon}, runs WW3 rewritten in Rust, with no Fortran in the
-process, on the CPU or on a GPU. \texttt{-\/-ww4} is for WAVEWATCH IV
-when it is released. Today it builds the development code from a fork,
-and it stops with exit code 5 when the case needs a part that is not
-ported. \texttt{-\/-ww3} builds MetOcean WW3 7.14 at \texttt{92e2cf66},
-and the script compares the files of a \texttt{-\/-chaceon} run with
-those of \texttt{-\/-ww3}, built with chaceon's switch. Two arrows of
-the figure are the design and not what the script does yet ⚠. The script
-compares \texttt{-\/-ww3-gpu} with NOAA WW3 \texttt{03adda91}, the base
-of its fork, until the fork is moved onto MetOcean WW3. And
-\texttt{-\/-chaceon\ -\/-gpu} stops with exit code 5, because chaceon
-has not run on a real GPU.
+Figure~\ref{fig:runtimes} shows the six runtimes of
+\texttt{scripts/ww3-gpu.sh}. The project reference is MetOcean WAVEWATCH
+III \texttt{7.14.mos-92e2cf6}, commit \texttt{92e2cf66}
+(\citeproc{ref-metoceanww3}{MetOcean, n.d.}). \texttt{-\/-ww3} builds
+that release and \texttt{-\/-chaceon\ -\/-cpu} compares with it using
+chaceon's switch. \texttt{-\/-ww3-gpu} runs the Kokkos port with OpenMP
+or CUDA. Its strict parity tests compare Kokkos and Fortran paths of the
+same executable. The runner also compares the Kokkos run with the fork's
+NOAA base at \texttt{03adda91} using \texttt{-\/-ww3-noaa}. Strict
+Kokkos parity against MetOcean remains pending ⚠. The CUDA option for
+chaceon stops with exit code 5. The WW4 runner also stops with exit code
+5 when a case needs a part that is still missing.
 
 \begin{figure}
 \centering
-\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={The six runtimes of ww3-gpu. A dashed arrow points to the run that must give the same bits: all five point to -\/-ww3, the reference. Today the script compares -\/-ww3-gpu with NOAA WW3 03adda91. Drawn with Archify from docs/archify/ww3-gpu-runtimes.json (Hoffmann 2026c).}]{figures/runtimes.pdf}
-\caption{The six runtimes of ww3-gpu. A dashed arrow points to the run
-that must give the same bits: all five point to \texttt{-\/-ww3}, the
-reference. Today the script compares \texttt{-\/-ww3-gpu} with NOAA WW3
-\texttt{03adda91}. Drawn with Archify from
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={The six runtimes and their intended comparison with the MetOcean reference. The Kokkos parity gate uses the Fortran path of the same executable. Drawn with Archify from docs/archify/ww3-gpu-runtimes.json (Hoffmann 2026c).}]{figures/runtimes.pdf}
+\caption{The six runtimes and their intended comparison with the
+MetOcean reference. The Kokkos parity gate uses the Fortran path of the
+same executable. Drawn with Archify from
 \texttt{docs/archify/ww3-gpu-runtimes.json}
 (\citeproc{ref-ww3gpu}{Hoffmann 2026c}).}\label{fig:runtimes}
 \end{figure}
@@ -722,8 +716,8 @@ wall time of \texttt{ww3\_shel} and took the median of three runs per
 build (\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
 
 Resident CUDA took 2.29 s and Kokkos OpenMP took 13.89 s on the shared
-workstation. MetOcean WW3 7.14 Fortran with 24 MPI ranks took 58.32 s in
-the CUDA comparison, giving a runtime ratio of 25.47 (v). The ratio
+workstation. MetOcean WW3 7.14.mos Fortran with 24 MPI ranks took 58.32
+s in the CUDA comparison, giving a runtime ratio of 25.47 (v). The ratio
 applies to the tested builds, hardware and workload. The pinned NOAA WW3
 7.14 Fortran OpenMP build took 27.75 s, giving a separate CUDA runtime
 ratio of 12.12 (v). The result leaves the operational forecast speed-up
@@ -750,7 +744,8 @@ The authors plan four steps:
 \item
   Run the selected regression tests on an NVIDIA H100 that UFSC owns.
 \item
-  Pin every runtime to WW3 7.14.
+  Align the Kokkos fork with the MetOcean WAVEWATCH III reference,
+  \texttt{7.14.mos-92e2cf6}.
 \item
   Publish version 1.0.0 of ww3-gpu and of chaceon before February 2027.
 \end{enumerate}
@@ -856,6 +851,10 @@ Ported by a Large Language Model: Experience and Lessons from {FESOM2}
 \bibitem[\citeproctext]{ref-renomo}
 LabECO/UFSC. 2025. {``{ReNOMO}: Rede Nacional de Observação e
 Monitoramento Oceânico.''} \url{https://labeco.ufsc.br/renomo/}.
+
+\bibitem[\citeproctext]{ref-metoceanww3}
+MetOcean. n.d. {``{WAVEWATCH III} MetOcean Release.''}
+\url{https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6}.
 
 \bibitem[\citeproctext]{ref-ww4}
 NOAA Environmental Modeling Center. 2026. {``{WAVEWATCH IV}.''}

@@ -7,7 +7,7 @@ on the device. It also computed significant wave height on the device. We measur
 the wall time of `ww3_shel` and took the median of three runs per build [@fullmodeltiming].
 
 Resident CUDA took 2.29 s and Kokkos OpenMP took 13.89 s on the shared workstation.
-MetOcean WW3 7.14 Fortran with 24 MPI ranks took 58.32 s in the CUDA comparison,
+MetOcean WW3 7.14.mos Fortran with 24 MPI ranks took 58.32 s in the CUDA comparison,
 giving a runtime ratio of 25.47 (v). The ratio applies to the tested builds, hardware
 and workload. The pinned NOAA WW3 7.14 Fortran OpenMP build took 27.75 s, giving a
 separate CUDA runtime ratio of 12.12 (v).

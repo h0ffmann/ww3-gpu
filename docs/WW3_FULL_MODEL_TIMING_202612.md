@@ -84,7 +84,7 @@ placement would each need a controlled comparison ⚠.
 - (v) [NOAA-EMC WW3 at `03adda91`](https://github.com/NOAA-EMC/WW3/blob/03adda91a1421898ac1ac4433f909e8519e13800/model/src/w3initmd.F90#L130)
   identifies itself as version 7.14. The [fork base record](https://github.com/h0ffmann/ww3-gpu/blob/be2ead53bbc0553fa6ac8d408bf3c269c210d1be/kokkos/src/fortran_iface/WW3_BASE)
   pins this source for `--ww3-noaa`.
-- (v) [MetOcean WW3 7.14 at `92e2cf66`](https://github.com/metocean/WW3/tree/92e2cf66af6e15ae80eb12562f2b05d4a2d75df5)
+- (v) [MetOcean WW3 `7.14.mos-92e2cf6`, the project reference](https://github.com/metocean/WW3/tree/92e2cf66af6e15ae80eb12562f2b05d4a2d75df5)
   is timed with [`switch_lab_mpi`](https://github.com/h0ffmann/ww3-gpu/blob/be2ead53bbc0553fa6ac8d408bf3c269c210d1be/switches/switch_lab_mpi).
 - (v) The [strict serial CUDA replay](https://github.com/h0ffmann/ww3-gpu/blob/642547e/docs/log/2026-12-05-strict-cuda-serial-replay.md)
   records byte comparisons at an earlier revision. The timing run has its own output checks below.

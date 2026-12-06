@@ -33,7 +33,7 @@ abstract: |
   `ww3_grid`, `ww3_strt`, `ww3_prep` e `ww3_shel` sem Fortran, e 96 arquivos de saída são
   idênticos byte a byte à referência. Em um caso completo numa RTX 4090, o ww3-gpu produziu
   saídas de grade idênticas byte a byte às do caminho Fortran. A mediana do tempo de execução
-  foi de 2,29 s, ante 58,32 s do MetOcean WW3 7.14 com 24 processos MPI. A matriz estrita de
+  foi de 2,29 s, ante 58,32 s do MetOcean WW3 7.14.mos com 24 processos MPI. A matriz estrita de
   testes de regressão está pendente na revisão usada para medir os tempos.
 keywords:
   - WAVEWATCH III

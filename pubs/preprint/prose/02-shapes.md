@@ -3,7 +3,7 @@
 |                         | ww3-gpu (C++/Kokkos)                                                  | chaceon (Rust)                                   |
 |:---------------------|:---------------------------------------|:-------------------------------------|
 | Shape                   | Inside WW3: the Fortran calls C++ through a `bind(C)` shim, one flag for each routine | Replaces WW3: no Fortran in a chaceon process    |
-| Reference               | NOAA-EMC/WW3 `03adda91`, through a fork that adds 5 687 lines and removes none | MetOcean WW3 7.14, `92e2cf66`                    |
+| WW3 reference           | MetOcean WW3 `7.14.mos-92e2cf6` [@metoceanww3] | MetOcean WW3 `7.14.mos-92e2cf6` [@metoceanww3] |
 | CPU parity against      | the Fortran path of the same executable                               | a reference that is compiled separately          |
 | Device targets          | Kokkos 5.2.2, CUDA backend (`sm_89`); OpenMP on the CPU               | rust-gpu (SPIR-V, Vulkan) and Rust-CUDA (PTX)    |
 | Spectrum resident on the device | yes, on the OpenMP backend                                    | yes, in SPIR-V on CPU Vulkan (lavapipe)          |
@@ -37,20 +37,17 @@ in its NOAA progress record [@noaarecord]. The DIA port is also published alone 
 ww3-dia-gpu-v2 [@diagpuv2]. That repository compares the port with an earlier CUDA kernel of the
 same routine.
 
-@fig:runtimes shows the six runtimes of one command, `scripts/ww3-gpu.sh`. `--ww3` runs the
-Fortran of WW3 and is the reference: each other runtime must give its bits. `--ww3-gpu` builds
-the fork with the KOKKOS switch and links the Kokkos port. With `--cpu` it runs on OpenMP, and
-with `--gpu` it runs on CUDA. In that executable, one flag for each routine selects the Fortran
-or the Kokkos code. `--chaceon`, or `--cceon`, runs WW3 rewritten in Rust, with no Fortran in
-the process, on the CPU or on a GPU. `--ww4` is for WAVEWATCH IV when it is released. Today it
-builds the development code from a fork, and it stops with exit code 5 when the case needs a part
-that is not ported. `--ww3` builds MetOcean WW3 7.14 at `92e2cf66`, and the script compares the
-files of a `--chaceon` run with those of `--ww3`, built with chaceon's switch. Two arrows of the
-figure are the design and not what the script does yet ⚠. The script compares `--ww3-gpu` with
-NOAA WW3 `03adda91`, the base of its fork, until the fork is moved onto MetOcean WW3. And
-`--chaceon --gpu` stops with exit code 5, because chaceon has not run on a real GPU.
+@fig:runtimes shows the six runtimes of `scripts/ww3-gpu.sh`. The project reference is
+MetOcean WAVEWATCH III `7.14.mos-92e2cf6`, commit `92e2cf66` [@metoceanww3].
+`--ww3` builds that release and `--chaceon --cpu` compares with it using chaceon's
+switch. `--ww3-gpu` runs the Kokkos port with OpenMP or CUDA. Its strict parity
+tests compare Kokkos and Fortran paths of the same executable. The runner also
+compares the Kokkos run with the fork's NOAA base at `03adda91` using `--ww3-noaa`.
+Strict Kokkos parity against MetOcean remains pending ⚠. The CUDA option for
+chaceon stops with exit code 5. The WW4 runner also stops with exit code 5 when
+a case needs a part that is still missing.
 
-![The six runtimes of ww3-gpu. A dashed arrow points to the run that must give the same bits: all
-five point to `--ww3`, the reference. Today the script compares `--ww3-gpu` with NOAA WW3
-`03adda91`. Drawn with Archify from `docs/archify/ww3-gpu-runtimes.json`
+![The six runtimes and their intended comparison with the MetOcean reference.
+The Kokkos parity gate uses the Fortran path of the same executable.
+Drawn with Archify from `docs/archify/ww3-gpu-runtimes.json`
 [@ww3gpu].](figures/runtimes.pdf){#fig:runtimes width=100%}

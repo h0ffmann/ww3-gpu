@@ -27,7 +27,7 @@ abstract: |
   time on a case of 9 520 points. chaceon runs `ww3_grid`, `ww3_strt`, `ww3_prep` and `ww3_shel`
   without Fortran, and 96 output files are byte-identical to the reference. In one full case,
   ww3-gpu on an RTX 4090 produced byte-identical grid outputs against its Fortran path. The
-  median runtime was 2.29 s, versus 58.32 s for the 24-rank MetOcean WW3 7.14 MPI build.
+  median runtime was 2.29 s, versus 58.32 s for the 24-rank MetOcean WW3 7.14.mos MPI build.
   Strict matrix replay at the timing revision is pending.
 keywords:
   - WAVEWATCH III

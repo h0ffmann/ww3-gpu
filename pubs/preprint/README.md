@@ -55,7 +55,7 @@ language model (arXiv:2606.11356), as summarised in
 the NOAA progress record and ADR-0001 at `58167d7`,
 [h0ffmann/ww3-dia-gpu-v2](https://github.com/h0ffmann/ww3-dia-gpu-v2) at `32aa2ef`, and the Lean 4
 `ocean-waves` package in [h0ffmann/proof](https://github.com/h0ffmann/proof/tree/b863c15/ocean-waves)
-at `b863c15`, whose theorems are quoted from its README (v, read 2026-11-11). The December
-revision adds the case-specific end-to-end CUDA measurements and the limits of their output
+at `b863c15`, whose theorems are quoted from its README (v, read 2026-11-11). The project reference is MetOcean WAVEWATCH III `7.14.mos-92e2cf6` (v, the
+release tag matches the `WW3-metocean-7.14/` pin). The December revision adds the case-specific end-to-end CUDA measurements and the limits of their output
 checks. [Timing record](../../docs/WW3_FULL_MODEL_TIMING_202612.md). The full paper on the
 discrete interaction approximation (DIA) port is under review on its own branch.

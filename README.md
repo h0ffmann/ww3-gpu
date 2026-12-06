@@ -46,6 +46,10 @@ same calculation at every grid point, so it fits a GPU well. WW3 has no official
 
 ## what this project does
 
+The WW3 reference is [MetOcean WAVEWATCH III `7.14.mos-92e2cf6`](https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6),
+built by `just run --ww3` (v, the release tag matches the `WW3-metocean-7.14/` pin).
+The Kokkos parity matrix compares against the Fortran path of the same executable.
+
 We rewrite the slowest parts of WW3 in C++ with
 [Kokkos](kokkos/README.md#why-kokkos-not-fortran-90-in-plain-words), a library that lets one copy
 of the code run on CPU cores or on an NVIDIA GPU. We rewrite one routine (a self-contained piece
@@ -95,8 +99,8 @@ one that was not.
 (v) On an Intel Core i9-14900 and NVIDIA RTX 4090, the `full` case took **2.29 s on
 CUDA** and **13.89 s with Kokkos OpenMP**, versus **27.75 s with NOAA WW3 7.14
 Fortran**. That is **12.12×** and **2.00×** relative to the pinned NOAA OpenMP build.
-CUDA also ran **6.07×** as fast as Kokkos OpenMP. The separate MetOcean WW3 7.14
-Fortran build took **58.32 s** with 24 MPI ranks, or **25.47×** the CUDA time.
+CUDA also ran **6.07×** as fast as Kokkos OpenMP. The MetOcean WW3 7.14.mos reference
+build took **58.32 s** with 24 MPI ranks, or **25.47×** the CUDA time.
 
 [![Median model time for NOAA and MetOcean WW3 7.14 and the Kokkos CPU and GPU builds](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
 
