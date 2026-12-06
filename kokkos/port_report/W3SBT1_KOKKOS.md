@@ -1,7 +1,7 @@
 # W3SBT1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not regtested: called only by the Kokkos `W3SRCE`, and
-regtested with it at the checkpoint of that unit (ADR-0011). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SRCE`, behind `WW_KOKKOS_SRCE` (default off).
+**Status:** Ported. A strict serial OpenMP replay passed with BT1
+inside the Kokkos `W3SRCE` batch (v). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SRCE`, behind `WW_KOKKOS_SRCE` (default off).
 
 JONSWAP bottom friction (`BT1`).
 
@@ -29,7 +29,6 @@ None. No timing without parity (`AGENTS.md`).
 
 ## How it was regtested
 
-Not yet. It runs only inside the Kokkos `W3SRCE` ([`W3SRCE_KOKKOS.md`](W3SRCE_KOKKOS.md)) and is
-regtested with it, at the checkpoint of that unit (ADR-0011). What ran, 2026-10-15 (v): the
-`openmp-release` and `serial-debug` builds (no warning, ctest 10/10 each, none of them a test of
-the port, ADR-0010) and the `cuda-release` compile, never run.
+(v) The SRCE-only OpenMP replay of the 15 km Adriatic case passed strict
+comparison. See the [run record](../../docs/log/2026-12-06-adriatic-st1-openmp-replays.md#bt1-in-the-openmp-source-term-batch)
+for the switch, source revisions, execution evidence and comparator result.

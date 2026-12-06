@@ -76,7 +76,7 @@ gerado por `just port-score`. A fração do tempo de execução foi medida numa 
 |---|---|---|
 | reescritas: existe uma versão em C++ | 344 de 1 023 | 99,3 % |
 | conectadas: o WW3 chama a versão em C++ quando a chave está ligada | 91 | 99,3 % |
-| conferidas com a bateria de testes do próprio WW3 | 26 | 98,6 % |
+| conferidas com a bateria de testes do próprio WW3 | 28 | 99,2 % |
 
 As quatro rotinas de propagação acrescentadas à contagem passaram na
 [seleção serial de testes estritos em modo residente](docs/log/2026-12-06-resident-propagation-parity.md) (v).
