@@ -75,7 +75,7 @@ toolchain-smoke:
 run *args:
     @bash scripts/ww3-gpu.sh "$@"
 
-# Compare six-hour WW3 runtimes on the 0.25-degree sample grid.
+# Compare WW3 runtimes on the 0.25-degree sample grid.
 benchmark-quarter-degree *args:
     python3 scripts/quarter_degree_benchmark.py "$@"
 

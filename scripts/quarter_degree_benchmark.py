@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Compare six-hour WW3 runtimes on the quarter-degree sample case."""
+"""Compare WW3 runtimes on a quarter-degree sample grid."""
 
 import argparse
 import csv
+from datetime import datetime, timedelta
 import filecmp
 import os
 from pathlib import Path
@@ -29,7 +30,7 @@ def revision(tree):
     ).strip()
 
 
-def make_case(case, nx, ny, wind):
+def make_case(case, nx, ny, wind, hours=6):
     case.mkdir()
     for namelist in (ROOT / "examples/01-fetch-limited-growth").glob("*.nml"):
         shutil.copy2(namelist, case)
@@ -41,7 +42,8 @@ def make_case(case, nx, ny, wind):
         text = re.sub(rf"(RECT%N{axis}\s*=\s*)\d+", rf"\g<1>{size}", text)
     grid.write_text(text)
     shel = case / "ww3_shel.nml"
-    text = shel.read_text().replace("20200103 000000", "20200101 060000")
+    stop = datetime(2020, 1, 1) + timedelta(hours=hours)
+    text = shel.read_text().replace("20200103 000000", stop.strftime("%Y%m%d %H%M%S"))
     text = re.sub(r"(HOMOG_INPUT\(1\)%VALUE1\s*=\s*)10\.", rf"\g<1>{wind:.6f}", text)
     shel.write_text(text)
     (case / "depth.inp").write_text((" ".join(["250"] * nx) + "\n") * ny)
@@ -105,6 +107,7 @@ def main():
     parser.add_argument("--parallel", action="store_true",
                         help="run NOAA with OpenMP and MetOcean with MPI on the available CPUs")
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--hours", type=int, default=6, help="simulated hours per member (default: 6)")
     parser.add_argument("--grid", type=int, nargs=2, metavar=("NX", "NY"), default=(61, 5))
     parser.add_argument("--members", type=int, default=1,
                         help="independent wind members, evenly spaced from 8 to 12 m/s")
@@ -115,6 +118,9 @@ def main():
         threads = len(os.sched_getaffinity(0)) if args.parallel else 4
     if not (3 <= args.runs <= 99 and threads > 0 and args.jobs > 0):
         parser.error("use 3–99 runs and positive thread and job counts")
+
+    if args.hours < 1:
+        parser.error("use a positive number of simulated hours")
 
     nx, ny = args.grid
     if not (5 <= nx <= 721 and 5 <= ny <= 121 and args.members > 0):
@@ -128,8 +134,8 @@ def main():
     for member in range(args.members):
         wind = 10.0 if args.members == 1 else 8.0 + 4.0 * member / (args.members - 1)
         suffix = "" if args.members == 1 else f"-{member + 1:03d}"
-        case = output / f"quarter-degree-6h{suffix}"
-        make_case(case, nx, ny, wind)
+        case = output / f"quarter-degree-{args.hours}h{suffix}"
+        make_case(case, nx, ny, wind, args.hours)
         cases.append((case, wind))
 
     env = {key: value for key, value in os.environ.items()
@@ -179,7 +185,7 @@ def main():
 
     with summary.open("w") as stream:
         stream.write(f"# ww3-gpu: {revision(ROOT)}\n")
-        stream.write(f"# grid: {nx} x {ny} at 0.25 degrees; six hours; members: {args.members}\n")
+        stream.write(f"# grid: {nx} x {ny} at 0.25 degrees; {args.hours} hours; members: {args.members}\n")
         noaa_threads = threads if args.parallel else 1
         stream.write(f"# NOAA: {noaa_switch}, {noaa_threads} threads\n")
         stream.write(f"# MetOcean: {metocean_switch}, {ranks} ranks\n")
