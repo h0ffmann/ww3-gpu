@@ -116,11 +116,11 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
 ```
 
 (v) Entry 048 added a strict pass, bringing the count to 41 distinct
-passes. Entries 049 through 057 stopped on both paths while reading
+passes. Entries 049 through 061 stopped on both paths while reading
 `ww3_shel.inp`. At WW3 `cd057c92`, both logs for each case report
 the same bad-integer error at `model/src/ww3_shel.F90:1333`.
 
-(v) The generated switches for 049 through 057 all contain `BT1 IC0`.
+(v) The generated switches for 049 through 061 all contain `BT1 IC0`.
 The resident profile applies the lab switch in
 `regtests/cmake/stage.cmake:47–48`. In WW3 at this pin,
 `model/src/ww3_shel.F90:658–680` sets the first forcing index to
@@ -131,8 +131,8 @@ a forcing flag in place of an integer.
 
 ```bash
 matrix=build/ww3-gpu-matrix-cuda-mpi-resident
-rg -B1 'Bad integer' "$matrix"/logs/{49..57}.{F,K}.log
-rg 'BT1.*IC0' "$matrix"/build_{49..57}_SHRD/switch
+rg -B1 'Bad integer' "$matrix"/logs/{49..61}.{F,K}.log
+rg 'BT1.*IC0' "$matrix"/build_{49..61}_SHRD/switch
 ```
 
 (v) The four-job temperature peak remained 50 °C.
@@ -144,3 +144,21 @@ conflicting operation options. In the generated MPEU build directory,
 `make -n libmpeu.a` prints `ar libmpeu.a ...` with no operation argument.
 The resulting missing MCT module prevents the coupling build from
 finishing. The dependency build failure supplies no port comparison.
+
+## OASIS dependency build
+
+(v) Entries 062, 063 and 065 through 068 stopped during the OASIS3-MCT
+build. The MCT makefile expands its archiver command to
+`ar libmpeu.a …`. The archiver rejects the command and the later
+PSMILe compile cannot find `mct_mod.mod`.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg 'two different operation' \
+  "$matrix"/regtests/ww3_tp2.14/work_F_{62,63,65,66,67,68}/work_oasis3-mct/COMP.err
+```
+
+(v) In a scratch copy of OASIS3-MCT, setting `AR = @AR@ cr` in
+`lib/mct/Makefile.conf.in` let `make -f TopMakefileOasis3` produce
+`libmpeu.a`, `libmct.a`, `libscrip.a` and `libpsmile.MPI1.a`
+under the pinned CUDA shell. Coupled WW3 replay is pending ⚠.
