@@ -48,3 +48,8 @@ command above using the filter `-R '^(selection:count$|04[01]:)'`.
 (v) Entry 042 (`mww3_test_04`, `PR3_UQ_MPI_SCRIP`) passed strict
 comparison with zero differences across 27 files. Replay it with the
 command above using the filter `-R '^(selection:count$|042:)'`.
+
+(v) Entries 043 and 044 (`mww3_test_04`, `PR3_UQ_MPI_SCRIP` and
+`PR3_UQ_MPI_SCRIPNC`, respectively) passed strict comparison with zero
+differences across 25 files each. Replay them with the command above
+using the filter `-R '^(selection:count$|04[34]:)'`.
