@@ -14,8 +14,8 @@
     {
       "id": "case",
       "type": "external",
-      "label": "Mesma previsão de 6 h em grade de 0,25°",
-      "sublabel": "61 × 5 pontos · mediana de três execuções do ww3_shel",
+      "label": "Previsão de 6 h em grade de 0,25° · mediana de 3 execuções",
+      "sublabel": "Matheus Hoffmann · Orientação: Pedro Veras Guimarães, PhD",
       "pos": [
         328,
         36

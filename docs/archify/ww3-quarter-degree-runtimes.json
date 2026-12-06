@@ -14,8 +14,8 @@
     {
       "id": "case",
       "type": "external",
-      "label": "Same 6-hour forecast on a 0.25° grid",
-      "sublabel": "61 × 5 points · median of three ww3_shel runs",
+      "label": "6-hour forecast at 0.25° · median of 3 runs",
+      "sublabel": "Matheus Hoffmann · Advised by Pedro Veras Guimarães, PhD",
       "pos": [
         328,
         36
