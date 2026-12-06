@@ -1,0 +1,70 @@
+# Serial OpenMP replay and CUDA resident batches
+
+2026-12-06, Hoffmann (runs) and Codex (record), #350 and
+[WFIP-0003](../WFIPs/WFIP-0003-kokkos-regtest-matrix.md).
+
+## Serial OpenMP replay
+
+(v) The owner ran the serial matrix on an Intel Core i9-14900. The saved
+`summary.tsv` records ww3-gpu `a63f08e` with local changes, WW3 `30cd0999`,
+the OpenMP backend and strict comparison.
+
+```bash
+WW3GPU_ROUTINES=SNL1,SDS4,SIN4,SPR4 WW3GPU_OMP_THREADS=1 \
+  just ww3-gpu-matrix 2 serial
+```
+
+(v) CTest reported 108 passes, including 104 model entries and four driver
+checks, in 4715.28 s wall time. Summing the `test_comp` column in
+`build/ww3-gpu-matrix-serial-SNL1-SDS4-SIN4-SPR4/summary.tsv` gives zero
+differences across 2317 file comparisons.
+
+## Serial CUDA run
+
+(v) The owner's transcript identifies an NVIDIA GeForce RTX 4090 and shows the
+selection count and both setup fixtures passing. Entries 001 through 006 passed.
+Entry 007 had started when the excerpt ended. The final CUDA verdict and exact
+source revisions for this invocation are pending a matching summary ⚠.
+
+```bash
+WW3GPU_ROUTINES=SNL1,SDS4,SIN4,SPR4 WW3GPU_OMP_THREADS=1 \
+  just ww3-gpu-matrix-cuda 1 serial
+```
+
+## Five serial CUDA resident batches
+
+(v) The selection below covers all seven entries at WW3 `cd057c92` once.
+The list command also shows the entry IDs for the current checkout.
+
+```bash
+WW3GPU_KOKKOS=resident WW3GPU_LAB_SWITCH=ON just ww3-gpu-matrix-list serial
+```
+
+| Batch | Entries | Case |
+|---|---|---|
+| 1 | 001, 002 | `ww3_tp2.6` ST4 and ST4_ASCII |
+| 2 | 003, 007 | `ww3_tp2.15` default Adriatic case and `ww3_ts2` ST4_PR3_UQ |
+| 3 | 005 | `ww3_tp2.15` with `input_const` |
+| 4 | 006 | `ww3_tp2.15` with `input_rho` |
+| 5 | 004 | `ww3_tp2.15` with the 5 km Adriatic grid |
+
+Run one batch at a time from the repository root. Each command asks for GPU
+supervision and uses one job and one OpenMP thread. The batches share
+`build/ww3-gpu-matrix-cuda-serial-kokkos-resident-lab/`. Its summary collects
+the saved rows across batches. Use each batch's CTest verdict for that batch's
+result.
+
+```bash
+cuda_resident_batch() {
+  WW3GPU_KOKKOS=resident WW3GPU_LAB_SWITCH=ON WW3GPU_OMP_THREADS=1 \
+    just ww3-gpu-matrix-cuda 1 serial -R "^(selection:count$|(${1}):)"
+}
+
+cuda_resident_batch '001|002'  # Batch 1
+cuda_resident_batch '003|007'  # Batch 2
+cuda_resident_batch '005'      # Batch 3
+cuda_resident_batch '006'      # Batch 4
+cuda_resident_batch '004'      # Batch 5
+```
+
+CUDA resident execution is pending owner supervision ⚠.
