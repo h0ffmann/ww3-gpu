@@ -513,6 +513,14 @@ PartBufs& part_bufs() {
   return *b;
 }
 
+// W3KOKKOS_OUTG calls the partition step immediately after the field step for the same grid.
+struct SeaPointMap {
+  const int* mapsf = nullptr;
+  int iaproc = 1;
+  int naproc = 1;
+};
+thread_local SeaPointMap last_field_map;
+
 int run_part(const int* ipar, const float* rpar, const int* flogrd, const int* flogr2, const int* mapsf,
              const int* mapsta, const int* icprt, const float* dtprt, float* const* fields) {
   const int nseal = ipar[WW_OUTGP_NSEAL], nsea = ipar[WW_OUTGP_NSEA], nx = ipar[WW_OUTGP_NX];
@@ -535,6 +543,15 @@ int run_part(const int* ipar, const float* rpar, const int* flogrd, const int* f
   PartBufs& b = part_bufs();
   ww::iogo::W3OutgScalars s{};
   s.nseal = nseal;
+  if (last_field_map.mapsf == mapsf) {
+    s.iaproc = last_field_map.iaproc;
+    s.naproc = last_field_map.naproc;
+  } else if (nseal == nsea) {
+    s.iaproc = 1;
+    s.naproc = 1;
+  } else {
+    return fail(WW_KOKKOS_ERR_BAD_SHAPE, "ww_outg_part: missing distributed sea-point map");
+  }
   s.noswll = noswll;
   s.undef = rpar[WW_OUTGP_UNDEF];
   s.wscut = rpar[WW_OUTGP_WSCUT];
@@ -665,6 +682,9 @@ extern "C" int ww_outg_va(int igrid, const int* ipar, int nipar, const float* rp
     if (nested_in_openmp()) return fail(WW_KOKKOS_ERR_UNSUPPORTED, "inside an OpenMP region");
     const int st = run(igrid, ipar, nipar, rpar, flogrd, flogr2, flogrr, va, nspec, nsealm, cg, wn, dw, sig,
                        dden, dsii, ecos, esin, ec2, es2, esc, mapsf, mapsta, fields);
+    last_field_map = {};
+    if (st == WW_KOKKOS_OK && nipar > WW_OUTG_NAPROC)
+      last_field_map = {mapsf, ipar[WW_OUTG_IAPROC], ipar[WW_OUTG_NAPROC]};
     // W3OUTG reads A and never writes it: d_va keeps the state device_va left (BOTH or DEVICE).
     return st;
   } catch (const std::bad_alloc& e) {
