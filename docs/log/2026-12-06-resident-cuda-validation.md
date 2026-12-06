@@ -89,3 +89,29 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
 
 The four-job outcome and the full MPI verdict on the later runtime
 revision remain pending ⚠.
+
+## Four-job MPI checkpoint
+
+(v) At the checkpoint after entry 049 reported its result, the four-job
+phase had added 11 distinct passes (036, 037 and 039 through 047).
+Their strict rows recorded zero differences across 299 file comparisons.
+That brings the combined count to 40 distinct passes from the 82-entry
+selection. The repeat of entry 012 again matched all 23 files, so it
+counts once. The four-job temperature trace had peaked at 50 °C.
+
+(v) Entry 049 (`ww3_tbt1.1`, `BT8_MPI`) stopped during gridded NetCDF
+post-processing in both paths. The two logs report the same error,
+`Bad integer for item 1 in list input`, while reading
+`ww3_ounf.inp`. It produced no completed comparison pair.
+Entry 038 completed only the Kokkos path, so it also has no comparison
+verdict. The isolated replay will revisit both cases.
+
+The four-job continuation repeated entry 012 after the handoff. The
+command for the checkpoint uses the same runtime and WW3 revisions as
+the preceding MPI section.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 4 mpi \
+  -R '^(selection:count$|01[23]:|03[6-9]:|0[4-7][0-9]:|08[0-2]:)'
+```
