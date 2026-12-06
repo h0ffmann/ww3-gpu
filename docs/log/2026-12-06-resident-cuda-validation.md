@@ -99,10 +99,9 @@ That brings the combined count to 40 distinct passes from the 82-entry
 selection. The repeat of entry 012 again matched all 23 files, so it
 counts once. The four-job temperature trace had peaked at 50 °C.
 
-(v) Entry 049 (`ww3_tbt1.1`, `BT8_MPI`) stopped during gridded NetCDF
-post-processing in both paths. The two logs report the same error,
-`Bad integer for item 1 in list input`, while reading
-`ww3_ounf.inp`. It produced no completed comparison pair.
+(v) Entry 049 (`ww3_tbt1.1`, `BT8_MPI`) stopped at the model start-time
+read in both paths. NetCDF post-processing also reported an error after
+the model stopped. Entry 049 produced no completed comparison pair.
 Entry 038 completed only the Kokkos path, so it also has no comparison
 verdict. The isolated replay will revisit both cases.
 
@@ -117,8 +116,23 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
 ```
 
 (v) Entry 048 added a strict pass, bringing the count to 41 distinct
-passes. Entries 050 through 053 stopped on both paths while reading
-`ww3_shel.inp`. All eight logs report the same bad-integer error at
-`model/src/ww3_shel.F90:1333` at WW3 `cd057c92`. The failure occurs
-during model input, whereas entry 049 reaches NetCDF post-processing.
-The four-job temperature peak remained 50 °C.
+passes. Entries 049 through 054 stopped on both paths while reading
+`ww3_shel.inp`. At WW3 `cd057c92`, both logs for each case report
+the same bad-integer error at `model/src/ww3_shel.F90:1333`.
+
+(v) The generated switches for 049 through 054 all contain `BT1 IC0`.
+The resident profile applies the lab switch in
+`regtests/cmake/stage.cmake:47–48`. In WW3 at this pin,
+`model/src/ww3_shel.F90:658–680` sets the first forcing index to
+`-7` when the original experimental bottom-friction or ice switch
+is active. With the lab switch, the legacy forcing loop at lines
+1244–1251 reads fewer records. The start-time read then encounters
+a forcing flag in place of an integer.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg -B1 'Bad integer' "$matrix"/logs/{49..54}.{F,K}.log
+rg 'BT1.*IC0' "$matrix"/build_{49..54}_SHRD/switch
+```
+
+(v) The four-job temperature peak remained 50 °C.
