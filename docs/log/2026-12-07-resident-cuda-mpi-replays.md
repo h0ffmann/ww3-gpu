@@ -54,10 +54,14 @@ inputs, one MPI rank and one OpenMP thread per case on the RTX 4090
 overlays lab source terms. In the isolated replay, the generated
 `switch_*_KOKKOS` files instead used the original switch words plus
 `KOKKOS`. The strict resident flags were unchanged. Run from the
-configured CUDA shell with the original-switch cases staged in `$out`:
+configured CUDA shell after staging the corresponding entries in the
+CTest manifest:
 
 ```bash
-ctest --test-dir "$out" -j 3 -R '^(049|05[0-2]|05[6-9]|06[01]):' --output-on-failure
+# Manifest containing cases 049 and 056.
+ctest --test-dir "$out" -j 2 --output-on-failure
+# Manifest containing cases 050–052 and 057–061.
+ctest --test-dir "$out" -j 3 --output-on-failure
 ```
 
 All ten Fortran legs completed. Each CUDA leg stopped in `W3INIT` because
