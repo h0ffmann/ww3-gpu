@@ -76,3 +76,36 @@ The four passes close their earlier build or coupled startup failures at the
 recorded pins. Full resident MPI validation remains pending. The ESMF cases
 081 and 082 and the MPI cases 079 and 080 were still running when this
 entry was written (v, process and CTest logs).
+
+### Update, 2026-12-07
+
+A strict case 021 control with all CUDA parts off still differed in six
+of 39 files, while the Fortran repeat matched all 39 (v, matrix rows).
+A direct replay with the same executable and staged inputs reproduced
+the three restart differences by adding an unused environment variable
+(v, byte comparisons). Valgrind Memcheck with `--track-origins=yes` traced
+an uninitialized value in the Fortran flux update at
+`w3uqckmd.F90:1276` to the `SEQL` allocation at
+`wmgridmd.F90:4718`–`4725` in WW3 `cd057c92` (v, allocation address
+and debug information). A debugger trace at `wminiomd.F90:3396` found
+that the first visits to the grid pairs 2 from 3 and 3 from 4 read slots
+before the local exchange filled them (v, compared `NAVG` slots with
+`OUTDAT` destinations). [Diagnostic trace][startup-trace]
+
+On the RTX 4090 with ww3-gpu `511a2e0` and WW3 `cd057c92`, the following
+diagnostic with identical allocator fill in both legs gave
+`test.comp=0/39` and `nccmp-tol=PASS` for both cases (v, CTest and matrix
+rows). The GPU peaked at 41 °C (v, maximum of the watchdog samples).
+
+```bash
+MALLOC_PERTURB_=255 PRTE_MCA_hwloc_default_binding_policy=none \
+  ctest --test-dir "$out" -j 2 -FA '.*' -R '^(021|035):' --output-on-failure
+```
+
+Running the same diagnostic with `-j 1 -R '^032:'` reproduced the SCRIP
+stop at the same grid, cell, edge and remaining segment fraction in both
+legs (v, model logs). The original strict verdicts for cases 021, 032
+and 035 remain failures. [Allocator diagnostic][allocator-check]
+
+[startup-trace]: https://github.com/h0ffmann/ww3-gpu/pull/449#issuecomment-7478188339
+[allocator-check]: https://github.com/h0ffmann/ww3-gpu/pull/449#issuecomment-7478291177
