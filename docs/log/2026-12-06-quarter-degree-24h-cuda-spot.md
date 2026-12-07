@@ -37,8 +37,25 @@ with zero missing values in either direction according to `nccmp-tol`.
 Their headers recorded different build switches. The OpenMP result
 matched the Fortran path of its own executable in both files.
 
-The full five-member comparison, MetOcean result, and same-executable
-CUDA parity are pending ⚠. Strict matrix regtest pending ⚠.
+(v) The first MetOcean run, using 32 MPI ranks, also matched every
+common numeric field of the NOAA file. The comparison used the first
+MetOcean NetCDF snapshot saved as `ww3-ref.nc` and checked in both
+directions. Each of the four builds agrees exactly on the common
+numeric fields of this first 24-hour member.
+
+The OpenMP leg of the benchmark command above also completed three
+timed runs of MetOcean and Kokkos OpenMP for this member (v,
+`members.tsv` and the OpenMP run's `perf.tsv`).
+
+| Build | Runs (s) | Median (s) |
+|---|---|---:|
+| NOAA Fortran, 32 OpenMP threads | 74.789, 76.356, 75.020 | 75.020 |
+| MetOcean Fortran 7.14, 32 MPI ranks | 132.210, 141.070, 136.990 | 136.990 |
+| Kokkos OpenMP resident, 32 host threads | 42.630, 41.990, 43.280 | 42.630 |
+| Kokkos CUDA resident, one RTX 4090 | 6.020, 6.240, 5.980 | 6.020 |
+
+The full five-member timing comparison and same-executable CUDA
+parity are pending ⚠. Strict matrix regtest pending ⚠.
 
 Build the README images from the captured timings:
 
