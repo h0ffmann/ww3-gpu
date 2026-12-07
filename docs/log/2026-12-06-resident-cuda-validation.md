@@ -237,3 +237,31 @@ matrix=build/ww3-gpu-matrix-cuda-mpi-resident
 rg 'Warning:' "$matrix"/logs/{73,74,75,76}.test_comp.port.log
 rg 'ESMFMKFILE must be defined' "$matrix"/logs/{77,78,81,82}.{F,K}.log
 ```
+
+## ESMF coupled replay startup, 7 December
+
+(v) The replay of entries 077 and 078 used ww3-gpu `84c0efc`,
+WW3 `cd057c92` and ESMF 8.9.0 built with the pinned GNU Fortran
+and Open MPI toolchain. The coupled diagnostic executable linked
+against WW3's ESMF library with the matrix's `MPI_KOKKOS` switch.
+The same executable was staged for each comparison path.
+
+(v) Both paths reached `InitializeP1` and stopped when WW3 read the
+external clock at `model/src/wmesmfmd.F90:981`. The scratch driver
+replaced its default run sequence without setting the clock on the
+new slot. Setting the slot's clock before adding the run elements
+let initialization continue.
+
+(v) The scratch driver then registered the six partitioned Stokes
+drift velocity fields and the wave bottom current period requested
+by `model/src/wmesmfmd.F90:1230-1290`. The staged ESMF configuration
+used the start and stop dates from the WW3 inputs. Both Fortran runs
+reached `ModelAdvance` on 1 April 2021. The strict comparison
+verdicts are pending ⚠.
+
+```bash
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg '^(start|stop)_time:' "$matrix/regtests/ww3_ufs1.1/input/ww3_esmf.rc"
+rg 'current time: 2021|entered ModelAdvance' \
+  "$matrix"/regtests/ww3_ufs1.1/work_F_{77,78}/PET0.ESMF_LogFile
+```
