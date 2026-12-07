@@ -134,6 +134,10 @@ same six-hour 0.25° case on a shared i9-14900 and RTX 4090 workstation.
 
 ### larger quarter-degree ensemble
 
+[![24-hour first-member runtime bars for NOAA OpenMP and resident CUDA](docs/media/quarter-degree-24h-first-member-runtime.png)](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
+
+(v) On the first 24-hour member, resident CUDA ran in **6.020 s** versus **75.020 s** for NOAA with 32 OpenMP threads, a **12.46×** speedup. [Hardware, input, raw runs and output agreement](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md).
+
 The larger case uses five independent 24-hour wind members on a
 241 × 41 grid at 0.25°. Each member uses the available CPU workers.
 NOAA Fortran uses OpenMP threads and MetOcean 7.14 uses MPI ranks.

@@ -43,3 +43,22 @@ Generate the README bar charts from the [captured summary](../data/ww3_quarter_d
 ```bash
 python3 scripts/full_model_timing_plot.py --quarter-degree
 ```
+
+## Cross-build output comparison
+
+(v) All six build pairs had zero differences and zero dropped values in
+their common numeric fields for the first repeat. The Kokkos OpenMP and
+CUDA NetCDF files were byte-identical. The native `out_grd.ww3` files
+also matched between NOAA and each Kokkos backend. The three comparisons
+involving MetOcean had different file bytes and identical common numeric
+fields.
+
+Compare the four outputs from the command above with the comparator
+built by the benchmark:
+
+```bash
+python3 scripts/quarter_degree_compare.py "$run_dir" \
+  kokkos/build/openmp-release/tools/nccmp-tol/nccmp-tol
+```
+
+Set `run_dir` to the benchmark output directory.
