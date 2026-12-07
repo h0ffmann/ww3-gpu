@@ -1,6 +1,6 @@
 # Isolated resident CUDA replays
 
-7 December 2026, Codex. Follow-up to [PR #443](https://github.com/h0ffmann/ww3-gpu/pull/443).
+7 December 2026, Codex. [PR #448](https://github.com/h0ffmann/ww3-gpu/pull/448) follows [PR #443](https://github.com/h0ffmann/ww3-gpu/pull/443).
 
 ## Question
 
@@ -11,9 +11,10 @@ newer revision, and does entry 032 reach strict comparison?
 
 (v) The isolated runs used ww3-gpu `511a2e0`, WW3 `cd057c92`,
 and an RTX 4090 with one MPI rank and one OpenMP thread per entry.
-Use a staged `mpi-resident` CUDA matrix with those settings.
 
 ```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 2 mpi -R '^setup:' -FA '.*'
 matrix=build/ww3-gpu-matrix-cuda-mpi-resident
 ctest --test-dir "$matrix" -j 1 -FA '.*' -R '^013:' --output-on-failure
 ctest --test-dir "$matrix" -j 2 -FA '.*' -R '^03[28]:' --output-on-failure
