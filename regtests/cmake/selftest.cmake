@@ -123,6 +123,8 @@ ww3gpu_entry_args(a 6 K u "-s MPI_OMPH -w work_a -m grdset_a -f -p $mpi -n $npl 
 expect("${a}" "-m;grdset_a;-f;-p;mpirun;-n;8;-t;2;-s;MPI_OMPH_KOKKOS;-w;work_K_6;${t}/model;u" "entry args, the ufs entries' $npl and $nth1")
 ww3gpu_entry_args(a 5 F b "-s NOFILE -s PD -w work_PD -f -p $mpi -n $(( $np -1 ))" "${t}" 1 4)
 expect("${a}" "-f;-p;mpirun;-n;3;-s;PD_KOKKOS;-w;work_F_5;${t}/model;b" "entry args, $(( $np -1 )) and the last -s")
+ww3gpu_entry_args(a 7 K u "-s MPI -w work_c_npl -m grdset_c -f -p $mpi -n $halfnp" "${t}" 1 3)
+expect("${a}" "-m;grdset_c;-f;-p;mpirun;-n;1;-s;MPI_KOKKOS;-w;work_K_7;${t}/model;u" "entry args, $halfnp rounds down")
 ww3gpu_entry_args(a 3 K a "-i input2 -w work_I" "${t}" 4)
 expect("${a}" "-i;input2;-s;KOKKOS;-w;work_K_3;${t}/model;a" "entry args, no -s, no ounf in input2")
 
