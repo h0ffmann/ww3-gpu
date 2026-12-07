@@ -1,0 +1,3 @@
+build	source revision	median s	runs s
+NOAA Fortran	dea641c427588e5abae00c2fc16de283bf0cf67d	75.020	74.789 76.356 75.020
+Kokkos CUDA resident	cd057c92	6.020	6.020 6.240 5.980

@@ -48,10 +48,13 @@ def draw(labels, medians, *, title, subtitle, xlabel, footer, output,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--quarter-degree", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--quarter-degree", action="store_true")
+    mode.add_argument("--heavy-quarter-degree", action="store_true")
+    mode.add_argument("--heavy-quarter-degree-spot", action="store_true")
     args = parser.parse_args()
     hardware = "Intel Core i9-14900  ·  NVIDIA RTX 4090"
-    if not args.quarter_degree:
+    if not (args.quarter_degree or args.heavy_quarter_degree or args.heavy_quarter_degree_spot):
         with (ROOT / "site/data/full-model-timing.tsv").open(encoding="utf-8") as source:
             rows = list(csv.DictReader(source, delimiter="\t"))
         labels = [row["build"] for row in rows]
@@ -63,7 +66,11 @@ def main():
              annotations=[f"{value:.2f} s" for value in medians])
         return
 
-    with (ROOT / "docs/data/ww3_quarter_degree_6h_20261206.tsv").open(encoding="utf-8") as source:
+    dataset = ("ww3_quarter_degree_24h_20261206.tsv" if args.heavy_quarter_degree
+               else "ww3_quarter_degree_6h_20261206.tsv")
+    if args.heavy_quarter_degree_spot:
+        dataset = "ww3_quarter_degree_24h_spot_20261206.tsv"
+    with (ROOT / "docs/data" / dataset).open(encoding="utf-8") as source:
         rows = list(csv.DictReader((line for line in source if not line.startswith("#")), delimiter="\t"))
     medians = [float(row["median s"]) for row in rows]
     for portuguese in (False, True):
@@ -77,16 +84,36 @@ def main():
         ]
         if portuguese:
             annotations = [label.replace(".", ",") for label in annotations]
+        title = "WAVEWATCH III  |  6 h em grade de 0,25°" if portuguese else "WAVEWATCH III  |  6 h at 0.25°"
+        subtitle = hardware
+        xlabel = ("Tempo mediano do ww3_shel (s), três execuções" if portuguese
+                  else "Median ww3_shel time (s), three runs per build")
+        output = "quarter-degree-runtime"
+        if args.heavy_quarter_degree:
+            title = "WAVEWATCH III  |  Ensemble de 24 h" if portuguese else "WAVEWATCH III  |  24-hour ensemble"
+            grid = "241 × 41 a 0,25°  ·  5 membros" if portuguese else "241 × 41 at 0.25°  ·  5 members"
+            subtitle = f"{grid}  ·  {hardware}"
+            xlabel = ("Mediana do tempo total do ensemble (s), três execuções" if portuguese
+                      else "Median total ensemble time (s), three runs")
+            output = "quarter-degree-24h-runtime"
+            labels[:2] = (["Fortran NOAA · OpenMP", "Fortran MetOcean · MPI"] if portuguese
+                          else ["NOAA Fortran · OpenMP", "MetOcean Fortran · MPI"])
+        colors = ["#8FA3AD", "#8FA3AD", "#2DB9FF", "#FFB547"]
+        if args.heavy_quarter_degree_spot:
+            title = ("WAVEWATCH III  |  24 h, primeiro membro" if portuguese
+                     else "WAVEWATCH III  |  24 h, first member")
+            grid = "241 × 41 a 0,25°  ·  8 m/s" if portuguese else "241 × 41 at 0.25°  ·  8 m/s"
+            subtitle = f"{grid}  ·  {hardware}"
+            labels = (["Fortran NOAA · OpenMP", "Kokkos CUDA residente"] if portuguese
+                      else ["NOAA Fortran · OpenMP", "Kokkos CUDA resident"])
+            colors = ["#8FA3AD", "#FFB547"]
+            output = "quarter-degree-24h-first-member-runtime"
         draw(
-            labels, medians,
-            title="WAVEWATCH III  |  6 h em grade de 0,25°" if portuguese else "WAVEWATCH III  |  6 h at 0.25°",
-            subtitle=hardware,
-            xlabel="Tempo mediano do ww3_shel (s), três execuções" if portuguese
-                   else "Median ww3_shel time (s), three runs per build",
+            labels, medians, title=title, subtitle=subtitle, xlabel=xlabel,
             footer="Razões em relação ao CUDA  ·  Regtest pendente ⚠" if portuguese
                    else "Ratios relative to CUDA  ·  Regtest pending ⚠",
-            output="quarter-degree-runtime-pt.png" if portuguese else "quarter-degree-runtime.png",
-            colors=["#8FA3AD", "#8FA3AD", "#2DB9FF", "#FFB547"],
+            output=f"{output}{'-pt' if portuguese else ''}.png",
+            colors=colors,
             annotations=annotations,
             credit="Matheus Hoffmann  ·  Orientação: Pedro Veras Guimarães, PhD" if portuguese
                    else "Matheus Hoffmann  ·  Advised by Pedro Veras Guimarães, PhD",
