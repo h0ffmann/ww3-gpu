@@ -100,3 +100,30 @@ awk -F '\t' '$1 ~ /^[0-9]+$/ {
 END { for (part in count) print part, count[part] }' \
   build/ww3-gpu-matrix-serial-SNL1-SDS4-SIN4-SPR4/summary.tsv
 ```
+
+## Update, 7 December 2026
+
+(v) The completed serial CUDA run used ww3-gpu `90001af` and WW3
+`30cd0999` on the RTX 4090, with one OpenMP thread per run. The
+`LastTest.log` records 108 CTest passes, including 104 model entries and
+four driver checks. The `summary.tsv` records zero differences across
+2317 files. This run enabled `SNL1,SDS4,SIN4,SPR4`. The resident preset
+has its own results in the entry on [serial resident CUDA validation](2026-12-06-st4-cuda-resident-serial.md).
+
+```bash
+WW3GPU_ROUTINES=SNL1,SDS4,SIN4,SPR4 WW3GPU_OMP_THREADS=1 \
+  just ww3-gpu-matrix-cuda 1 serial
+```
+
+```bash
+build=build/ww3-gpu-matrix-cuda-serial-SNL1-SDS4-SIN4-SPR4
+rg -c '^Test Passed\.' "$build/Testing/Temporary/LastTest.log"
+awk -F '\t' '$1 ~ /^[0-9]+$/ {
+  entries++
+  split($7, counts, "/")
+  if ($4 == "yes" && $5 == "yes" && $6 == "yes" &&
+      counts[1] == 0 && counts[2] > 0) passes++
+  files += counts[2]
+}
+END { print entries, passes, files }' "$build/summary.tsv"
+```
