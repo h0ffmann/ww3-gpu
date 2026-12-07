@@ -285,3 +285,18 @@ WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
 matrix=build/ww3-gpu-matrix-cuda-mpi-resident
 cut -f1-10 "$matrix"/rows/{73,76}.tsv
 ```
+
+## Strict UFS replay of entry 075, 7 December
+
+(v) Entry 075 passed on the same code and WW3 pin. It matched all
+30 files in strict `test.comp`, passed `nccmp-tol` and recorded
+resident source-term and propagation activity. The fresh build
+followed a failed Fortran compiler check in the reused directory.
+
+```bash
+isolated=$(mktemp -d "$PWD/build/ufs-074-075-clean.XXXXXX")
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just "ww3gpu_build=$isolated/matrix-" \
+  ww3-gpu-matrix-cuda 2 mpi -R '^(selection:count$|074:|075:)'
+cut -f1-10 "$isolated/matrix-cuda-mpi-resident/rows/75.tsv"
+```
