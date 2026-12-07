@@ -26,3 +26,17 @@ nix develop ./picasso/labs/pratico#cuda --command \
   ctest --test-dir "$matrix" -j 1 -R '^(064:|record:summary$)' \
   -FA '.*' --output-on-failure
 ```
+
+## Follow-up cases 053 to 055
+
+(v) At ww3-gpu `8b8200a`, the same staged-input adjustment applied to
+`ww3_tic1.1/input_IC3NL/ww3_shel.inp`, where all eight flags are false.
+Cases 053, 054, and 055 each passed strict `test.comp` with 0/40 files
+different. Each ran the resident horizontal propagation kernel on 34560
+spectra and ran the field output kernel 33 times. The source-term count
+was zero. These cases produced no NetCDF tolerance verdict. The GPU
+peaked at 39 °C with three workers.
+
+Use the commands above with `WW3GPU_MPI_RANKS=1`,
+`input="$matrix/regtests/ww3_tic1.1/input_IC3NL/ww3_shel.inp"`, and
+`-j 3 -R '^(05[3-5]:|record:summary$)'` for the final CTest invocation.
