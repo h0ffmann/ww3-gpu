@@ -25,13 +25,14 @@
 //                    only the latter); the Fortran then reads SUMF(-1,IP), SUMFX(0,IP) and DSII(0)
 //                    out of bounds (:1436, :1489). The shim calls the Fortran PTMEAN for that point.
 //
-// ⚠ On a device cosf, logf, atan2f and fmodf are CUDA's, not glibc's.
+// ⚠ On a device cosf, logf and fmodf are CUDA's, not glibc's.
 // SPDX-FileCopyrightText: 2009 National Weather Service (NWS), National Oceanic and Atmospheric Administration
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #pragma once
 
 #include <Kokkos_Core.hpp>
 
+#include "libm_device.hpp"
 #include "prop_params.hpp"
 #include "prop_wavnu1.hpp"
 #include "real.hpp"
@@ -320,14 +321,14 @@ KOKKOS_INLINE_FUNCTION int ptmean(const PtmeanGrid& g, const PtmeanOpts& o, int 
     XP(1, npo) = hs;
     XP(2, npo) = kTpi / sigp;
     XP(3, npo) = kTpi / wnp;
-    XP(4, npo) = Kokkos::fmod(k630 - Kokkos::atan2(sumey, sumex) * kRade, k360);
+    XP(4, npo) = Kokkos::fmod(k630 - ww::dm::atan2f(sumey, sumex) * kRade, k360);
     XP(5, npo) = kRade * Kokkos::sqrt(max_r(
                              static_cast<Real>(2.) *
                                  (one - Kokkos::sqrt(max_r(
                                             (sumex * sumex + sumey * sumey) / (sume * sume), zero))),
                              zero));
     XP(6, npo) = w.sumew[ip] / sume;
-    XP(7, npo) = Kokkos::fmod(k630 - Kokkos::atan2(sumeyp, sumexp) * kRade, k360);
+    XP(7, npo) = Kokkos::fmod(k630 - ww::dm::atan2f(sumeyp, sumexp) * kRade, k360);
     XP(8, npo) = Kokkos::sqrt(max_r(m2 * m0 / (m1 * m1), one) - one);
     const Real s2 = sigp * sigp;
     const Real alp_pm = static_cast<Real>(0.3125) * (hs * hs) * (s2 * s2);
