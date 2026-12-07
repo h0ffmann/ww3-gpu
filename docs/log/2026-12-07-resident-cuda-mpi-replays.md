@@ -46,6 +46,26 @@ The monitored GPU temperature peaked at 38 °C during the case 013 run and
 51 °C during the ESMF pair (v, maximum of the watchdog samples from
 `nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader`).
 
+### Original bottom-friction and ice switches
+
+Replayed cases 049–052 and 056–061 with their original switches and
+inputs, one MPI rank and one OpenMP thread per case on the RTX 4090
+(v, staged switch files and run logs). The standard resident matrix
+overlays lab source terms. In the isolated replay, the generated
+`switch_*_KOKKOS` files instead used the original switch words plus
+`KOKKOS`. The strict resident flags were unchanged. Run from the
+configured CUDA shell with the original-switch cases staged in `$out`:
+
+```bash
+ctest --test-dir "$out" -j 3 -R '^(049|05[0-2]|05[6-9]|06[01]):' --output-on-failure
+```
+
+All ten Fortran legs completed. Each CUDA leg stopped in `W3INIT` because
+`WW_KOKKOS_SRCE=1` requires `ST4` and `NL1`, while the original switches
+use `ST0` and `NL0` (v, per-case CTest rows and CUDA logs). The runs did
+not reach file comparison. The three-job batch peaked at 38 °C (v,
+maximum of the watchdog temperature samples).
+
 ## What it changes
 
 The four passes close their earlier build or coupled startup failures at the
