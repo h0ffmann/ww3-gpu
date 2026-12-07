@@ -265,3 +265,39 @@ rg '^(start|stop)_time:' "$matrix/regtests/ww3_ufs1.1/input/ww3_esmf.rc"
 rg 'current time: 2021|entered ModelAdvance' \
   "$matrix"/regtests/ww3_ufs1.1/work_F_{77,78}/PET0.ESMF_LogFile
 ```
+
+## Strict UFS replays of entries 073 and 076, 7 December
+
+(v) The two-job replay used ww3-gpu `511a2e0`, WW3 `cd057c92`,
+and one MPI rank and one OpenMP thread per case on the RTX 4090.
+Entry 073 matched all 30 files and entry 076 matched all 29 files
+in strict `test.comp`. Both entries also passed `nccmp-tol` and
+recorded activity in the resident source-term and propagation
+kernels. The earlier baseline differed in two files per case.
+
+(v) The replay's GPU trace peaked at 51 °C. The trace sampled the
+whole GPU while other jobs shared the device.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 2 mpi \
+  -R '^(selection:count$|073:|076:)'
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+cut -f1-10 "$matrix"/rows/{73,76}.tsv
+```
+
+## Strict UFS replays of entries 074 and 075, 7 December
+
+(v) Entries 074 and 075 passed on the same code and WW3 pin. Each
+matched all 30 files in strict `test.comp`, passed `nccmp-tol` and
+recorded resident source-term and propagation activity. All six
+CTest checks passed, including the summary. The fresh build
+followed a failed Fortran compiler check in the reused directory.
+
+```bash
+isolated=$(mktemp -d "$PWD/build/ufs-074-075-clean.XXXXXX")
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just "ww3gpu_build=$isolated/matrix-" \
+  ww3-gpu-matrix-cuda 2 mpi -R '^(selection:count$|074:|075:)'
+cut -f1-10 "$isolated/matrix-cuda-mpi-resident"/rows/{74,75}.tsv
+```
