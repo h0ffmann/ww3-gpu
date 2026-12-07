@@ -40,3 +40,26 @@ peaked at 39 °C with three workers.
 Use the commands above with `WW3GPU_MPI_RANKS=1`,
 `input="$matrix/regtests/ww3_tic1.1/input_IC3NL/ww3_shel.inp"`, and
 `-j 3 -R '^(05[3-5]:|record:summary$)'` for the final CTest invocation.
+
+## Coupled case 062 stops at startup
+
+(v) The coupled replay of case 062 used ww3-gpu `511a2e0` with a
+diagnostic launcher and WW3 `cd057c92`. The staged archiver operation
+allowed OASIS and the toy model to build. The launcher assigned one
+MPI rank to WW3 and one to the CPU-only toy model. WW3's runner removes
+the staged NetCDF files before launch
+(`regtests/bin/run_cmake_test:561-569`), so the launcher restored them
+before starting the two programs.
+
+(v) Both ranks initialized OASIS, and the toy model read its grid.
+A debugger backtrace showed that WW3 then called
+`MPI_COMM_SPLIT_TYPE(MPI_COMM_WORLD, ...)` at
+`model/src/w3initmd.F90:764-765`. At the same time the toy rank waited
+in the OASIS `MPI_Barrier` from `oasis_enddef`. The split spans both
+programs even when Fortran is selected in the Kokkos-enabled
+executable. The stalled replay was stopped before comparison.
+
+```bash
+gdb -nx -batch -p "$ww3_pid" -ex 'bt 14' -ex detach
+gdb -nx -batch -p "$toy_pid" -ex 'bt 14' -ex detach
+```
