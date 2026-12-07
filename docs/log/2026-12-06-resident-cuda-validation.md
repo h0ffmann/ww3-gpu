@@ -216,3 +216,24 @@ gridded products. Its diagnostic reports 3731, 1063 and 147 missing
 cells for partitions 0, 1 and 2 in each of `phs`, `ptp` and `pdir`.
 The evidence is in `logs/72.test_comp.port.log` and `logs/72.nccmp.log`
 under the MPI matrix build directory.
+
+## UFS one-degree output and coupled startup
+
+(v) At ww3-gpu `5e179e8` with WW3 `cd057c92`, entries 073
+through 076 each differed in the native and NetCDF one-degree gridded
+outputs. Entries 073 through 075 differed in two of 30 files. Entry
+076 differed in two of 29 files. Each Fortran repeat matched every
+file, and all four entries failed strict comparison.
+
+(v) Entries 077, 078, 081 and 082 stopped on both paths before the
+build because `ESMFMKFILE` was unset. The Earth System Modeling
+Framework (ESMF) dependency build and coupled replay are pending ⚠.
+
+```bash
+WW3GPU_PROFILE=mpi-resident WW3GPU_MPI_RANKS=1 WW3GPU_CUDA_DEVICES=0 \
+  WW3GPU_OMP_THREADS=1 just ww3-gpu-matrix-cuda 4 mpi \
+  -R '^(selection:count$|07[3-8]:|08[12]:)'
+matrix=build/ww3-gpu-matrix-cuda-mpi-resident
+rg 'Warning:' "$matrix"/logs/{73,74,75,76}.test_comp.port.log
+rg 'ESMFMKFILE must be defined' "$matrix"/logs/{77,78,81,82}.{F,K}.log
+```

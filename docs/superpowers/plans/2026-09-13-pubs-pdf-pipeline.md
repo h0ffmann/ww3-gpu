@@ -811,7 +811,7 @@ if __name__ == "__main__":
 
 - [x] **Step 5: Generate PT and build it**
 
-Run: `just translate --dry-run` (lists 8 files), then `GITHUB_TOKEN="$(gh auth token)" just translate` — if GitHub Models rejects the token, fall back to `TRANSLATE_BASE_URL=http://127.0.0.1:11434/v1 TRANSLATE_MODEL=dolphin-mixtral:8x7b TRANSLATE_API_KEY=ollama just translate`. Then `just proposal pt && pdfinfo build/proposal_pt.pdf | grep Pages`.
+Run: `just translate --dry-run` (lists 8 files), then `GITHUB_TOKEN="$(gh auth token)" just translate`, if GitHub Models rejects the token, fall back to `TRANSLATE_BASE_URL=http://127.0.0.1:11434/v1 TRANSLATE_MODEL=dolphin-mixtral:8x7b TRANSLATE_API_KEY=ollama just translate`. Then `just proposal pt && pdfinfo build/proposal_pt.pdf | grep Pages`.
 Expected: 8 PT files with the generated header and the DEL headings; PT PDF within 8–12 pages; `just translate` again prints "everything up to date".
 
 - [x] **Step 6: Commit**
