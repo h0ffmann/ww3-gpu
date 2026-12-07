@@ -265,27 +265,3 @@ rg '^(start|stop)_time:' "$matrix/regtests/ww3_ufs1.1/input/ww3_esmf.rc"
 rg 'current time: 2021|entered ModelAdvance' \
   "$matrix"/regtests/ww3_ufs1.1/work_F_{77,78}/PET0.ESMF_LogFile
 ```
-
-## Strict ESMF replays of entries 077 and 078, 7 December
-
-(v) Entries 077 and 078 passed strict `test.comp` at ww3-gpu
-`84c0efc` and WW3 `cd057c92` with the staged ESMF 8.9.0 driver
-and the corrected clock and field dictionary described in the
-startup record. Each comparison matched 32 of 33 files directly.
-The remaining file, `PET0.ESMF_LogFile`, also differed between
-the two Fortran runs. The matrix recorded one Fortran self
-difference and zero remaining CUDA differences per case. Both
-cases passed `nccmp-tol` and exercised the resident source-term
-and propagation kernels.
-
-(v) The two-job replay used one MPI rank and one OpenMP thread per
-case. The shared RTX 4090 trace peaked at 51 °C.
-
-```bash
-matrix=build/ww3-gpu-matrix-cuda-mpi-resident
-# Use the staged ESMF driver and 2021 input described in the startup record.
-ctest --test-dir "$matrix" -j 2 -FA '.*' \
-  -R '^(07[78]:|record:summary$)' --output-on-failure
-cut -f1-13 "$matrix"/rows/{77,78}.tsv
-rg 'Warning:' "$matrix"/logs/{77,78}.test_comp.{FK,FG}.log
-```
