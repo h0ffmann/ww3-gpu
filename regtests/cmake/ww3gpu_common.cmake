@@ -25,7 +25,7 @@ function(ww3gpu_opt_of out flag)
 endfunction()
 
 # ww3gpu_expand(<out> <options> <np> <nr> <nth>): matrix.base's shell variables in an entry's
-# options, as the matrix would expand them: $mpi -> mpirun, $np, $nr, $nth, then $(( a - b )).
+# options, as the matrix would expand them: $mpi -> mpirun, $np, $nr, $nth, $halfnp, then shell arithmetic.
 # The ufs entries' $npl, $npl1 (ranks) and $nth1 (threads) go first, as <nr> and <nth>: replaced
 # after $np and $nth they became "<np>l" and "<nth>1", 8 ranks gave `-n 8l -t 21`.
 function(ww3gpu_expand out s np nr nth)
@@ -36,6 +36,7 @@ function(ww3gpu_expand out s np nr nth)
   string(REPLACE "$np" "${np}" s "${s}")
   string(REPLACE "$nr" "${nr}" s "${s}")
   string(REPLACE "$nth" "${nth}" s "${s}")
+  string(REPLACE "$halfnp" "$(( ${np} / 2 ))" s "${s}")
   while(s MATCHES "\\$\\(\\( *([0-9]+) *([-+*/]) *([0-9]+) *\\)\\)")
     math(EXPR v "${CMAKE_MATCH_1} ${CMAKE_MATCH_2} ${CMAKE_MATCH_3}")
     string(REPLACE "${CMAKE_MATCH_0}" "${v}" s "${s}")
