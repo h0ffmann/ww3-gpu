@@ -8,6 +8,7 @@
 #                                          build/docker-runs/. The image's /opt/ww3-gpu/BUILD_INFO says
 #                                          what it was built from.
 #   scripts/docker.sh build-cuda [tag]     build ww3-gpu-cuda:<tag> from docker/Dockerfile.cuda
+#     WW3GPU_CUDA_ARCH, WW3GPU_CUDA_DEVEL and WW3GPU_CUDA_RUNTIME override CUDA build arguments.
 #   scripts/docker.sh run-cuda [args]      run ww3-gpu.sh in the GPU image with --gpus all
 #   scripts/docker.sh build-dev [tag]      build ww3-gpu-dev:<tag>, the dev stage of docker/Dockerfile
 #   scripts/docker.sh run-dev [cmd]        a shell (or cmd) in the dev image, this checkout mounted
@@ -63,6 +64,11 @@ if [ "${1:-}" = --self-test ]; then
   done
   out="$(bash "${BASH_SOURCE[0]}" --dry-run build-cuda t1)"
   grep -q -- "docker/Dockerfile.cuda" <<<"$out" || { echo "docker: build-cuda lost its Dockerfile: $out" >&2; exit 1; }
+  out="$(WW3GPU_CUDA_ARCH=HOPPER90 WW3GPU_CUDA_DEVEL=dev-image WW3GPU_CUDA_RUNTIME=run-image \
+    bash "${BASH_SOURCE[0]}" --dry-run build-cuda hopper)"
+  for want in ww3-gpu-cuda:hopper KOKKOS_ARCH=HOPPER90 CUDA_DEVEL=dev-image CUDA_RUNTIME=run-image; do
+    grep -q -- "$want" <<<"$out" || { echo "docker: build-cuda lost '$want': $out" >&2; exit 1; }
+  done
   out="$(bash "${BASH_SOURCE[0]}" --dry-run build-dev t1)"
   for want in "--target dev" ww3-gpu-dev:t1 BUILDKIT_INLINE_CACHE=1 org.opencontainers.image.source=; do
     grep -q -- "$want" <<<"$out" || { echo "docker: build-dev lost '$want': $out" >&2; exit 1; }
@@ -114,7 +120,11 @@ case "$cmd" in
     # pure NOAA WW3 (WW3-noaa/, the fork's base commit) on the CPU as its reference.
     [ -n "$dry" ] || bash "$root/scripts/ww3_base.sh" export >/dev/null
     mapfile -t lab < <(labels ww3-gpu-cuda "ww3-gpu on Kokkos CUDA (--ww3-gpu --gpu) and WW3 (NOAA, --ww3-noaa) on the CPU; binaries only")
-    do_or_say docker build -f "$root/docker/Dockerfile.cuda" -t "ww3-gpu-cuda:${1:-local}" "${lab[@]}" \
+    cuda_args=()
+    [ -z "${WW3GPU_CUDA_ARCH:-}" ] || cuda_args+=(--build-arg "KOKKOS_ARCH=$WW3GPU_CUDA_ARCH")
+    [ -z "${WW3GPU_CUDA_DEVEL:-}" ] || cuda_args+=(--build-arg "CUDA_DEVEL=$WW3GPU_CUDA_DEVEL")
+    [ -z "${WW3GPU_CUDA_RUNTIME:-}" ] || cuda_args+=(--build-arg "CUDA_RUNTIME=$WW3GPU_CUDA_RUNTIME")
+    do_or_say docker build -f "$root/docker/Dockerfile.cuda" -t "ww3-gpu-cuda:${1:-local}" "${lab[@]}" "${cuda_args[@]}" \
       --build-arg "WW3_GPU_REV=$(rev "$root")" --build-arg "WW3_REV=$(rev "$root/WW3")" \
       --build-arg "WW3_NOAA_REV=$(noaa_rev)" "$root" ;;
   run-cuda)

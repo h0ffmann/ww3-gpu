@@ -93,7 +93,7 @@ argument forwarding.
 - [x] Built a macOS wheel and source archive with `maturin build --release --locked` and `maturin sdist` from `python/`.
 - [x] Passed the Python invocation suite with `python -m unittest discover -s python/tests -v`, using the extracted wheel on `PYTHONPATH`.
 - [x] Checked archive relocation and rejection cases with `docker run --rm --pull=never -v "$PWD/python:/project:ro" ubuntu:24.04 bash /project/tests/test_bundle_runtime.sh`.
-- [ ] Pass the Linux wheel and fixture job in the [Python distribution workflow](../../.github/workflows/python-distribution.yml).
+- [x] Passed the [Python distribution workflow](../../.github/workflows/python-distribution.yml) on Linux x86-64. The [PR #452 CI run](https://github.com/h0ffmann/ww3-gpu/actions/runs/49586940965) audited the wheel built from the source archive, passed the Python invocation suite, and passed the runtime archive fixture (v, 2026-12-15).
 - [ ] Export a candidate from the target CUDA image and pass `bash bundle-runtime.sh check <runtime>` on the target notebook.
 - [ ] In an owner-authorized validation phase, run the Python smoke case and record the existing runner's comparison verdict.
 - [ ] Record the release compatibility matrix, archive checksums, and licence and corresponding-source review before distributing artifacts.

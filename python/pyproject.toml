@@ -24,6 +24,7 @@ Repository = "https://github.com/h0ffmann/ww3-gpu"
 module-name = "ww3_gpu._native"
 python-source = "package"
 include = [
+    { path = "CHANGELOG.md", format = "sdist" },
     { path = "tests/test_runner.py", format = "sdist" },
     { path = "tests/test_bundle_runtime.sh", format = "sdist" },
     { path = "tools/bundle-runtime.sh", format = "sdist" },
