@@ -390,6 +390,28 @@ generated from the commits (`just uprd` regenerates it later). A PR opened from 
 gets the same treatment from `.github/workflows/pr-body.yml`. Delete the first `<!-- uprd -->`
 line of a description to hand-edit it and keep it.
 
+The `Co-Authored-By` trailer names the tool that made the commit, at one address per tool: `Qwen
+Code <noreply@qwen-code.ai>`, `Claude Opus 5.5 <noreply@anthropic.com>` and the other model names
+Claude Code has published, `Codex <codex@openai.com>`, `Kimi Code <noreply@moonshot.ai>`. GitHub
+reads the key without regard to case. It links an address to an account only when that account
+verifies it, so the Anthropic address arrives as the login `claude` and the OpenAI one as `codex`
+(v, the payloads of `bf2bda1`, `ff9549a0` and `a80dc62a`, read 2026-12-15), while neither Qwen
+address resolves: `Qwen Code` shows beside the human author with `login: null` and a generic avatar
+(v, `edce591f` and `5083a44`). No account at a vendor domain this project does not own can be
+verified here, so a Qwen commit records its tool as text and nothing more. That is why the trailer
+is not decoration: it is the only place the commit says which tool wrote it.
+
+The counts of record, from `git log --format='%(trailers:key=Co-Authored-By)'` over the 1319 commits
+of `main` at `9b7603f` on 15 December 2026: 601 at an Anthropic address, 103 at an OpenAI one, 11 at
+a Qwen address, and 3 at a Moonshot one. The 11 Qwen commits split into 10 at
+`noreply@qwen-code.ai` and one at `noreply@qwen.ai` (`5083a44`, not the address above). 212 commits
+carry a `Claude-Session` link. Qwen Code 1.0.0-preview.2 writes neither line on its own: no
+`Co-Authored-By` string and no `noreply@` string appears in the installed executable (v, `strings`
+over `~/.qwen/bin/qwen/qwen-1.0.0-preview.2`, 2026-12-15), which is why 11 commits out of 1319 cover a
+harness that has run often. A Qwen session therefore writes the trailer itself, and because no
+session link arrives either, its first commit names the goal id in the body so the work still leads
+back to the conversation.
+
 Name an agent's branch after its goal: `goal/<id>-<short-kebab-slug>`, where `<id>` is the issue
 number (`goal/143-h100-access`) or, with no issue, the last 8 characters of the Claude project
 thread id plus a random 4-digit number (`goal/ke1RYpdP-7316-branch-naming`); a session outside a
