@@ -102,6 +102,35 @@ compatible with the notebook, a toolkit supported by its driver, and
 source revisions. A change to the base or GPU target requires verification
 on that target (⚠).
 
+Build distinct runtime images under distinct tags. For example, from a
+prepared source tree:
+
+```sh
+WW3GPU_CUDA_ARCH=ADA89 just dbuild-cuda ada89
+WW3GPU_CUDA_ARCH=HOPPER90 just dbuild-cuda hopper90
+```
+
+Set both `WW3GPU_CUDA_DEVEL` and `WW3GPU_CUDA_RUNTIME` to image references
+from the same CUDA release and Linux distribution to target another
+toolkit. Export each variant under a distinct archive name, check it on
+the target host, and extract each under a different directory. Use the
+same compatible Python wheel with any verified runtime by passing its root:
+
+```python
+from pathlib import Path
+from ww3_gpu import run
+
+cuda_runtimes = {
+    "ada89": Path("/opt/runtime-ada89/ww3-gpu"),
+    "hopper90": Path("/opt/runtime-hopper90/ww3-gpu"),
+}
+run(cuda_runtimes["hopper90"], case="smoke", gpu=True, kokkos="resident")
+```
+
+The choice is explicit. Selecting a directory changes the binaries and
+libraries for that call. The Python binding does not infer GPU architecture
+or change the compiled GPU target.
+
 Use the same runtime image as a custom notebook image, with CPython and the
 matching wheel added by the deployer. For a notebook that cannot run that
 image, export a candidate standalone bundle from the **runtime** image.
