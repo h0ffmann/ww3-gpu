@@ -20,6 +20,11 @@ Cruz, D.Sc. (UFRJ); the ORCIDs are in `metadata.md` and match the public ORCID r
 `just preprint` builds both editions, with pandoc, pandoc-crossref and XeLaTeX from h0ffmann/picasso's
 `labs/paper` shell; `just preprint --self-test` checks that the inputs exist.
 
+## Methodology manuscript sample
+
+The [working manuscript and its evidence](methodology-sample/README.md) reconstruct
+the direct Fortran-to-Kokkos port from repository history and compare the method with FESOM2.
+
 ## Next aiXiv revision
 
 Update [aiXiv:2611.01104](https://aixiv.online/abs/2611.01104) as a new version of the same record.

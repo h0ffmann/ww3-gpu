@@ -1,0 +1,21 @@
+\documentclass[border=6pt]{standalone}
+\usepackage{booktabs,xcolor}
+\definecolor{ink}{HTML}{18384E}
+\definecolor{blue}{HTML}{257A9A}
+\begin{document}
+\color{ink}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Routine} & \textbf{OpenMP record} & \textbf{CUDA record}\\
+\midrule
+\texttt{W3XYP3} & Strict resident selection & Strict resident selection\\
+\texttt{W3QCK3} & Strict resident selection & Strict resident selection\\
+\texttt{W3QCK1} & Strict resident selection & Strict resident selection\\
+\texttt{W3KTP3} & Strict resident selection & Strict resident selection\\
+\addlinespace
+\texttt{W3SRCE} & Separate resident execution & Strict resident selection\\
+\bottomrule
+\multicolumn{3}{@{}l@{}}{\small\textcolor{blue}{Four routines in a matched selection; one across separate runs.}}\\
+\multicolumn{3}{@{}l@{}}{\small Evidence set, not an exhaustive backend coverage count.}
+\end{tabular}
+\end{document}

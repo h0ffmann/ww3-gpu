@@ -1,0 +1,27 @@
+commit	date	change
+b43a6d36e9ec104beaaa12cf696e11172b4e31ab	2026-09-11	ww3-lab: bootstrap repo for learning WAVEWATCH III
+4ac737a55ee4658427d526375e04b67642c9f361	2026-09-11	Add i9 vs RTX 4090 benchmark suite
+89c4689584a8e4504dc2b7d332301c57a0751b70	2026-09-13	Add nix-config submodule (labs/pratico) and just recipes
+766c0e5b101457fcad09d0e2851d3e05dd5216c5	2026-09-13	docs: add AGENTS_KOKKOS.md, agent guidance for a phased WW3 -> Kokkos port
+983c74dec3c03e43de03283ccd31a47614e26ba9	2026-09-13	docs: add KOKKOS_H100_PLAN_202609.md, single-H100 WW3 -> C++/Kokkos port plan
+423f0c0cc67ecca76fdce034e928bb39dabd4edf	2026-09-15	feat(kokkos): W3SNL1/INSNL1 DIA kernel on Kokkos with Fortran reference fixtures and L1 parity tests
+5e93a99c07cefd25f083ae09d01899a2e49ca0e5	2026-09-15	feat(kokkos): nccmp-tol per-field NetCDF comparator with tolerance file
+94ac744448a5ab0c9b0a3567fae125c1ea2e5781	2026-09-15	feat(kokkos): bind(C) shim and W3KOKKOSMD interface for the DIA kernel
+4bc28981980f3eda244a0b0e03e8661fc7297bfb	2026-10-01	proof: exhaustive Fortran-vs-port sweep of W3SNL1 section 1, two SMT queries
+c2aceaee949ca44bca3293ac0d5646e5c8944aeb	2026-10-08	docs: port order is measured wall time, most expensive first
+ff811307646b820f15eb02746612eba79d0242e6	2026-10-15	hoff-matrix as CTest over all 311 NL1 entries; the DIA benchmark; a Docker runtime image
+21b5fd29e00aeb00a77773501827c09941ce0b9d	2026-10-16	notes: FESOM2 went through C, WW3 goes straight to Kokkos
+135a3e6d179e16e66393e1144c341600bd92ee1b	2026-10-17	scripts: --kokkos resident, SRCE with the PR3/UQ propagation, for the transfer-free run
+c88c756f56a14f64b5d45e5cfcd6a6810d3d1bea	2026-10-17	kokkos: WW_KOKKOS_VA_CHECK and WW_KOKKOS_VA_POISON, checks of the resident VA's protocol
+5058a285e5eda2720b6c214c7f3ed837b2bb2b2b	2026-10-17	kokkos: the device computes glibc's libm bits (WFIP-0006), CPU objects unchanged
+8eab96d6e2ab16114e218fd1958487edcf2e6c97	2026-10-18	AGENTS.md: resident spectrum hard rule, no whole-spectrum copy to sync
+ac8b756cd159c1dad56a75c3f07d75a35c7226c4	2026-11-20	videos: index the Bend talk by Victor Taelin
+5083a449b20c22153c3cc9f40c389ca0d47a7c5c	2026-12-05	fix(cuda): guard the W3SDS4 team scratch against the #350 overlap
+985c1f7b4af288435d572233dbf88c4ba5f43ac8	2026-12-06	Show the measured 24-hour CUDA benchmark and output checks
+3ec0bd94ff0ca993ea1465d02e140979d4061794	2026-12-06	Record all four builds for the first 24-hour member
+99802ac95cd1da387072647645afacf2ea659c63	2026-12-07	Record the completed serial CUDA regtest matrix
+a80dc62afbbcfc0e2cc500bb360982082f9b7be8	2026-12-07	Record completed resident CUDA UFS replay comparisons
+55939963e23e943c6baf6018de3e2de4a125aa1f	2026-12-15	Add a Python interface for prebuilt WW3-GPU runtimes
+55bad3f63fe144c2cab917d643c7584c10128a83	2026-12-15	Match Python distribution versions to repository release tags
+11066fbde756afa0dfdf48b638089a30162c796c	2026-12-15	Align the aiXiv and Zenodo abstracts around the forecast benchmark
+f0f9fddfbafaa3fc11d378ef187d0ebee7eb2e04	2026-12-15	ci: rebuild PDFs [skip ci]

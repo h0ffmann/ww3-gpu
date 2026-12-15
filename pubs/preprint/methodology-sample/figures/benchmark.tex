@@ -1,0 +1,24 @@
+\documentclass[border=5pt]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{18384E}
+\definecolor{blue}{HTML}{267C9E}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+width=14cm,height=4.9cm,xmin=0,xmax=99,ymin=.35,ymax=2.65,
+xtick={0,20,40,60,80},ytick={1,2},
+yticklabels={Resident Kokkos CUDA,NOAA Fortran / OpenMP},
+xlabel={\texttt{ww3\_shel} wall time (s)},xmajorgrids,grid style={gray!23},
+tick label style={font=\small,text=ink},label style={font=\small,text=ink},
+axis line style={gray!55},
+]
+\addplot+[only marks,mark=*,mark size=2.2pt,color=blue] coordinates
+  {(5.980,.89)(6.020,1)(6.240,1.11)(74.789,1.89)(75.020,2)(76.356,2.11)};
+\draw[ink,very thick] (axis cs:6.020,.71)--(axis cs:6.020,1.29);
+\draw[ink,very thick] (axis cs:75.020,1.71)--(axis cs:75.020,2.29);
+\node[anchor=west,text=ink,font=\small] at (axis cs:9,1.15) {6.020 s};
+\node[anchor=west,text=ink,font=\small] at (axis cs:78,2.15) {75.020 s};
+\end{axis}
+\end{tikzpicture}
+\end{document}

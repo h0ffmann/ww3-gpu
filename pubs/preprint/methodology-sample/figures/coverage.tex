@@ -1,0 +1,33 @@
+\documentclass[border=5pt]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\definecolor{ink}{HTML}{18384E}
+\definecolor{blue}{HTML}{257A9A}
+\definecolor{deep}{HTML}{163F69}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[
+width=14cm,height=5.25cm,xbar,bar width=8pt,xmin=0,xmax=47,
+xtick={0,10,20,30,40},xlabel={Share of reference inventory (\%)},
+symbolic y coords={Regression recorded,Wired into WW3,Translated},
+ytick=data,enlarge y limits=.24,
+xmajorgrids,grid style={gray!23},axis line style={gray!55},
+tick label style={font=\small,text=ink},label style={font=\small,text=ink},
+point meta=explicit symbolic,nodes near coords,
+every node near coord/.append style={font=\footnotesize,text=ink,anchor=west},
+legend columns=2,legend image post style={draw=none},
+legend style={draw=none,font=\footnotesize,at={(0.5,1.07)},anchor=south},
+]
+\addplot+[fill=blue,draw=none] coordinates {
+(2.74,Regression recorded) [28/1,023]
+(8.90,Wired into WW3) [91/1,023]
+(33.63,Translated) [344/1,023]};
+\addlegendentry{Routines}
+\addplot+[fill=deep!40,draw=none] coordinates {
+(3.77,Regression recorded) [9,941/263,375]
+(9.11,Wired into WW3) [23,995/263,375]
+(29.34,Translated) [77,268/263,375]};
+\addlegendentry{Fortran lines}
+\end{axis}
+\end{tikzpicture}
+\end{document}
