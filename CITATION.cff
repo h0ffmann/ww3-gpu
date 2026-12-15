@@ -13,8 +13,8 @@ abstract: >-
   and output agreement are in the repository at
   docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md. The repository includes a
   Nix-pinned toolchain, the C++/Kokkos port, reproducible benchmarks, design and
-  decision records, and the preprint comparing Kokkos with the Rust port,
-  chaceon. The work was co-advised at LabECO, UFSC.
+  decision records, and the preprint in English and Brazilian Portuguese.
+  The work was co-advised at LabECO, UFSC.
 authors:
   - given-names: "Matheus"
     family-names: "Hoffmann"

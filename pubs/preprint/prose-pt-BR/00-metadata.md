@@ -1,6 +1,6 @@
 ---
 title: "Modelos de ondas em GPUs"
-subtitle: "Portes do WAVEWATCH III em C++/Kokkos e em Rust que precisam dar os bits do Fortran"
+subtitle: "Um teste de 24 horas do WAVEWATCH III com Kokkos CUDA residente"
 author:
   - name: Matheus Hoffmann
     orcid: 0009-0009-1056-7661
@@ -18,28 +18,21 @@ babel: brazilian
 abstract-title: Resumo
 keywords-title: Palavras-chave
 abstract: |
-  Este texto relata dois portes do modelo espectral de ondas WAVEWATCH III (WW3). Agentes de
-  programação escreveram os dois portes, e os dois portes têm uma regra de aceitação só: o porte
-  precisa dar os mesmos bits do Fortran. Uma tolerância é um diagnóstico e nunca é o veredito. O
-  *ww3-gpu* mantém o WW3, e o Fortran chama código C++ escrito com Kokkos, atrás de uma flag de
-  execução para cada rotina. A referência do ww3-gpu é o caminho Fortran do mesmo executável. O
-  *chaceon* substitui o WW3 por Rust, compilado para a CPU, para SPIR-V (rust-gpu) e para PTX
-  (Rust-CUDA). Nenhum Fortran roda no processo do chaceon, e a referência do chaceon é um WW3
-  compilado em separado. O ww3-gpu porta a aproximação de interação discreta (DIA) da
-  transferência entre quatro ondas. 310 entradas da matriz de regressão do WW3 selecionam a DIA, e 125 dessas
-  entradas rodaram na CPU: as 100 entradas seriais e 25 das 50 entradas OpenMP. A DIA portada é
-  idêntica byte a byte em cada uma das 125. Nenhuma entrada MPI rodou. A DIA
-  ocupa 48,4 % do tempo próprio em uma thread, num caso de 9.520 pontos. O chaceon roda
-  `ww3_grid`, `ww3_strt`, `ww3_prep` e `ww3_shel` sem Fortran, e 96 arquivos de saída são
-  idênticos byte a byte à referência. Em um caso completo numa RTX 4090, o ww3-gpu produziu
-  saídas de grade idênticas byte a byte às do caminho Fortran. A mediana do tempo de execução
-  foi de 2,29 s, ante 58,32 s do MetOcean WW3 7.14.mos com 24 processos MPI. A matriz estrita de
-  testes de regressão está pendente na revisão usada para medir os tempos.
+  Medimos a aceleração em GPU de previsões espectrais de ondas com o WAVEWATCH III.
+  Para o primeiro membro de 24 horas, em uma grade de 241 × 41 pontos com resolução
+  de 0,25°, a mediana do tempo de execução de `ww3_shel` em três rodadas foi de
+  6,020 s com Kokkos CUDA residente em uma NVIDIA GeForce RTX 4090 e de 75,020 s
+  com o Fortran da NOAA e 32 threads OpenMP em um Intel Core i9-14900, uma
+  aceleração de 12,46 vezes (v). Os executáveis concordaram em todos os campos
+  numéricos comuns desse membro. A comparação de tempos dos cinco membros e os
+  testes estritos da matriz de regressão estão pendentes ⚠. O trabalho teve
+  coorientação no LabECO, UFSC.
+  [Comandos, tempos medidos e comparação das saídas](https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md).
 keywords:
   - WAVEWATCH III
   - reprodutibilidade bit a bit
   - Kokkos
-  - Rust
+  - previsão de ondas
   - porte para GPU
   - agentes de programação
 secPrefix: [Seção, Seções]
