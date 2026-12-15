@@ -148,6 +148,8 @@ Grid preprocessing passed (v). Full timing run pending ⚠.
 just benchmark-quarter-degree-heavy
 ```
 
+Use `just bqdh7` for seven simulated days per member.
+
 [Worker settings and timing method](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members).
 
 ## publications
