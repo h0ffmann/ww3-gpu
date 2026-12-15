@@ -1,6 +1,6 @@
 # Python package release notes
 
-## 0.0.1
+## 0.2.5
 
 Initial Python binding for the WW3-GPU runner. `ww3_gpu.run()` exposes
 named cases, custom case directories, backend selection and output
