@@ -153,6 +153,8 @@ O pré-processamento da grade passou (v). Medição completa pendente ⚠.
 just benchmark-quarter-degree-heavy
 ```
 
+Use `just bqdh7` para simular sete dias por membro.
+
 [Configuração do paralelismo e método de medição](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members) (em inglês).
 
 ## publicações

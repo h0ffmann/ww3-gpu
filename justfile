@@ -83,6 +83,11 @@ benchmark-quarter-degree *args:
 benchmark-quarter-degree-heavy *args:
     python3 scripts/quarter_degree_benchmark.py --grid 241 41 --members 5 --hours 24 --parallel "$@"
 
+# Compare the heavy benchmark runtimes over seven simulated days.
+alias bqdh7 := benchmark-quarter-degree-heavy-seven-day
+
+benchmark-quarter-degree-heavy-seven-day: (benchmark-quarter-degree-heavy "--seven-day")
+
 # Compare CPU (OpenMP/MPI) and CUDA on one case (add --build-only to compile both without running).
 compare-ww3-gpu *args:
     @bash scripts/ww3-gpu-compare.sh "$@"

@@ -455,6 +455,14 @@ This run uses 241 × 41 grid points at 0.25° and 24 simulated hours per member.
 The five members use uniform winds of 8, 9, 10, 11 and 12 m/s. Each runtime receives
 the same inputs. Members run sequentially so each can use the available CPUs.
 
+Use `just bqdh7` to run the same five members for seven simulated days
+(168 hours). To pass extra options, use
+`just benchmark-quarter-degree-heavy --seven-day`. The model and hourly field
+output end at the same time for each runtime. The report labels are
+`NOAA Fortran`, `MetOcean Fortran`, `Kokkos OpenMP resident` and
+`Kokkos CUDA resident`. If you also pass `--hours`, the last duration option
+takes effect. The seven-day timing run is pending ⚠.
+
 With `--parallel`, NOAA Fortran uses OpenMP with `switch_lab_ompg`.
 MetOcean Fortran uses MPI with `switch_lab_mpi`. The driver assigns one
 NOAA thread, one MetOcean rank and one Kokkos host thread per logical CPU

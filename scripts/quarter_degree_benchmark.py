@@ -108,6 +108,8 @@ def main():
                         help="run NOAA with OpenMP and MetOcean with MPI on the available CPUs")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--hours", type=int, default=6, help="simulated hours per member (default: 6)")
+    parser.add_argument("--seven-day", dest="hours", action="store_const", const=7 * 24,
+                        help="simulate seven days per member (overrides preceding --hours)")
     parser.add_argument("--grid", type=int, nargs=2, metavar=("NX", "NY"), default=(61, 5))
     parser.add_argument("--members", type=int, default=1,
                         help="independent wind members, evenly spaced from 8 to 12 m/s")
