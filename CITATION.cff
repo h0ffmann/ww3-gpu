@@ -3,15 +3,18 @@ message: "If you use this software, please cite it using the metadata below."
 type: software
 title: "WW3 GPU Lab: agentic coding and agentic research on a bit-for-bit GPU port of WAVEWATCH III"
 abstract: >-
-  Software and texts on one problem: moving the expensive kernels of the WAVEWATCH III
-  spectral wind-wave model to GPUs without changing the answer. The expensive routines
-  (starting with the W3SNL1 nonlinear interaction source term) are ported to C++/Kokkos
-  with coding agents under a bit-for-bit parity rule against the Fortran reference, on a
-  Nix-pinned toolchain; the plans, decisions and measurements carry their evidence and the
-  command that reproduces each number. The texts written from this work, a preprint and an
-  undergraduate project proposal, have their Markdown sources in the repository. Its twin,
-  chaceon, is WAVEWATCH III written in Rust, built and compared with the same Fortran
-  reference by the same run command.
+  WW3 GPU Lab measures GPU acceleration of WAVEWATCH III spectral wave forecasts.
+  For the first 24-hour wind member on a 241 × 41 quarter-degree grid, median
+  ww3_shel wall time over three runs was 6.020 s with resident Kokkos CUDA on one
+  NVIDIA GeForce RTX 4090 and 75.020 s with NOAA Fortran using 32 OpenMP threads
+  on an Intel Core i9-14900, a 12.46× speedup (v). The builds agreed on all common
+  numeric fields for this member. The full five-member timing comparison and
+  strict matrix regression test are pending ⚠. Benchmark commands, raw timings
+  and output agreement are in the repository at
+  docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md. The repository includes a
+  Nix-pinned toolchain, the C++/Kokkos port, reproducible benchmarks, design and
+  decision records, and the preprint comparing Kokkos with the Rust port,
+  chaceon. The work was co-advised at LabECO, UFSC.
 authors:
   - given-names: "Matheus"
     family-names: "Hoffmann"
