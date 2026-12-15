@@ -178,6 +178,20 @@ a successful import and preflight there, and a device run with the runner's
 comparison verdict reviewed (⚠). A report from `nvidia-smi` alone cannot
 confirm that the binary contains code for the assigned GPU.
 
+## First Python release
+
+The repository tag `v0.2.5` is planned to publish Python package version
+`0.0.1` (v, workflow and `Cargo.toml`). The release includes the source
+archive, the Linux x86-64 wheel, and the Apple Silicon macOS wheel. The
+Python distribution workflow tests both wheels before the publish job.
+
+Before creating the repository tag, merge the workflow and have a PyPI
+maintainer register a pending Trusted Publisher for project `ww3-gpu`,
+owner `h0ffmann`, repository `ww3-gpu`, workflow filename
+`python-distribution.yml`, and environment `pypi`. The repository tag also
+triggers the existing GitHub release. Creating it before the publishing
+workflow is on the tagged commit will miss the Python publish event.
+
 ## Local verification
 
 On the build platform, extract the wheel to a temporary directory, put that
