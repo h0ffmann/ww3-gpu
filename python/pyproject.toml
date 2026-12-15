@@ -1,0 +1,30 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "ww3-gpu"
+dynamic = ["version"]
+description = "Python runner for prebuilt WAVEWATCH III GPU programs"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.urls]
+Repository = "https://github.com/h0ffmann/ww3-gpu"
+
+[tool.maturin]
+module-name = "ww3_gpu._native"
+python-source = "package"
+include = [
+    { path = "tests/test_runner.py", format = "sdist" },
+    { path = "tests/test_bundle_runtime.sh", format = "sdist" },
+    { path = "tools/bundle-runtime.sh", format = "sdist" },
+]
