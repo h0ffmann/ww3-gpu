@@ -560,6 +560,15 @@ How the channel was built and tested was lesson 19 of the removed course
   ([ADR-0009](docs/ADRs.md#adr-0009)). Agent commits also carry `Co-Authored-By` and the session
   link the harness adds; those lines stay in the trailer block, never in code, comments, PR titles
   or docs.
+- **`Co-Authored-By` names the tool** that wrote the commit, at one address per tool: `Qwen Code
+  <noreply@qwen-code.ai>`, `Claude Opus 5.5 <noreply@anthropic.com>`, `Codex <codex@openai.com>`.
+  The key is read without regard to case. GitHub resolves the Anthropic and OpenAI addresses to the
+  `claude` and `codex` accounts and resolves neither Qwen address, which arrive as `login: null`
+  with the name and a generic avatar (v, the commit payloads of `edce591f` and `5083a44`, read
+  2026-12-15). The trailer is then the only record a commit keeps of its tool, and a commit without
+  it is untraceable. Qwen Code adds no trailer and no session link of its own: the agent writes the
+  trailer, and the goal id in the body stands in for the link. The counts of record are in
+  `CONTRIBUTING.md`, "Opening a pull request".
 - **PR workflow:** `just pr` pushes the branch and writes the PR body from the commits
   (`just uprd` refreshes it; `.github/workflows/pr-body.yml` does the same for a PR opened from the
   UI). A hand-written body is kept when its first `<!-- uprd -->` line is deleted. The body opens

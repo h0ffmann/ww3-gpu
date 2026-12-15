@@ -158,7 +158,7 @@ Use `just bqdh7` for seven simulated days per member.
 |---|---|
 | Preprint, *Wave models on GPUs* (not peer reviewed), by Matheus Hoffmann, Pedro Veras Guimarães, PhD (UFSC) and Pedro Cruz, D.Sc. (UFRJ). It compares this C++ port with a Rust rewrite of WW3 held to the same rule | [aiXiv:2611.01104](https://aixiv.online/abs/2611.01104), [PDF](pubs/preprint/wave-models-on-gpus.pdf), [PDF in Portuguese](pubs/preprint/wave-models-on-gpus.pt-BR.pdf), [source](pubs/preprint/README.md) |
 | Undergraduate project proposal, Electrical Engineering Department (DEL), Federal University of Rio de Janeiro (UFRJ), co-advised at LabECO/UFSC | [PDF in Portuguese](pdf/proposal_pt.pdf), [PDF in English](pdf/proposal_en.pdf), [source](pubs/proposal/) |
-| Progress record for NOAA's wave modellers: the CPU results, their limits, and what is not shown yet | [Markdown](docs/NOAA_PROGRESS_RECORD_202610.md), [PDF](pdf/NOAA_PROGRESS_RECORD_202610.pdf) |
+| Progress record for NOAA's wave modellers: the 24-hour results on four builds, their limits, and what is not shown yet | [Markdown](docs/NOAA_PROGRESS_RECORD_202612.md), [PDF](pdf/NOAA_PROGRESS_RECORD_202612.pdf). The edition of October: [Markdown](docs/NOAA_PROGRESS_RECORD_202610.md), [PDF](pdf/NOAA_PROGRESS_RECORD_202610.pdf) |
 | Short report in plain Portuguese for the Teleinformatics and Automation Group (GTA) of DEL/UFRJ | [PDF](pdf/relatorio-gta-pedro-cruz.pdf) |
 | Software archive, every release with its own DOI (digital object identifier) | [Zenodo](https://doi.org/10.5281/zenodo.23221351), [release notes](RELEASES.md) |
 | Website, with the progress of the port | [wave.piabrota.art](https://wave.piabrota.art/) |
