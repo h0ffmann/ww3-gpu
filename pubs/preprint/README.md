@@ -20,6 +20,17 @@ Cruz, D.Sc. (UFRJ); the ORCIDs are in `metadata.md` and match the public ORCID r
 `just preprint` builds both editions, with pandoc, pandoc-crossref and XeLaTeX from h0ffmann/picasso's
 `labs/paper` shell; `just preprint --self-test` checks that the inputs exist.
 
+## Next aiXiv revision
+
+Update [aiXiv:2611.01104](https://aixiv.online/abs/2611.01104) as a new version of the same record.
+Use the title, subtitle and abstract from [metadata.md](metadata.md). The abstract reports the
+first 24-hour forecast member and links to the timing and output checks. Use the following
+comments for the new revision:
+
+> Preprint, not peer reviewed. The benchmark compares resident Kokkos CUDA with NOAA Fortran
+> on the first 24-hour forecast member. The full five-member comparison and strict matrix
+> regression testing are pending.
+
 ## arXiv
 
 `just preprint-arxiv` writes `build/arxiv/wave-models-on-gpus-arxiv.tar.gz`, the English

@@ -123,7 +123,7 @@
   pdfauthor={Matheus Hoffmann; Pedro Veras Guimarães, PhD; Pedro Cruz,
 D.Sc.},
   pdfkeywords={WAVEWATCH III, bit-for-bit
-reproducibility, Kokkos, Rust, GPU porting, coding agents},
+reproducibility, Kokkos, wave forecasting, GPU porting, coding agents},
   colorlinks=true, linkcolor=fabric, citecolor=fabric, urlcolor=fabric,
   pdfcreator={Paper Fabric (pandoc + XeLaTeX)}}
 \urlstyle{same}
@@ -143,8 +143,7 @@ GPUs \textperiodcentered{} revision draft (preprint, not peer reviewed)}
 \begin{center}
 {\LARGE\bfseries Wave models on GPUs\par}
 \vspace{4pt}
-{\large C++/Kokkos and Rust ports of WAVEWATCH III that must give the
-Fortran's bits\par}
+{\large A 24-hour WAVEWATCH III benchmark with resident Kokkos CUDA\par}
 \vspace{12pt}
 {\large Matheus
 Hoffmann}\,\href{https://orcid.org/0009-0009-1056-7661}{\footnotesize\color{fabric}ORCID 0009-0009-1056-7661}\\
@@ -164,30 +163,19 @@ not peer reviewed) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
 \begin{quote}
-\small\textbf{Abstract.} We report two ports of the WAVEWATCH III (WW3)
-spectral wave model. Coding agents wrote both ports, and both ports have
-one acceptance rule: the port must give the same bits as the Fortran. A
-tolerance is a diagnostic, never the verdict. \emph{ww3-gpu} keeps WW3,
-and the Fortran calls C++ written with Kokkos, behind one run-time flag
-for each routine. Its reference is the Fortran path of the same
-executable. \emph{chaceon} replaces WW3 with Rust, compiled for the CPU,
-for SPIR-V (rust-gpu) and for PTX (Rust-CUDA). No Fortran runs in its
-process, and its reference is a WW3 that is compiled separately. ww3-gpu
-ports the discrete interaction approximation (DIA) of the four-wave
-transfer. 310 entries of the WW3 regression matrix select the DIA, and
-125 of them were run on the CPU: all 100 serial entries and 25 of the 50
-OpenMP entries. The port is byte-identical on each of the 125. No MPI
-entry was run. The DIA takes 48.4 \% of single-thread self time on a
-case of 9 520 points. chaceon runs \texttt{ww3\_grid},
-\texttt{ww3\_strt}, \texttt{ww3\_prep} and \texttt{ww3\_shel} without
-Fortran, and 96 output files are byte-identical to the reference. In one
-full case, ww3-gpu on an RTX 4090 produced byte-identical grid outputs
-against its Fortran path. The median runtime was 2.29 s, versus 58.32 s
-for the 24-rank MetOcean WW3 7.14.mos MPI build. Strict matrix replay at
-the timing revision is pending.
+\small\textbf{Abstract.} We measure GPU acceleration of WAVEWATCH III spectral wave forecasts.
+For the first 24-hour wind member on a 241 × 41 grid at 0.25°, median
+\texttt{ww3\_shel} wall time over three runs was 6.020 s with resident
+Kokkos CUDA on one NVIDIA GeForce RTX 4090 and 75.020 s with NOAA
+Fortran using 32 OpenMP threads on an Intel Core i9-14900, a 12.46×
+speedup (v). The builds agreed on all common numeric fields for this
+member. The full five-member timing comparison and strict matrix
+regression test are pending ⚠. The work was co-advised at LabECO, UFSC.
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md}{Benchmark
+commands, raw timings and output agreement}.
 
 \textbf{Keywords:} WAVEWATCH III; bit-for-bit
-reproducibility; Kokkos; Rust; GPU porting; coding agents.
+reproducibility; Kokkos; wave forecasting; GPU porting; coding agents.
 \end{quote}
 
 \section*{Preface}\label{preface}
