@@ -180,17 +180,19 @@ confirm that the binary contains code for the assigned GPU.
 
 ## First Python release
 
-The repository tag `v0.2.5` is planned to publish Python package version
-`0.0.1` (v, workflow and `Cargo.toml`). The release includes the source
-archive, the Linux x86-64 wheel, and the Apple Silicon macOS wheel. The
-Python distribution workflow tests both wheels before the publish job.
+Python package versions match repository tags. For example, `v0.2.5`
+builds `ww3-gpu==0.2.5` from the tagged source. The Python distribution
+workflow tests the Linux x86-64 and Apple Silicon macOS wheels before
+publishing them and the source archive.
 
-Before creating the repository tag, merge the workflow and have a PyPI
-maintainer register a pending Trusted Publisher for project `ww3-gpu`,
+Use the Python distribution workflow on `main` with `release_tag=v0.2.5`
+to retry publishing the existing tag. The workflow verifies that the tag
+is reachable from `origin/main` and derives the distribution version in
+a temporary copy. The Git tag stays at its original commit.
+
+PyPI publishing requires a Trusted Publisher for project `ww3-gpu`,
 owner `h0ffmann`, repository `ww3-gpu`, workflow filename
-`python-distribution.yml`, and environment `pypi`. The repository tag also
-triggers the existing GitHub release. Creating it before the publishing
-workflow is on the tagged commit will miss the Python publish event.
+`python-distribution.yml`, and environment `pypi`.
 
 ## Local verification
 

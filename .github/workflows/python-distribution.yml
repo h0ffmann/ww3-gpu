@@ -21,13 +21,18 @@ on:
   # Match the GitHub release workflow, even when the tagged commit says [skip ci].
   create:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing vMAJOR.MINOR.PATCH tag to publish. Leave empty to validate only.
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   linux-package:
-    if: github.event_name != 'create' || (github.ref_type == 'tag' && github.ref_name == 'v0.2.5')
+    if: github.event_name != 'create' || (github.ref_type == 'tag' && startsWith(github.ref_name, 'v'))
     name: Linux x86-64 wheel and runtime fixture
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -35,6 +40,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Stage package sources
+        env:
+          TAG: ${{ (github.event_name == 'create' && github.ref_name) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag) || '' }}
+        run: bash python/tools/stage-release.sh "$RUNNER_TEMP/python-source" "$TAG"
       - name: Build and audit the wheel from the source archive
         env:
           # Maturin v1.16.0, pinned to the registry index.
@@ -42,7 +52,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/python-wheel"
           docker run --rm --platform linux/amd64 \
-            --volume "$GITHUB_WORKSPACE:/checkout:ro" \
+            --volume "$RUNNER_TEMP/python-source:/checkout:ro" \
             --volume "$RUNNER_TEMP/python-wheel:/output" --entrypoint bash "$MATURIN_IMAGE" -euc '
               cp -R /checkout/python /tmp/project
               cd /tmp/project
@@ -59,13 +69,13 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/python-extension"
           python3 -m zipfile -e "$RUNNER_TEMP"/python-wheel/*.whl "$RUNNER_TEMP/python-extension"
-          PYTHONPATH="$RUNNER_TEMP/python-extension" WW3_GPU_TEST_ROOT="$GITHUB_WORKSPACE" \
+          PYTHONPATH="$RUNNER_TEMP/python-extension" WW3_GPU_TEST_ROOT="$RUNNER_TEMP/python-source" \
             python3 -m unittest discover -s python/tests -v
       - name: Check archive and loader behavior with Linux fixture programs
         run: bash python/tests/test_bundle_runtime.sh
 
       - name: Stage Linux wheel and source archive for the release
-        if: github.event_name == 'create' && github.ref_type == 'tag' && github.ref_name == 'v0.2.5'
+        if: github.repository == 'h0ffmann/ww3-gpu' && ((github.event_name == 'create' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: python-linux-x86-64
@@ -73,7 +83,7 @@ jobs:
           if-no-files-found: error
 
   macos-package:
-    if: github.event_name != 'create' || (github.ref_type == 'tag' && github.ref_name == 'v0.2.5')
+    if: github.event_name != 'create' || (github.ref_type == 'tag' && startsWith(github.ref_name, 'v'))
     name: macOS ARM64 wheel
     runs-on: macos-latest
     timeout-minutes: 15
@@ -81,11 +91,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+      - name: Stage package sources
+        env:
+          TAG: ${{ (github.event_name == 'create' && github.ref_name) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag) || '' }}
+        run: bash python/tools/stage-release.sh "$RUNNER_TEMP/python-source" "$TAG"
       - name: Build the macOS ARM64 wheel
-        working-directory: python
+        working-directory: ${{ runner.temp }}/python-source/python
         run: |
           test "$(uname -m)" = arm64
           tools_dir="$RUNNER_TEMP/maturin"
@@ -105,9 +120,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/python-extension"
           python -m zipfile -e "$RUNNER_TEMP"/python-wheel/*.whl "$RUNNER_TEMP/python-extension"
           test "$(lipo -archs "$RUNNER_TEMP/python-extension/ww3_gpu/_native.abi3.so")" = arm64
-          PYTHONPATH="$RUNNER_TEMP/python-extension" python -m unittest discover -s python/tests -v
+          PYTHONPATH="$RUNNER_TEMP/python-extension" python -m unittest discover -s "$RUNNER_TEMP/python-source/python/tests" -v
       - name: Stage macOS wheel for the release
-        if: github.event_name == 'create' && github.ref_type == 'tag' && github.ref_name == 'v0.2.5'
+        if: github.repository == 'h0ffmann/ww3-gpu' && ((github.event_name == 'create' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: python-macos-arm64
@@ -115,8 +130,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.repository == 'h0ffmann/ww3-gpu' && github.event_name == 'create' && github.ref_type == 'tag' && github.ref_name == 'v0.2.5'
-    name: Publish Python 0.0.1 to PyPI
+    if: github.repository == 'h0ffmann/ww3-gpu' && ((github.event_name == 'create' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
+    name: Publish tag-matched Python distribution to PyPI
     needs: [linux-package, macos-package]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -130,9 +145,13 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Check the exact release distributions
+        env:
+          TAG: ${{ (github.event_name == 'create' && github.ref_name) || inputs.release_tag }}
         run: |
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          version="${TAG#v}"
           test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 3
-          test -f dist/ww3_gpu-0.0.1.tar.gz
-          test -f dist/ww3_gpu-0.0.1-cp310-abi3-manylinux_2_28_x86_64.whl
-          compgen -G 'dist/ww3_gpu-0.0.1-cp310-abi3-macosx_*_arm64.whl' >/dev/null
+          test -f "dist/ww3_gpu-${version}.tar.gz"
+          test -f "dist/ww3_gpu-${version}-cp310-abi3-manylinux_2_28_x86_64.whl"
+          compgen -G "dist/ww3_gpu-${version}-cp310-abi3-macosx_*_arm64.whl" >/dev/null
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
