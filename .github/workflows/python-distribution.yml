@@ -1,0 +1,56 @@
+name: Python distribution
+
+on:
+  pull_request:
+    paths:
+      - 'python/**'
+      - 'scripts/ww3-gpu.sh'
+      - 'docker/Dockerfile.cuda'
+      - 'kokkos/src/fortran_iface/parts.d/**'
+      - 'kokkos/src/fortran_iface/presets.txt'
+      - '.github/workflows/python-distribution.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'python/**'
+      - 'scripts/ww3-gpu.sh'
+      - 'docker/Dockerfile.cuda'
+      - 'kokkos/src/fortran_iface/parts.d/**'
+      - 'kokkos/src/fortran_iface/presets.txt'
+      - '.github/workflows/python-distribution.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-package:
+    name: Linux x86-64 wheel and runtime fixture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build from the source archive and test the audited wheel
+        env:
+          # Maturin v1.16.0, pinned to the registry index.
+          MATURIN_IMAGE: ghcr.io/pyo3/maturin@sha256:50bf2ff99eeff7b09332bad9baf4a5e925e2502304ae2f88f48ce8c06fd9957c
+        run: |
+          docker run --rm --platform linux/amd64 \
+            --volume "$GITHUB_WORKSPACE:/checkout:ro" --entrypoint bash "$MATURIN_IMAGE" -euc '
+              cp -R /checkout/python /tmp/project
+              cd /tmp/project
+              python=/opt/python/cp312-cp312/bin/python
+              maturin sdist --out /tmp/sdist
+              mkdir /tmp/source /tmp/extension
+              tar -xzf /tmp/sdist/*.tar.gz -C /tmp/source
+              cd /tmp/source/ww3_gpu-*
+              maturin build --release --locked --interpreter "$python" \
+                --compatibility manylinux_2_28 --auditwheel check --out /tmp/wheels
+              "$python" -m zipfile -e /tmp/wheels/*.whl /tmp/extension
+              PYTHONPATH=/tmp/extension WW3_GPU_TEST_ROOT=/checkout \
+                "$python" -m unittest discover -s tests -v
+            '
+      - name: Check archive and loader behavior with Linux fixture programs
+        run: bash python/tests/test_bundle_runtime.sh
