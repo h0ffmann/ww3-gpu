@@ -52,3 +52,32 @@ provenance under `build/notebooks/24h-quarter-degree/archived-spot/`.
 
 [View the executed archive notebook](executed/24h-quarter-degree-archive.ipynb)
 with its timing table and plots. The saved cells use the archived data.
+
+## Seven-day forecast benchmark
+
+[Open the seven-day notebook](7d-quarter-degree-benchmark.ipynb) for the
+fastest measured Fortran baseline and Kokkos CUDA. It times NOAA, MetOcean
+and CUDA under a matched seven-day simulated horizon. The final table and
+timing figure show only the fastest Fortran baseline and CUDA. The notebook
+shows every repeat and the arithmetic mean.
+
+After the [hardware safety review](SAFETY.md) and a smoke check, run from the
+repository root in the activated notebook environment. Choose the CPU IDs
+for the allocated cores and the physical ID for the visible GPU. The bundled
+sampler was written for CPU package 0 and GPU 0 on the benchmark workstation.
+
+~~~sh
+export CUDA_VISIBLE_DEVICES=0
+out=build/notebooks/seven-day-quarter-degree/supervised
+python notebooks/executed/local-24h-20261216/sample-host.py "$out" \
+  taskset -c 16-19 papermill notebooks/7d-quarter-degree-benchmark.ipynb \
+  "$out/executed-seven-day.ipynb" -k python3 --log-output \
+  -p RUN_BENCHMARK True -p THREADS 4 -p REPEATS 10 \
+  -p TELEMETRY_CSV "$out/telemetry.csv"
+~~~
+
+Keep the completed sampler CSV with the executed notebook. To refresh plots
+from the complete trace, rerun with `RUN_BENCHMARK=False` and set
+`EXISTING_RUN` to the driver's printed output directory. Set the two rates
+in BRL/hour and the calendar month to project four forecast cycles per day
+over that month and its calendar year.
