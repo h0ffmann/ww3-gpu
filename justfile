@@ -79,6 +79,19 @@ run *args:
 benchmark-quarter-degree *args:
     python3 scripts/quarter_degree_benchmark.py "$@"
 
+
+# Execute the archived 24-hour notebook and save its outputs.
+notebook-24h output="":
+    bash scripts/notebook-24h.sh archive "" "$1"
+
+# Execute the 24-hour notebook with a live OpenMP benchmark.
+notebook-24h-cpu threads="2" output="":
+    bash scripts/notebook-24h.sh cpu "$1" "$2"
+
+# Execute the 24-hour notebook with a live resident CUDA benchmark.
+notebook-24h-cuda threads="2" output="":
+    bash scripts/notebook-24h.sh cuda "$1" "$2"
+
 # Compare five 24-hour members on a 241 × 41 quarter-degree grid.
 benchmark-quarter-degree-heavy *args:
     python3 scripts/quarter_degree_benchmark.py --grid 241 41 --members 5 --hours 24 --parallel "$@"

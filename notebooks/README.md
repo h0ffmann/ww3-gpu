@@ -20,11 +20,34 @@ For a fresh run, also install the local binding with `python -m pip install
 ./python`. This build uses Rust and Maturin. After 0.3.1 is published, use
 `python -m pip install ww3-gpu==0.3.1` for the packaged binding.
 
-Headless replay of the archived data:
+From the activated environment, run the archived analysis with Papermill.
 
-```sh
-jupyter execute notebooks/24h-quarter-degree-benchmark.ipynb --timeout=120
-```
+~~~sh
+just notebook-24h
+~~~
 
-The notebook writes vector PDFs, PNG previews, a timing table, captions,
-and provenance under `build/notebooks/24h-quarter-degree/`.
+The runner saves the executed notebook at
+`build/notebooks/24h-quarter-degree/executed-archive.ipynb`. To save it
+elsewhere, pass a path as the first argument. The original notebook stays
+available for editing.
+
+The live commands require the Python binding and a prepared Linux host.
+Read the [safety review](SAFETY.md) and complete the smoke check before
+starting either benchmark. The first argument controls the CPU worker count.
+
+~~~sh
+just notebook-24h-cpu 2
+just notebook-24h-cuda 2
+~~~
+
+Each live command selects one resident runtime and writes a separate
+executed notebook under `build/notebooks/24h-quarter-degree/`. CUDA
+requires a visible NVIDIA device. Pass a second argument to choose a
+different output path for a live run.
+
+Papermill preserves the notebook's output cells. The archived analysis
+also writes vector PDFs, PNG previews, a timing table, captions, and
+provenance under `build/notebooks/24h-quarter-degree/archived-spot/`.
+
+[View the executed archive notebook](executed/24h-quarter-degree-archive.ipynb)
+with its timing table and plots. The saved cells use the archived data.
