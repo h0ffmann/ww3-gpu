@@ -98,6 +98,23 @@ def kokkos_runs(output, case, device, repeats, env):
         return dict(csv.reader(stream, delimiter="\t"))
 
 
+def metocean_runs(output, case, repeats, switch, ranks, env):
+    timings = []
+    for index in range(repeats):
+        runs = output / "metocean" / str(index + 1)
+        run("bash", "scripts/ww3-gpu.sh", "--ww3", "--cpu", "--case", case,
+            env={**env, "WW3GPU_RUNS": str(runs), "WW3GPU_SWITCH": switch,
+                 **({"WW3GPU_MPI_RANKS": str(ranks)} if switch == "switch_lab_mpi" else {})})
+        work = runs / f"ww3-{case.name}"
+        grid = work / "out_grd.ww3"
+        if index == 0:
+            reference = grid
+        elif not filecmp.cmp(reference, grid, shallow=False):
+            raise SystemExit(f"MetOcean repeat {index + 1} produced different grid output")
+        timings.append(float((work / "ww3_shel.wall").read_text()))
+    return timings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--noaa-ref", default="refs/heads/develop", help="NOAA branch, tag or commit")
@@ -114,7 +131,14 @@ def main():
     parser.add_argument("--members", type=int, default=1,
                         help="independent wind members, evenly spaced from 8 to 12 m/s")
     parser.add_argument("--cpu-only", action="store_true")
+    parser.add_argument("--runtime", action="append", choices=("noaa", "metocean", "openmp", "cuda"),
+                        help="time the selected runtime, repeat to select several (default: all)")
     args = parser.parse_args()
+    if args.cpu_only and args.runtime and "cuda" in args.runtime:
+        parser.error("--cpu-only cannot be combined with --runtime cuda")
+    selected = set(args.runtime or ("noaa", "metocean", "openmp", "cuda"))
+    if args.cpu_only:
+        selected.discard("cuda")
     threads = args.threads
     if threads is None:
         threads = len(os.sched_getaffinity(0)) if args.parallel else 4
@@ -169,17 +193,25 @@ def main():
             writer.writerow((case.name, f"{wind:.6f}", *timing_row(name, rev, values)))
             stream.flush()
 
-        noaa_rev, noaa_bin = build_noaa(output, args.noaa_ref, args.jobs, noaa_switch)
-        for case, wind in cases:
-            times = noaa_runs(output, case, noaa_bin, args.runs, env)
-            record(case, wind, "NOAA Fortran", noaa_rev, times)
-        for case, wind in cases:
-            cpu = kokkos_runs(output, case, "cpu", args.runs, env)
-            record(case, wind, "MetOcean Fortran", cpu["perf_ref_commit"],
-                   list(map(float, cpu["ww3_s"].split())))
-            record(case, wind, "Kokkos OpenMP resident", cpu["ww3_commit"],
-                   list(map(float, cpu["ww3gpu_s"].split())))
-        if not args.cpu_only:
+        if "noaa" in selected:
+            noaa_rev, noaa_bin = build_noaa(output, args.noaa_ref, args.jobs, noaa_switch)
+            for case, wind in cases:
+                times = noaa_runs(output, case, noaa_bin, args.runs, env)
+                record(case, wind, "NOAA Fortran", noaa_rev, times)
+        if "metocean" in selected and "openmp" not in selected:
+            metocean_rev = revision(ROOT / "WW3-metocean-7.14")
+            for case, wind in cases:
+                times = metocean_runs(output, case, args.runs, metocean_switch, ranks, env)
+                record(case, wind, "MetOcean Fortran", metocean_rev, times)
+        if "openmp" in selected:
+            for case, wind in cases:
+                cpu = kokkos_runs(output, case, "cpu", args.runs, env)
+                if "metocean" in selected:
+                    record(case, wind, "MetOcean Fortran", cpu["perf_ref_commit"],
+                           list(map(float, cpu["ww3_s"].split())))
+                record(case, wind, "Kokkos OpenMP resident", cpu["ww3_commit"],
+                       list(map(float, cpu["ww3gpu_s"].split())))
+        if "cuda" in selected:
             for case, wind in cases:
                 gpu = kokkos_runs(output, case, "gpu", args.runs, env)
                 record(case, wind, "Kokkos CUDA resident", gpu["ww3_commit"],

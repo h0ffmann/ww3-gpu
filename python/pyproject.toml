@@ -27,6 +27,7 @@ python-source = "package"
 include = [
     { path = "CHANGELOG.md", format = "sdist" },
     { path = "tests/test_runner.py", format = "sdist" },
+    { path = "tests/test_wave_runner.py", format = "sdist" },
     { path = "tests/test_bundle_runtime.sh", format = "sdist" },
     { path = "tools/bundle-runtime.sh", format = "sdist" },
 ]

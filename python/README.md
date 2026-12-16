@@ -7,74 +7,186 @@ programs and comparisons as the command-line runner.
 ## Install the Python binding
 
 ```sh
-python -m pip install ww3-gpu==0.3.0
+python -m pip install ww3-gpu==0.3.1
 ```
 
 Use CPython 3.10 or later. The package requires a separately provisioned
 native runtime for prebuilt mode.
 
-## Run a wave case
+## Run an ocean wave forecast
+
+`WaveRunner.from_release()` fetches the GitHub tag matching the installed
+package version and checks out its pinned model and toolchain sources.
+`WaveRunner.from_main()` fetches the current main commit. Both create a new
+checkout inside the directory you pass. Keep the returned runner to reuse
+the same checkout and build. Save `runner.source_commit` when you need to
+identify the source used in a result.
 
 ```python
 from pathlib import Path
-from ww3_gpu import run
+from ww3_gpu import BuiltInCase, KokkosPreset, WaveRunner
 
-runtime = Path("/content/ww3-gpu")
-result = run(
-    runtime,
-    case="smoke",
-    gpu=True,
-    kokkos="resident",
-    output_dir="/content/ww3-runs",
-    capture_output=True,
+runner = WaveRunner.from_release(Path("wave-work"))
+print(runner.source_commit)
+runner.run_ocean_wave_forecast(
+    runner.detect_model_runtime(),
+    case=BuiltInCase.SMOKE,
+    kokkos=KokkosPreset.RESIDENT,
 )
-print(result.stdout.decode(errors="replace"))
 ```
 
-The runtime root contains `scripts/ww3-gpu.sh`. Its binary prefix defaults to
-`prebuilt/` under that root. Pass `prebuilt=Path(...)` to use another prefix.
-Pass `output_dir` to set the output root for that call, or set `WW3GPU_RUNS`. Give simultaneous runs
-separate output roots when their case names match.
+For a prebuilt runtime, construct `WaveRunner(Path("/opt/ww3-gpu"))` and
+select the `ModelRuntime` that its binaries support. Use
+`CustomCase(directory=Path("my-case"))` to run your own namelists. Its
+optional `wind` and `temperature` fields take paths to forcing files.
+Use `output_dir` to give concurrent forecasts separate output roots.
+The forecast methods return `subprocess.CompletedProcess`.
 
-| Python option | Meaning |
-|---|---|
-| `case` | Named case. Defaults to `"smoke"`. The CUDA bundle also includes `"full"`. The runner declines `"coast"` with a prebuilt prefix. |
-| `case_dir` | Custom case directory with `ww3_grid.nml` and `ww3_shel.nml`. Use this instead of `case`. |
-| `wind`, `temp` | Forcing for a custom case. Use local NetCDF files with the bundle. The runner's `"ifs"` and `"cmems"` options require the corresponding retrieval scripts and their dependencies. |
-| `gpu` | Select CUDA when true. The default selects the OpenMP programs, which require a CPU prebuilt prefix. |
-| `kokkos` | Kokkos preset or part list. The runner accepts `"all"`, `"none"`, `"gpu"`, `"resident"`, and part names. Enabled parts still depend on the model build. The runner's `resident` preset supports noninteractive CUDA runs. Other CUDA presets normally require a terminal and supervision. |
-| `repeat` | Repeat count from 1 to 99. Values above 1 require a compatible MetOcean WW3 comparison runtime, which the CUDA bundle lacks. |
-| `timers` | Request the runner's timing breakdown. Use with `repeat=1`. |
-| `build_only` | Pass `--build-only`. With the prebuilt prefix, the runner checks the required programs and exits before model execution. |
+### Choose a runtime
 
-Relative case and forcing paths use the caller's working directory. The
-result is a `subprocess.CompletedProcess`. With `capture_output=True`,
-`stdout` and `stderr` are bytes. Otherwise the child inherits the streams.
-The default `check=True` raises `subprocess.CalledProcessError` on failure.
-The package ships type information for both public functions.
+| Forecast runtime | Benchmark runtime | What runs |
+|---|---|---|
+| `ModelRuntime.NOAA_FORTRAN` | `BenchmarkRuntime.NOAA_FORTRAN` | The forecast uses the NOAA fork-base commit recorded in the checkout. The benchmark builds the NOAA upstream development branch and records the resolved revision. With the Python benchmark defaults, it uses Fortran with OpenMP. |
+| `ModelRuntime.METOCEAN_FORTRAN` | `BenchmarkRuntime.METOCEAN_FORTRAN` | The forecast uses the pinned MetOcean WW3 Fortran submodule and its shared-memory switch by default. The benchmark uses the same source pin with the MPI switch and assigns one rank per requested worker. |
+| `ModelRuntime.KOKKOS_OPENMP` | `BenchmarkRuntime.KOKKOS_OPENMP_RESIDENT` | The WW3 fork runs its Kokkos port on CPU threads. The benchmark selects the resident preset and checks against the fork-base NOAA build. |
+| `ModelRuntime.KOKKOS_CUDA` | `BenchmarkRuntime.KOKKOS_CUDA_RESIDENT` | The WW3 fork runs its Kokkos port on an NVIDIA GPU. Select `KokkosPreset.RESIDENT` to keep the spectrum on the device between supported operations. The benchmark uses this preset and checks against the fork-base NOAA build. |
 
-### Full runner interface
+The source checkout needs Git, Bash, GNU userland and Nix for the pinned
+toolchain. CUDA requires a compatible local NVIDIA driver, GPU and source
+toolchain. Build and run on a supported Linux host. Installing the Python
+wheel on macOS supplies the binding and leaves model execution subject to
+the selected runtime's requirements.
 
-`run_cli(runtime, args, ...)` accepts a sequence of argument tokens in the
-same order as `scripts/ww3-gpu.sh`. It forwards both spellings of
-`--kokkos`, all model selectors and aliases, `--self-test`, and `--help`.
-Environment options such as `OMP_NUM_THREADS` and `WW3GPU_RUNS` are inherited.
+### Start with the hardware you have
+
+`detect_model_runtime()` selects CUDA when `nvidia-smi -L` reports an
+NVIDIA device on Linux and CUDA devices are enabled. It selects OpenMP
+otherwise. This checks device visibility. It does not verify the compiled
+GPU architecture or measure which backend runs a given case faster. A
+prebuilt runtime caller should select the backend supplied by its bundle.
+
+Start with the resident preset on a compatible GPU and measure on your own
+grid. For a CPU benchmark, the default worker count comes from the
+process's Linux CPU affinity. Set `threads=` to tune OpenMP threads and
+MetOcean MPI ranks. If ranks or threads compete for resources, compare
+worker counts with the same case and report the measured medians. The
+first invocation may build executables. Later calls reuse that checkout's
+build.
+
+### Fetch wind for a custom forecast
+
+Use a case configured for file wind forcing. Its shell namelist must set
+`INPUT%FORCING%WINDS = 'T'`. The runner uses the case extent and duration to
+fetch the latest available ECMWF Integrated Forecasting System (IFS) cycle
+for its configured UTC hour. It shifts the case's dates to the downloaded
+cycle.
 
 ```python
-from ww3_gpu import run_cli
+from pathlib import Path
+from ww3_gpu import CustomCase, KokkosPreset, WaveRunner, WindForecastSource
 
-help_result = run_cli(
-    "/path/to/checkout", ["--help"], source=True, check=False, capture_output=True
+runner = WaveRunner.from_release(Path("wave-work"))
+runner.run_ocean_wave_forecast(
+    runner.detect_model_runtime(),
+    case=CustomCase(directory=Path("my-case"), wind=WindForecastSource.ECMWF_IFS),
+    kokkos=KokkosPreset.RESIDENT,
 )
-print(help_result.stdout.decode())
 ```
 
-The runner returns status 64 for help. `run_cli` defaults to prebuilt mode.
-Use `source=True` for a full checkout when you intend to use a source-only
-mode or option. That gives the runner its normal source behavior, which can
-invoke the project's build toolchain. The CUDA bundle contains CUDA WW3-GPU
-and its NOAA WW3 reference. WW4, chaceon, MetOcean WW3 and MPI launch from
-source require their own supported runner configurations.
+To reuse one wind file across cases, fetch it once. The helper returns its
+NetCDF path. Pass that path as `CustomCase.wind`.
+
+```python
+from pathlib import Path
+from ww3_gpu import ForecastDuration, WaveRunner, WindForecastBounds
+
+runner = WaveRunner.from_release(Path("wave-work"))
+wind = runner.fetch_latest_wind_forecast(
+    ForecastDuration.SEVEN_DAYS,
+    bounds=WindForecastBounds(west=-50, east=-40, south=-27, north=-20),
+)
+print(wind)
+```
+
+The default cycle is 00 UTC. To choose another hour, pass a
+`WindForecastCycle`. Seven-day IFS wind requires the 00 or 12 UTC cycle.
+Automatic retrieval uses ECMWF Open Data, with no API key, and needs
+ecCodes, NCO and NetCDF tools. The standalone helper enters the pinned
+Nix shell when the host tools are missing. Existing converted files can be
+reused when the service is unavailable. Check the logged cycle before
+using the wind in time-sensitive work.
+
+## Benchmark a quarter-degree case
+
+Use a source checkout. The benchmark driver creates a synthetic
+quarter-degree case for each wind member, runs the selected configurations
+and writes `summary.tsv` and `members.tsv` under the output directory
+printed at startup. Wall times are for `ww3_shel`. The report records the
+median across repeats and the source revisions.
+
+### 24 hours with one selected runtime
+
+```python
+from pathlib import Path
+from ww3_gpu import BenchmarkRuntime, ForecastDuration, ModelRuntime, WaveRunner
+
+runner = WaveRunner.from_release(Path("wave-work"))
+runtime = (
+    BenchmarkRuntime.KOKKOS_CUDA_RESIDENT
+    if runner.detect_model_runtime() is ModelRuntime.KOKKOS_CUDA
+    else BenchmarkRuntime.KOKKOS_OPENMP_RESIDENT
+)
+runner.run_quarter_degree_benchmark(ForecastDuration.TWENTY_FOUR_HOURS, runtime)
+```
+
+Pass `BenchmarkRuntime.NOAA_FORTRAN` or `BenchmarkRuntime.METOCEAN_FORTRAN`
+to report only that CPU baseline. A resident Kokkos selection still runs
+the runner's NOAA parity check and its paired MetOcean timing. The table
+includes the resident result you selected.
+
+### Seven days with a composite runner
+
+```python
+from pathlib import Path
+from ww3_gpu import BenchmarkRuntime, ForecastDuration, WaveRunner
+
+runner = WaveRunner.from_main(Path("wave-work"))
+runner.run_quarter_degree_benchmark(
+    ForecastDuration.SEVEN_DAYS,
+    BenchmarkRuntime.NOAA_FORTRAN,
+    BenchmarkRuntime.METOCEAN_FORTRAN,
+    BenchmarkRuntime.KOKKOS_OPENMP_RESIDENT,
+    BenchmarkRuntime.KOKKOS_CUDA_RESIDENT,
+    members=5,
+)
+```
+
+Omit the CUDA member for a CPU-only comparison. Omit the runtime arguments
+to request all four. Each arm uses the same generated inputs. The report
+uses the MetOcean baseline from the OpenMP timing pair when both are
+selected. This is a synthetic performance case. Its results are separate
+from the strict WW3 regression matrix.
+
+### Python version
+
+The typed API uses `enum.Enum` and frozen, slotted dataclasses. CPython
+3.10 supports both and remains the minimum version. Later Python versions
+provide `StrEnum` and, in 3.14, deferred annotations and subinterpreters.
+This API converts choices to subprocess arguments at launch and runs the
+models in separate processes, so it does not require those features.
+See [Python 3.14 release notes](https://docs.python.org/3.14/whatsnew/3.14.html).
+
+## Compatibility functions
+
+Existing callers can still use `run()` for the original prebuilt interface.
+`run_cli()` forwards shell arguments for options outside the typed API,
+including WW4, chaceon and diagnostics. Its `source=True` mode expects a
+source checkout. Source-only modes require their corresponding pins and
+toolchains. For the original keyword arguments, see the [0.3.0 API documentation](https://github.com/h0ffmann/ww3-gpu/blob/v0.3.0/python/README.md).
+
+With `capture_output=True`, results expose `stdout` and `stderr` as bytes.
+The default `check=True` raises `subprocess.CalledProcessError` on failure.
+Relative paths for forecasts resolve from the caller's working directory.
 
 ## What each build and run needs
 
@@ -127,13 +239,12 @@ same compatible Python wheel with any verified runtime by passing its root:
 
 ```python
 from pathlib import Path
-from ww3_gpu import run
+from ww3_gpu import KokkosPreset, ModelRuntime, WaveRunner
 
-cuda_runtimes = {
-    "ada89": Path("/opt/runtime-ada89/ww3-gpu"),
-    "hopper90": Path("/opt/runtime-hopper90/ww3-gpu"),
-}
-run(cuda_runtimes["hopper90"], case="smoke", gpu=True, kokkos="resident")
+runtime = WaveRunner(Path("/opt/runtime-hopper90/ww3-gpu"))
+runtime.run_ocean_wave_forecast(
+    ModelRuntime.KOKKOS_CUDA, kokkos=KokkosPreset.RESIDENT,
+)
 ```
 
 The choice is explicit. Selecting a directory changes the binaries and
@@ -187,14 +298,14 @@ a successful import and preflight there, and a device run with the runner's
 comparison verdict reviewed (⚠). A report from `nvidia-smi` alone cannot
 confirm that the binary contains code for the assigned GPU.
 
-## First Python release
+## Release versions
 
-Python package versions match repository tags. For example, `v0.3.0`
-builds `ww3-gpu==0.3.0` from the tagged source. The Python distribution
+Python package versions match repository tags. For example, `v0.3.1`
+builds `ww3-gpu==0.3.1` from the tagged source. The Python distribution
 workflow tests the Linux x86-64 and Apple Silicon macOS wheels before
 publishing them and the source archive.
 
-Use the Python distribution workflow on `main` with `release_tag=v0.3.0`
+Use the Python distribution workflow on `main` with `release_tag=v0.3.1`
 to retry publishing the existing tag. The workflow verifies that the tag
 is reachable from `origin/main` and derives the distribution version in
 a temporary copy. The Git tag stays at its original commit.

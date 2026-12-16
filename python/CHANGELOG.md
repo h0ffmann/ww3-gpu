@@ -1,5 +1,15 @@
 # Python package release notes
 
+## 0.3.1
+
+- Add `WaveRunner` with typed forecast cases, model runtimes, Kokkos presets
+  and benchmark selections.
+- Fetch a release or main directly from Python and expose the checkout commit.
+- Fetch the latest available ECMWF IFS wind cycle or use it directly in a custom forecast.
+- Add a CUDA device probe and quarter-degree benchmark runtime selection.
+- Document single-runtime and composite forecasts for 24 hours and seven days.
+- Add the public PyPI project to the Zenodo release metadata.
+
 ## 0.3.0
 
 Public distribution of the Python runner with a Linux x86-64 wheel, an
