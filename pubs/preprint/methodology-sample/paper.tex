@@ -170,7 +170,9 @@ review. No new model runs were made for this reconstruction.
 \href{https://github.com/h0ffmann/ww3-gpu/tree/f0f9fddfbafaa3fc11d378ef187d0ebee7eb2e04}{Repository
 snapshot},
 \href{https://github.com/h0ffmann/ww3-gpu/blob/f0f9fdd/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md}{24-hour
-measurement record}, and \href{https://arxiv.org/abs/2606.11356}{FESOM2
+measurement record},
+\href{https://doi.org/10.5194/gmd-16-1445-2023}{WAVEWATCH III GPU
+source-term study}, and \href{https://arxiv.org/abs/2606.11356}{FESOM2
 preprint}.
 
 \newpage
@@ -197,6 +199,16 @@ level has a different interpretation. Adding a parallel loop establishes
 capability in a build. A positive counter establishes use in a
 particular run. Agreement of model outputs supplies the numerical
 observation needed to interpret the time measurement.
+
+This study builds on two porting studies (v).
+\href{https://doi.org/10.5194/gmd-16-1445-2023}{Ikuyajolu et al.~(2023)}
+identify the wave-action source terms in WAVEWATCH III as a GPU target
+and analyze the limit imposed by host-to-device transfers. That work
+frames our analysis of source-term offload and device residency.
+\href{https://arxiv.org/abs/2606.11356}{Koldunov et al.~(2026)} document
+the agent-assisted FESOM2 port from Fortran through C to C++/Kokkos.
+Their separation of numerical translation, parallelization and
+validation frames our comparison with a direct Fortran-to-Kokkos port.
 
 This article asks how that chain was built. The first question is
 architectural: what does preservation of the Fortran caller buy when
@@ -1693,6 +1705,12 @@ validation should be reported side by side.
 
 \begin{itemize}
 \tightlist
+\item
+  Ikuyajolu, O. J., Van Roekel, L., Brus, S. R., Thomas, E. E., Deng,
+  Y., and Sreepathi, S. (2023). \emph{Porting the WAVEWATCH III (v6.07)
+  wave action source terms to GPU}. Geoscientific Model Development, 16,
+  1445--1458. \href{https://doi.org/10.5194/gmd-16-1445-2023}{DOI:
+  10.5194/gmd-16-1445-2023}.
 \item
   Koldunov, N., Cheedela, S. K., Danilov, S., Sidorenko, D., Beyer, S.,
   and Jung, T. (2026). \emph{An Ocean Model Ported by a Large Language
