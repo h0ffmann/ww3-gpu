@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+set -euo pipefail
+
+mode=$1
+threads=$2
+output=$3
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+params=()
+case "$mode" in
+    archive) ;;
+    cpu|cuda)
+        if ! [[ "$threads" =~ ^[1-9][0-9]*$ ]]; then
+            echo "notebook-24h: threads must be a positive integer" >&2
+            exit 64
+        fi
+        params=(-p RUN_BENCHMARK True -p THREADS "$threads")
+        if [[ "$mode" == cuda ]]; then
+            params+=(-p USE_CUDA True)
+        fi
+        ;;
+    *)
+        echo "notebook-24h: select archive, cpu or cuda" >&2
+        exit 64
+        ;;
+esac
+
+output="${output:-build/notebooks/24h-quarter-degree/executed-$mode.ipynb}"
+input=notebooks/24h-quarter-degree-benchmark.ipynb
+if [[ "$output" -ef "$input" ]]; then
+    echo "notebook-24h: choose an output separate from the notebook source" >&2
+    exit 64
+fi
+mkdir -p -- "$(dirname -- "$output")"
+exec python -m papermill "$input" "$output" --kernel python3 "${params[@]}"
