@@ -3,7 +3,8 @@
 [24-hour quarter-degree benchmark](24h-quarter-degree-benchmark.ipynb)
 walks through a single runtime or a CPU and CUDA comparison. Its default
 analysis uses the repository's archived timings and produces figures
-without compiling WAVEWATCH III. Review [safety and personal verification](SAFETY.md)
+without compiling WAVEWATCH III. For a user-supplied grid or a Gmsh mesh,
+see the [custom-grid forecast notebook](custom-grid-forecast.ipynb). Review [safety and personal verification](SAFETY.md)
 before enabling either live mode.
 
 From the repository root:
