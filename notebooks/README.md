@@ -52,3 +52,15 @@ provenance under `build/notebooks/24h-quarter-degree/archived-spot/`.
 
 [View the executed archive notebook](executed/24h-quarter-degree-archive.ipynb)
 with its timing table and plots. The saved cells use the archived data.
+
+## Check notebook code
+
+Run strict mypy on the source cells without launching a forecast.
+
+~~~sh
+python -m pip install --only-binary=:all: -r notebooks/requirements-typecheck.txt
+python -m nbqa mypy --strict notebooks/*.ipynb
+~~~
+
+GitHub runs this check when a source notebook changes. The check reads
+the code cells and leaves the executed archives as records.
