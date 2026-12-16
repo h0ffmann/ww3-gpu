@@ -6,13 +6,18 @@ repository with [ADR-0023](docs/ADRs.md#adr-0023), and v0.2.0 is the first relea
 [10.5281/zenodo.23221351](https://doi.org/10.5281/zenodo.23221351) always resolves to the latest
 one; cite a version DOI to pin the exact text and code you read.
 
-Date of record: 2026-12-05 (v). The versions and their dates are DataCite's (`HasVersion` of the
-concept DOI, and each version's `Issued` date); the merged pull requests are the generated notes
-of each GitHub release. The format follows h0ffmann/closed-source's `RELEASES.md`
+Date of record: 2026-12-16 (v). Version DOI and publication dates come from
+[Zenodo's version records](https://zenodo.org/api/records/25303886/versions?allversions=true&size=20).
+The pull request counts through v0.2.3 come from the generated GitHub release notes.
+For later rows, count GitHub merge and squash subjects with
+`git log --first-parent --format=%s PREVIOUS_TAG..TAG | grep -Ec '^Merge pull request #[0-9]+|\(#[0-9]+\)$'`. The format follows h0ffmann/closed-source's `RELEASES.md`
 ([at `5cf9a6a`](https://github.com/h0ffmann/closed-source/blob/5cf9a6a/RELEASES.md)).
 
 | Version | Date | Permanent DOI | Release | PRs merged |
 |---|---|---|---|---|
+| v0.3.0 | 2026-12-16 | [10.5281/zenodo.25303886](https://doi.org/10.5281/zenodo.25303886) | [v0.3.0](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.3.0) | 9 |
+| v0.2.5 | 2026-12-15 | [10.5281/zenodo.25247532](https://doi.org/10.5281/zenodo.25247532) | [v0.2.5](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.5) | 7 |
+| v0.2.4 | 2026-12-12 | [10.5281/zenodo.25112895](https://doi.org/10.5281/zenodo.25112895) | [v0.2.4](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.4) | 105 |
 | v0.2.3 | 2026-12-04 | [10.5281/zenodo.24844876](https://doi.org/10.5281/zenodo.24844876) | [v0.2.3](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.3) | 12 |
 | v0.2.2 | 2026-11-20 | [10.5281/zenodo.24406038](https://doi.org/10.5281/zenodo.24406038) | [v0.2.2](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.2) | 5 |
 | v0.2.1 | 2026-11-13 | [10.5281/zenodo.24205490](https://doi.org/10.5281/zenodo.24205490) | [v0.2.1](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.1) | 13 |
