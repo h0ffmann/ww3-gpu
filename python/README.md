@@ -6,9 +6,14 @@ programs and comparisons as the command-line runner.
 
 ## Install the Python binding
 
+Once 0.3.1 appears on [PyPI](https://pypi.org/project/ww3-gpu/), install it with the following command.
+
 ```sh
 python -m pip install ww3-gpu==0.3.1
 ```
+
+Until then, install the source build with `python -m pip install ./python` from
+the repository root. See the [benchmark notebook](../notebooks/24h-quarter-degree-benchmark.ipynb).
 
 Use CPython 3.10 or later. The package requires a separately provisioned
 native runtime for prebuilt mode.
