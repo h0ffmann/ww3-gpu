@@ -48,3 +48,6 @@ different output path for a live run.
 Papermill preserves the notebook's output cells. The archived analysis
 also writes vector PDFs, PNG previews, a timing table, captions, and
 provenance under `build/notebooks/24h-quarter-degree/archived-spot/`.
+
+[View the executed archive notebook](executed/24h-quarter-degree-archive.ipynb)
+with its timing table and plots. The saved cells use the archived data.

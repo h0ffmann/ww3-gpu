@@ -7,17 +7,20 @@ threads=$2
 output=$3
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-params=()
+# Override source settings so an edited notebook cannot silently enable a live run.
+params=(-y '{"RUN_SMOKE": false, "COMPARE_BASELINES": false, "EXISTING_RUN": null}')
 case "$mode" in
-    archive) ;;
+    archive) params+=(-p RUN_BENCHMARK False -p USE_CUDA False) ;;
     cpu|cuda)
         if ! [[ "$threads" =~ ^[1-9][0-9]*$ ]]; then
             echo "notebook-24h: threads must be a positive integer" >&2
             exit 64
         fi
-        params=(-p RUN_BENCHMARK True -p THREADS "$threads")
+        params+=(-p RUN_BENCHMARK True -p THREADS "$threads")
         if [[ "$mode" == cuda ]]; then
             params+=(-p USE_CUDA True)
+        else
+            params+=(-p USE_CUDA False)
         fi
         ;;
     *)
