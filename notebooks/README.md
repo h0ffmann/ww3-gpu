@@ -78,6 +78,6 @@ python notebooks/executed/local-24h-20261216/sample-host.py "$out" \
 
 Keep the completed sampler CSV with the executed notebook. To refresh plots
 from the complete trace, rerun with `RUN_BENCHMARK=False` and set
-`EXISTING_RUN` to the driver's printed output directory. Set the two rates
-in BRL/hour and the calendar month to project four forecast cycles per day
-over that month and its calendar year.
+`EXISTING_RUN` to the driver's printed output directory. Set the calendar month to project four forecast cycles per day over that
+month and its calendar year. The notebook includes three RTX 4090 rental
+quotes and accepts a Fortran host rate or local electricity inputs.
