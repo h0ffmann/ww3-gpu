@@ -29,7 +29,7 @@
 
 ## Python and notebooks
 
-Use the [Python package](https://pypi.org/project/ww3-gpu/) and follow the
+Use the [Python package 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) and follow the
 [24-hour benchmark notebook](notebooks/24h-quarter-degree-benchmark.ipynb).
 The [safety review](notebooks/SAFETY.md) covers CPU and CUDA runs.
 

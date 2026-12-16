@@ -30,7 +30,7 @@
 
 ## Python e notebooks
 
-Instale o [pacote Python](https://pypi.org/project/ww3-gpu/) e siga o
+Instale o [pacote Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) e siga o
 [notebook do benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb).
 A [revisão de segurança](notebooks/SAFETY.md) cobre as execuções em CPU e CUDA.
 
