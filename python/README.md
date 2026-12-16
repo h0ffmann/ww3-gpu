@@ -58,9 +58,7 @@ The forecast methods return `subprocess.CompletedProcess`.
 
 The source checkout needs Git, Bash, GNU userland and Nix for the pinned
 toolchain. CUDA requires a compatible local NVIDIA driver, GPU and source
-toolchain. Build and run on a supported Linux host. Installing the Python
-wheel on macOS supplies the binding and leaves model execution subject to
-the selected runtime's requirements.
+toolchain. Build and run on a supported Linux host. The public 0.3.1 wheel targets Linux x86-64.
 
 ### Start with the hardware you have
 
@@ -307,8 +305,8 @@ confirm that the binary contains code for the assigned GPU.
 
 Python package versions match repository tags. For example, `v0.3.1`
 builds `ww3-gpu==0.3.1` from the tagged source. The Python distribution
-workflow tests the Linux x86-64 and Apple Silicon macOS wheels before
-publishing them and the source archive.
+workflow tests the Linux x86-64 wheel before publishing it and the source
+archive.
 
 Use the Python distribution workflow on `main` with `release_tag=v0.3.1`
 to retry publishing the existing tag. The workflow verifies that the tag
