@@ -132,9 +132,10 @@ class WaveRunner:
             git("init", "--quiet")
             git("fetch", "--quiet", "--depth=1", "--", _REPOSITORY, ref)
             git("checkout", "--quiet", "--detach", "FETCH_HEAD")
-            git("-c", "url.https://github.com/.insteadOf=git@github.com:",
-                "submodule", "update", "--init", "--",
-                "picasso", "WW3", "WW3-metocean-7.14")
+            https = ("-c", "url.https://github.com/.insteadOf=git@github.com:")
+            # Nix uses the picasso commit count when it evaluates the toolchain flake.
+            git(*https, "submodule", "update", "--init", "--no-recommend-shallow", "--", "picasso")
+            git(*https, "submodule", "update", "--init", "--", "WW3", "WW3-metocean-7.14")
         except BaseException:
             shutil.rmtree(root)
             raise
