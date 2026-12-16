@@ -58,8 +58,7 @@ with its timing table and plots. The saved cells use the archived data.
 [Open the seven-day notebook](7d-quarter-degree-benchmark.ipynb) for the
 faster Fortran build from the completed 24-hour comparison and Kokkos CUDA.
 It times those two runtimes for ten repeats each on the matched seven-day
-simulated horizon. The notebook
-shows every repeat and the arithmetic mean.
+simulated horizon. The notebook shows every repeat and the arithmetic mean.
 
 After the [hardware safety review](SAFETY.md) and a smoke check, run from the
 repository root in the activated notebook environment. Choose the CPU IDs
@@ -79,6 +78,18 @@ python notebooks/executed/local-24h-20261216/sample-host.py "$out" \
 
 Keep the completed sampler CSV with the executed notebook. To refresh plots
 from the complete trace, rerun with `RUN_BENCHMARK=False` and set
-`EXISTING_RUN` to the driver's printed output directory. Set the calendar month to project four forecast cycles per day over that
-month and its calendar year. The notebook includes three RTX 4090 rental
+`EXISTING_RUN` to the driver's printed output directory. Set the calendar month to project four
+forecast cycles per day over that month and its calendar year. The notebook includes three RTX 4090 rental
 quotes and accepts a Fortran host rate or local electricity inputs.
+
+## Check notebook code
+
+Run strict mypy on the source cells without launching a forecast.
+
+~~~sh
+python -m pip install --only-binary=:all: -r notebooks/requirements-typecheck.txt
+python -m nbqa mypy --strict notebooks/*.ipynb
+~~~
+
+GitHub runs this check when a source notebook changes. The check reads
+the code cells and leaves the executed archives as records.
