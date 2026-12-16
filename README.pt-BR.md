@@ -9,6 +9,8 @@
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
 [![versão](https://img.shields.io/github/v/tag/h0ffmann/ww3-gpu?style=flat-square&label=vers%C3%A3o&color=FF4F00)](RELEASES.md)
+[![PyPI](https://img.shields.io/pypi/v/ww3-gpu?style=flat-square)](https://pypi.org/project/ww3-gpu/)
+[![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
 [![licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20kernels%20LGPL--3.0-1682D4?style=flat-square)](#licença)
 [![read in english](https://img.shields.io/badge/read%20in-english-3FB950?style=flat-square)](README.md)
@@ -25,6 +27,23 @@
 > **Usado pela Universidade Federal de Santa Catarina (UFSC).** A previsão operacional de ondas do
 > LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), é a primeira usuária do
 > ww3-gpu; o [marola](https://github.com/marola-dev/marola) é o segundo.
+
+## Python e notebooks
+
+Instale o [pacote Python](https://pypi.org/project/ww3-gpu/) e siga o
+[notebook do benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb).
+A [revisão de segurança](notebooks/SAFETY.md) cobre as execuções em CPU e CUDA.
+
+### Contadores do repositório
+
+Os comandos contam, nesta ordem, os commits com “sorry” na mensagem e os que registram uma reversão.
+Execute em um clone completo para contar o histórico que leva ao commit atual.
+
+~~~sh
+git rev-list --count --regexp-ignore-case --grep='\<sorry\>' HEAD
+git rev-list --count --extended-regexp \
+  --grep='^Revert "' --grep='^[Rr]evert:' --grep='^This reverts commit [[:xdigit:]]+[.]' HEAD
+~~~
 
 ## o problema
 
