@@ -82,57 +82,10 @@ jobs:
           path: ${{ runner.temp }}/python-wheel/
           if-no-files-found: error
 
-  macos-package:
-    if: github.event_name != 'create' || (github.ref_type == 'tag' && startsWith(github.ref_name, 'v'))
-    name: macOS ARM64 wheel
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - name: Stage package sources
-        env:
-          TAG: ${{ (github.event_name == 'create' && github.ref_name) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag) || '' }}
-        run: bash python/tools/stage-release.sh "$RUNNER_TEMP/python-source" "$TAG"
-      - name: Build the macOS ARM64 wheel
-        working-directory: ${{ runner.temp }}/python-source/python
-        run: |
-          test "$(uname -m)" = arm64
-          tools_dir="$RUNNER_TEMP/maturin"
-          mkdir -p "$tools_dir"
-          curl --fail --silent --show-error --location \
-            https://github.com/PyO3/maturin/releases/download/v1.16.0/maturin-aarch64-apple-darwin.tar.gz \
-            --output "$tools_dir/maturin-aarch64-apple-darwin.tar.gz"
-          (
-            cd "$tools_dir"
-            echo '1abe6c9d188b674103a4c3d9bbaa6817cc45c4b7e2ecd5908643624ff5cbf657  maturin-aarch64-apple-darwin.tar.gz' | shasum -a 256 -c
-            tar -xzf maturin-aarch64-apple-darwin.tar.gz maturin
-          )
-          "$tools_dir/maturin" build --release --locked --target aarch64-apple-darwin \
-            --interpreter python --out "$RUNNER_TEMP/python-wheel"
-      - name: Test the extracted wheel
-        run: |
-          mkdir -p "$RUNNER_TEMP/python-extension"
-          python -m zipfile -e "$RUNNER_TEMP"/python-wheel/*.whl "$RUNNER_TEMP/python-extension"
-          test "$(lipo -archs "$RUNNER_TEMP/python-extension/ww3_gpu/_native.abi3.so")" = arm64
-          PYTHONPATH="$RUNNER_TEMP/python-extension" python -m unittest discover -s "$RUNNER_TEMP/python-source/python/tests" -v
-      - name: Stage macOS wheel for the release
-        if: github.repository == 'h0ffmann/ww3-gpu' && ((github.event_name == 'create' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: python-macos-arm64
-          path: ${{ runner.temp }}/python-wheel/*.whl
-          if-no-files-found: error
-
   publish:
     if: github.repository == 'h0ffmann/ww3-gpu' && ((github.event_name == 'create' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release_tag != ''))
     name: Publish tag-matched Python distribution to PyPI
-    needs: [linux-package, macos-package]
+    needs: linux-package
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pypi
@@ -141,17 +94,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: python-*
+          name: python-linux-x86-64
           path: dist
-          merge-multiple: true
       - name: Check the exact release distributions
         env:
           TAG: ${{ (github.event_name == 'create' && github.ref_name) || inputs.release_tag }}
         run: |
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           version="${TAG#v}"
-          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 3
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2
           test -f "dist/ww3_gpu-${version}.tar.gz"
           test -f "dist/ww3_gpu-${version}-cp310-abi3-manylinux_2_28_x86_64.whl"
-          compgen -G "dist/ww3_gpu-${version}-cp310-abi3-macosx_*_arm64.whl" >/dev/null
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
