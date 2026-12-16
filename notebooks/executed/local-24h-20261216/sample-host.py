@@ -6,7 +6,6 @@ from pathlib import Path
 import signal
 import subprocess
 import sys
-import time
 
 directory = Path(sys.argv[1])
 directory.mkdir(parents=True, exist_ok=True)
@@ -23,19 +22,48 @@ def sample_gpu():
     return tuple(float(x.strip()) for x in out.strip().split(","))
 
 def job_tree(root):
-    entries = [tuple(map(int, line.split())) for line in
-               subprocess.check_output(["ps", "-eo", "pid=,ppid=,pgid=,rss="], text=True).splitlines()]
+    entries = {}
+    for line in subprocess.check_output(
+        ["ps", "-eo", "pid=,ppid=,rss=,comm="], text=True,
+    ).splitlines():
+        pid, parent, rss, name = line.split(maxsplit=3)
+        entries[int(pid)] = (int(parent), int(rss), name)
     ids = {root}
     while True:
-        children = {pid for pid, parent, _, _ in entries if parent in ids}
+        children = {pid for pid, (parent, _, _) in entries.items() if parent in ids}
         if not children - ids:
             break
         ids.update(children)
-    return ids, sum(rss for pid, _, _, rss in entries if pid in ids) / 1024
+    return {pid: entries[pid] for pid in ids if pid in entries}
+
+def model_runtime(cwd):
+    if cwd.name.startswith("noaa-quarter-degree-"):
+        return "NOAA Fortran"
+    if cwd.name.startswith("ww3-quarter-degree-"):
+        return "MetOcean Fortran"
+    if cwd.name.startswith("kokkos") and cwd.parent.name.startswith("ww3-gpu-quarter-degree-"):
+        return ("Kokkos CUDA resident" if cwd.parent.name.endswith("-cuda")
+                else "Kokkos OpenMP resident")
+    return "validation"
+
+def model_sample(entries):
+    labels = set()
+    rss = 0
+    for pid, (_, resident, name) in entries.items():
+        if name != "ww3_shel":
+            continue
+        try:
+            cwd = Path(os.readlink(f"/proc/{pid}/cwd"))
+        except (FileNotFoundError, PermissionError):
+            continue
+        labels.add(model_runtime(cwd))
+        rss += resident
+    label = next(iter(labels)) if len(labels) == 1 else "mixed" if labels else "setup"
+    return label, round(rss / 1024, 1)
 
 def stop(process):
-    descendants, _ = job_tree(process.pid)
-    for pid in descendants - {process.pid}:
+    descendants = job_tree(process.pid)
+    for pid in descendants.keys() - {process.pid}:
         try:
             os.kill(pid, signal.SIGTERM)
         except ProcessLookupError:
@@ -51,7 +79,7 @@ with (directory / "telemetry.csv").open("w", newline="") as telemetry, (director
     writer = csv.writer(telemetry)
     writer.writerow(["utc", "cpu_package_c", "host_ram_total_minus_available_mib",
                      "job_summed_rss_mib", "gpu_c", "gpu_vram_used_mib",
-                     "gpu_util_pct", "gpu_power_w"])
+                     "gpu_util_pct", "gpu_power_w", "runtime", "model_summed_rss_mib"])
     child = subprocess.Popen(sys.argv[2:], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     try:
         while child.poll() is None:
@@ -60,9 +88,11 @@ with (directory / "telemetry.csv").open("w", newline="") as telemetry, (director
                       (line.split() for line in Path("/proc/meminfo").read_text().splitlines())}
             ram = (memory["MemTotal"] - memory["MemAvailable"]) / 1024
             gpu = sample_gpu()
-            _, rss = job_tree(child.pid)
+            entries = job_tree(child.pid)
+            rss = sum(resident for _, resident, _ in entries.values()) / 1024
+            runtime, model_rss = model_sample(entries)
             writer.writerow([datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                             cpu, round(ram, 1), round(rss, 1), *gpu])
+                             cpu, round(ram, 1), round(rss, 1), *gpu, runtime, model_rss])
             telemetry.flush()
             if cpu >= 90 or gpu[0] >= 78:
                 raise RuntimeError(f"Temperature stop: CPU {cpu} C, GPU {gpu[0]} C")

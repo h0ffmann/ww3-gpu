@@ -816,7 +816,11 @@ else
   base_desc="CPU, one thread"
 fi
 perf_ref_switch="" perf_ref_ranks="" perf_base_desc=""
-if [ "$mode" = ww3-gpu ] && [ "$repeat" -gt 1 ]; then
+timing_metocean=1
+if [ "${WW3GPU_TIMING_NO_METOCEAN:-0}" = 1 ]; then
+  timing_metocean=0
+fi
+if [ "$mode" = ww3-gpu ] && [ "$repeat" -gt 1 ] && [ "$timing_metocean" = 1 ]; then
   perf_ref_spec="$(resolve_perf_ref "$lab_switch" "${WW3GPU_MPI_RANKS:-}" "$case_name" "$pre")" || exit $?
   IFS='|' read -r perf_ref_switch perf_ref_ranks perf_base_desc <<<"$perf_ref_spec"
 fi
@@ -1514,29 +1518,41 @@ else
       fi
     }
     load0="$(cut -d' ' -f1 /proc/loadavg)"
-    run_perf_ref
-    ref_mo="$runs/ww3-$case_name/$nc0"
-    [ -f "$ref_mo" ] || { echo "ww3-gpu: the --ww3 perf baseline wrote no $nc0" >&2; exit 1; }
-    cp "$ref_mo" "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc"
-    w3_mo="$(cat "$runs/ww3-$case_name/ww3_shel.wall")"
-    w1s=("$w1") w3s=("$w3_mo")
-    for i in $(seq 2 "$repeat"); do
-      run_perf_ref >/dev/null
-      cmp -s "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc" "$ref_mo" \
-        || { echo "ww3-gpu: --ww3 run $i wrote a different $nc0 from run 1" >&2; exit 1; }
+    w1s=("$w1") w3s=()
+    if [ "$timing_metocean" = 1 ]; then
+      run_perf_ref
+      ref_mo="$runs/ww3-$case_name/$nc0"
+      [ -f "$ref_mo" ] || { echo "ww3-gpu: the --ww3 perf baseline wrote no $nc0" >&2; exit 1; }
+      cp "$ref_mo" "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc"
       w3s+=("$(cat "$runs/ww3-$case_name/ww3_shel.wall")")
+    fi
+    for i in $(seq 2 "$repeat"); do
+      if [ "$timing_metocean" = 1 ]; then
+        run_perf_ref >/dev/null
+        cmp -s "$runs/ww3-gpu-$case_name-$backend/ww3-ref.nc" "$ref_mo" \
+          || { echo "ww3-gpu: --ww3 run $i wrote a different $nc0 from run 1" >&2; exit 1; }
+        w3s+=("$(cat "$runs/ww3-$case_name/ww3_shel.wall")")
+      fi
       di="$runs/ww3-gpu-$case_name-$backend/kokkos-$i"
       prepare "$di"
       w1s+=("$(run_model "$di" 1)")
       cmp -s "$d1/$nc0" "$di/$nc0" || { echo "ww3-gpu: Kokkos run $i wrote a different $nc0 from run 1" >&2; exit 1; }
     done
     median() { printf '%s\n' "$@" | sort -g | awk '{ a[NR] = $1 } END { if (NR % 2) print a[(NR + 1) / 2]; else printf "%.2f\n", (a[NR / 2] + a[NR / 2 + 1]) / 2 }'; }
-    m3="$(median "${w3s[@]}")" m1="$(median "${w1s[@]}")"
+    m1="$(median "${w1s[@]}")"
+    m3=""
+    if [ "$timing_metocean" = 1 ]; then
+      m3="$(median "${w3s[@]}")"
+    fi
     load1="$(cut -d' ' -f1 /proc/loadavg)"
     # Unset is libgomp's default; run_model makes OMP_PROC_BIND false when it is unset.
     omp_env="OMP_PROC_BIND=${OMP_PROC_BIND:-false} OMP_PLACES=${OMP_PLACES:-unset} OMP_WAIT_POLICY=${OMP_WAIT_POLICY:-unset} GOMP_SPINCOUNT=${GOMP_SPINCOUNT:-unset}"
-    echo ">> $repeat runs each, every output byte-identical to run 1's: --ww3 ${w3s[*]} s, median ${m3} s ($perf_base_desc, $perf_ref_switch); --ww3-gpu ($backend, $kname) ${w1s[*]} s, median ${m1} s"
-    awk -v a="$m3" -v b="$m1" -v c="$backend" -v t="$perf_base_desc" 'BEGIN { if (b > 0) printf ">> median --ww3 (%s) / median --ww3-gpu (%s): %.2fx (above 1: the Kokkos run is faster)\n", t, c, a / b }'
+    if [ "$timing_metocean" = 1 ]; then
+      echo ">> $repeat runs each, every output byte-identical to run 1's: --ww3 ${w3s[*]} s, median ${m3} s ($perf_base_desc, $perf_ref_switch); --ww3-gpu ($backend, $kname) ${w1s[*]} s, median ${m1} s"
+      awk -v a="$m3" -v b="$m1" -v c="$backend" -v t="$perf_base_desc" 'BEGIN { if (b > 0) printf ">> median --ww3 (%s) / median --ww3-gpu (%s): %.2fx (above 1: the Kokkos run is faster)\n", t, c, a / b }'
+    else
+      echo ">> $repeat Kokkos runs, each output byte-identical to run 1: ${w1s[*]} s, median ${m1} s"
+    fi
     cpu_name="$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //')"
     echo ">> machine: $cpu_name, $(nproc) threads${dev_name:+; $dev_name}; $lab_switch (perf ref: $perf_ref_switch${perf_ref_ranks:+, $perf_ref_ranks ranks}), OMP_NUM_THREADS=${OMP_NUM_THREADS:-unset, all threads}, $omp_env; load average (1 min) $load0 before the timed runs, $load1 after"
     # Written only here, after the parity above and the per-run output checks passed:
@@ -1559,14 +1575,18 @@ else
     c_mo="$(git -C "$root/WW3-metocean-7.14" rev-parse --short HEAD 2>/dev/null || echo prebuilt)"
     {
       printf 'case\t%s\nbackend\t%s\nparts\t%s\nrepeat\t%s\n' "$case_name" "$backend" "$kname" "$repeat"
-      printf 'perf_ref\tww3\nperf_ref_switch\t%s\nperf_ref_ranks\t%s\nperf_ref_commit\t%s\n' "$perf_ref_switch" "$perf_ref_ranks" "$c_mo"
+      if [ "$timing_metocean" = 1 ]; then
+        printf 'perf_ref\tww3\nperf_ref_switch\t%s\nperf_ref_ranks\t%s\nperf_ref_commit\t%s\n' "$perf_ref_switch" "$perf_ref_ranks" "$c_mo"
+      else
+        printf 'perf_ref\tnone\n'
+      fi
       printf 'ww3_s\t%s\nww3gpu_s\t%s\nww3_median_s\t%s\nww3gpu_median_s\t%s\n' "${w3s[*]}" "${w1s[*]}" "$m3" "$m1"
       printf 'baseline\t%s\nswitch\t%s\nomp_num_threads\t%s\n' "$perf_base_desc" "$lab_switch" "${OMP_NUM_THREADS:-}"
       printf 'omp_env\t%s\nload_1min\t%s %s\n' "$omp_env" "$load0" "$load1"
       printf 'cpu\t%s\nthreads\t%s\ngpu\t%s\ndriver\t%s\n' "$cpu_name" "$(nproc)" "$gpu_model" "$driver"
       printf 'toolchain\t%s\nkokkos\t%s\n' "$tool" "$kver"
       printf 'commit\t%s\nww3_commit\t%s\ndirty\t%s\ndate\t%s\n' "$c_gpu" "$c_ww3" "$dirty" "$(date -u +%F)"
-      printf 'command\t%s\n' "${WW3GPU_PERF_REF_SWITCH:+WW3GPU_PERF_REF_SWITCH=$WW3GPU_PERF_REF_SWITCH }${WW3GPU_PERF_REF_MPI_RANKS:+WW3GPU_PERF_REF_MPI_RANKS=$WW3GPU_PERF_REF_MPI_RANKS }${WW_KOKKOS_XYP3_DEVICE_MPI:+WW_KOKKOS_XYP3_DEVICE_MPI=$WW_KOKKOS_XYP3_DEVICE_MPI }${mpi_cuda_devices:+CUDA_VISIBLE_DEVICES=$mpi_cuda_devices }${mpi_prefix:+WW3GPU_MPI_PREFIX=$mpi_prefix }${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
+      printf 'command\t%s\n' "${WW3GPU_TIMING_NO_METOCEAN:+WW3GPU_TIMING_NO_METOCEAN=$WW3GPU_TIMING_NO_METOCEAN }${WW3GPU_PERF_REF_SWITCH:+WW3GPU_PERF_REF_SWITCH=$WW3GPU_PERF_REF_SWITCH }${WW3GPU_PERF_REF_MPI_RANKS:+WW3GPU_PERF_REF_MPI_RANKS=$WW3GPU_PERF_REF_MPI_RANKS }${WW_KOKKOS_XYP3_DEVICE_MPI:+WW_KOKKOS_XYP3_DEVICE_MPI=$WW_KOKKOS_XYP3_DEVICE_MPI }${mpi_cuda_devices:+CUDA_VISIBLE_DEVICES=$mpi_cuda_devices }${mpi_prefix:+WW3GPU_MPI_PREFIX=$mpi_prefix }${WW3GPU_MPI_RANKS:+WW3GPU_MPI_RANKS=$WW3GPU_MPI_RANKS }${WW3GPU_SWITCH:+WW3GPU_SWITCH=$WW3GPU_SWITCH }bash scripts/ww3-gpu.sh --ww3-gpu $case_name --$device${kokkos:+ --kokkos $kokkos} --repeat $repeat"
     } > "$perf"
     echo ">> perf summary: $perf (python3 scripts/results.py record $perf writes the bench/results/ record)"
   fi

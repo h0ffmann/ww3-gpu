@@ -56,9 +56,9 @@ with its timing table and plots. The saved cells use the archived data.
 ## Seven-day forecast benchmark
 
 [Open the seven-day notebook](7d-quarter-degree-benchmark.ipynb) for the
-fastest measured Fortran baseline and Kokkos CUDA. It times NOAA, MetOcean
-and CUDA under a matched seven-day simulated horizon. The final table and
-timing figure show only the fastest Fortran baseline and CUDA. The notebook
+faster Fortran build from the completed 24-hour comparison and Kokkos CUDA.
+It times those two runtimes for ten repeats each on the matched seven-day
+simulated horizon. The notebook
 shows every repeat and the arithmetic mean.
 
 After the [hardware safety review](SAFETY.md) and a smoke check, run from the
@@ -69,11 +69,12 @@ sampler was written for CPU package 0 and GPU 0 on the benchmark workstation.
 ~~~sh
 export CUDA_VISIBLE_DEVICES=0
 out=build/notebooks/seven-day-quarter-degree/supervised
+selection='build/quarter-degree-replace-with-completed-24h-run'
 python notebooks/executed/local-24h-20261216/sample-host.py "$out" \
   taskset -c 16-19 papermill notebooks/7d-quarter-degree-benchmark.ipynb \
   "$out/executed-seven-day.ipynb" -k python3 --log-output \
   -p RUN_BENCHMARK True -p THREADS 4 -p REPEATS 10 \
-  -p TELEMETRY_CSV "$out/telemetry.csv"
+  -p SELECTION_RUN "$selection" -p TELEMETRY_CSV "$out/telemetry.csv"
 ~~~
 
 Keep the completed sampler CSV with the executed notebook. To refresh plots

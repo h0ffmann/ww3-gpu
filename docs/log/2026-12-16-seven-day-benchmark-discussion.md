@@ -42,8 +42,9 @@ See [Ricardo Campos's publication profile](https://scholar.google.com.br/citatio
 
 ## What it changes
 
-Preserve the two Fortran candidate records. Show the faster baseline and
-CUDA side by side, collect telemetry during the benchmark, and use measured
+Preserve the two Fortran candidate records from the 24-hour comparison.
+Use the faster candidate for the seven-day comparison with CUDA, collect
+telemetry during the benchmark, and use measured
 seven-day runtimes with explicitly dated BRL rates for the operating
 scenario. Retain native output comparisons and distinguish the forecast
 comparison from the strict WW3 validation campaign.
