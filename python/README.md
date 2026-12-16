@@ -4,6 +4,15 @@ Run WAVEWATCH III cases from CPython through the repository's Bash runner.
 The Rust extension uses PyO3 and Maturin. It starts the same prebuilt
 programs and comparisons as the command-line runner.
 
+## Install the Python binding
+
+```sh
+python -m pip install ww3-gpu==0.3.0
+```
+
+Use CPython 3.10 or later. The package requires a separately provisioned
+native runtime for prebuilt mode.
+
 ## Run a wave case
 
 ```python
@@ -180,12 +189,12 @@ confirm that the binary contains code for the assigned GPU.
 
 ## First Python release
 
-Python package versions match repository tags. For example, `v0.2.5`
-builds `ww3-gpu==0.2.5` from the tagged source. The Python distribution
+Python package versions match repository tags. For example, `v0.3.0`
+builds `ww3-gpu==0.3.0` from the tagged source. The Python distribution
 workflow tests the Linux x86-64 and Apple Silicon macOS wheels before
 publishing them and the source archive.
 
-Use the Python distribution workflow on `main` with `release_tag=v0.2.5`
+Use the Python distribution workflow on `main` with `release_tag=v0.3.0`
 to retry publishing the existing tag. The workflow verifies that the tag
 is reachable from `origin/main` and derives the distribution version in
 a temporary copy. The Git tag stays at its original commit.

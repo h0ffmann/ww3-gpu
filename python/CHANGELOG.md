@@ -1,5 +1,10 @@
 # Python package release notes
 
+## 0.3.0
+
+Public distribution of the Python runner with a Linux x86-64 wheel, an
+Apple Silicon macOS wheel and a source archive.
+
 ## 0.2.5
 
 Initial Python binding for the WW3-GPU runner. `ww3_gpu.run()` exposes

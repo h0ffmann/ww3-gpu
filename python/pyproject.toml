@@ -18,6 +18,7 @@ classifiers = [
 ]
 
 [project.urls]
+Documentation = "https://wave.piabrota.art/python/"
 Repository = "https://github.com/h0ffmann/ww3-gpu"
 
 [tool.maturin]
