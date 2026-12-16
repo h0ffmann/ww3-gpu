@@ -26,7 +26,13 @@ jobs:
           python3 scripts/wfip.py status ${prev:+--since "$prev"} > "$RUNNER_TEMP/notes.md"
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes-file "$RUNNER_TEMP/notes.md" --title "$GITHUB_REF_NAME"
+        run: |
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          args=(--notes-file "$notes")
+          if [[ ! -f "$notes" ]]; then
+            args=(--generate-notes --notes-file "$RUNNER_TEMP/notes.md")
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag "${args[@]}" --title "$GITHUB_REF_NAME"
 
   # The preprint's arXiv source bundle, attached to the release for the author to upload at
   # arxiv.org/submit (arXiv has no submission API for authors; arxiv.yml says why). A separate

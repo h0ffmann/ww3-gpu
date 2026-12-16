@@ -14,6 +14,7 @@ abstract: >-
   docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md. The repository includes a
   Nix-pinned toolchain, the C++/Kokkos port, reproducible benchmarks, design and
   decision records, and the preprint in English and Brazilian Portuguese.
+  The Python interface runs prebuilt WAVEWATCH III programs from CPython.
   The work was co-advised at LabECO, UFSC.
 authors:
   - given-names: "Matheus"
