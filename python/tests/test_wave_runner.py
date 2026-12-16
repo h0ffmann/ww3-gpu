@@ -60,9 +60,10 @@ class WaveRunnerTest(unittest.TestCase):
                 self.assertEqual(runner.root.parent, directory.resolve())
                 self.assertTrue(runner.source)
                 self.assertEqual(git.call_args_list[1].args[0][-1], expected)
-                self.assertEqual(git.call_args.args[0][-3:], [
-                    "picasso", "WW3", "WW3-metocean-7.14",
+                self.assertEqual(git.call_args_list[-2].args[0][-3:], [
+                    "--no-recommend-shallow", "--", "picasso",
                 ])
+                self.assertEqual(git.call_args.args[0][-2:], ["WW3", "WW3-metocean-7.14"])
 
     def test_cuda_probe_and_openmp_fallback(self):
         import os
