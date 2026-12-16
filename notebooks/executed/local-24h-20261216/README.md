@@ -5,6 +5,9 @@ GeForce RTX 4090 workstation. The driver generates one 24-hour
 quarter-degree case and selects NOAA Fortran, MetOcean Fortran, resident
 Kokkos OpenMP and resident Kokkos CUDA.
 
+[Open the executed progress notebook](24h-workstation-progress.ipynb) for
+the measured timings, byte comparisons and telemetry available so far.
+
 ## Reproduce the launcher
 
 Install the notebook dependencies and the 0.3.1 Python binding in an isolated
