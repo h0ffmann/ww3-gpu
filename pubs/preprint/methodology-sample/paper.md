@@ -30,7 +30,7 @@ The repository attributes work to Claude Code, Qwen Code, Codex and OpenCode wit
 
 **Co-advising acknowledgement.** The work was co-advised at LabECO, UFSC. The manuscript and actor descriptions are prepared for author review. No new model runs were made for this reconstruction.
 
-**Sources:** [Repository snapshot][snapshot], [24-hour measurement record][timing], and [FESOM2 preprint][fesom].
+**Sources:** [Repository snapshot][snapshot], [24-hour measurement record][timing], [WAVEWATCH III GPU source-term study][ikuyajolu], and [FESOM2 preprint][fesom].
 
 ```{=latex}
 \newpage
@@ -41,6 +41,8 @@ The repository attributes work to Claude Code, Qwen Code, Codex and OpenCode wit
 How does a team introduce GPU execution into a numerical model when its reference implementation also serves as an operational code base? A scientific port has at least three obligations: expose useful parallel work, preserve the model's intended arithmetic and produce evidence that can survive changes in tools and personnel. The development history of WW3-GPU makes these obligations visible because the Fortran source, the C++/Kokkos implementation, the selected executable path and the run verdict are tracked separately.
 
 The work grew out of a wave-forecast setting in which the cost of a forecast cycle constrains the number of wind products and members that can be evaluated. The engineering objective therefore concerns time for a defined forecast workload. The evidence has several levels: small arithmetic checks, routine-level coverage in model regtests, direct end-to-end comparisons and timing of a declared executable phase. Each level has a different interpretation. Adding a parallel loop establishes capability in a build. A positive counter establishes use in a particular run. Agreement of model outputs supplies the numerical observation needed to interpret the time measurement.
+
+This study builds on two porting studies (v). [Ikuyajolu et al. (2023)][ikuyajolu] identify the wave-action source terms in WAVEWATCH III as a GPU target and analyze the limit imposed by host-to-device transfers. That work frames our analysis of source-term offload and device residency. [Koldunov et al. (2026)][fesom] document the agent-assisted FESOM2 port from Fortran through C to C++/Kokkos. Their separation of numerical translation, parallelization and validation frames our comparison with a direct Fortran-to-Kokkos port.
 
 This article asks how that chain was built. The first question is architectural: what does preservation of the Fortran caller buy when translation targets Kokkos directly? The second is historical: which changes turned a first GPU kernel into a useful resident execution path? The third is methodological: what can public artifacts tell us about multiple agents contributing to the same work?
 
@@ -593,10 +595,12 @@ The benchmark makes the engineering consequence concrete: for the recorded first
 
 ### Selected references
 
+- Ikuyajolu, O. J., Van Roekel, L., Brus, S. R., Thomas, E. E., Deng, Y., and Sreepathi, S. (2023). *Porting the WAVEWATCH III (v6.07) wave action source terms to GPU*. Geoscientific Model Development, 16, 1445–1458. [DOI: 10.5194/gmd-16-1445-2023][ikuyajolu].
 - Koldunov, N., Cheedela, S. K., Danilov, S., Sidorenko, D., Beyer, S., and Jung, T. (2026). *An Ocean Model Ported by a Large Language Model: Experience and Lessons from FESOM2*. [arXiv:2606.11356][fesom].
 - Hoffmann, M., Guimarães, P. V., and Cruz, P. (2026). *Wave models on GPUs*, existing preprint record. [aiXiv:2611.01104][aixiv].
 - WW3 GPU Lab. Repository snapshot, decision records, parity reports and benchmark evidence. [Snapshot][snapshot], [Zenodo project archive][zenodo], [benchmark record][timing].
 
+[ikuyajolu]: https://doi.org/10.5194/gmd-16-1445-2023
 [fesom]: https://arxiv.org/abs/2606.11356
 [snapshot]: https://github.com/h0ffmann/ww3-gpu/tree/f0f9fddfbafaa3fc11d378ef187d0ebee7eb2e04
 [aixiv]: https://aixiv.online/abs/2611.01104

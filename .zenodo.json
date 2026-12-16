@@ -117,6 +117,12 @@
       "resource_type": "software"
     },
     {
+      "identifier": "10.5194/gmd-16-1445-2023",
+      "relation": "references",
+      "scheme": "doi",
+      "resource_type": "publication-article"
+    },
+    {
       "identifier": "10.48550/arXiv.2606.11356",
       "relation": "references",
       "scheme": "doi",

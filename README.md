@@ -217,9 +217,13 @@ just port-score       # how much of WW3 runs on the C++ code
   repository is the groundwork.
 - [chaceon](https://github.com/h0ffmann/chaceon) is WW3 rewritten in Rust, held to the same
   bit-for-bit rule.
-- The only other published GPU port of WW3 is
-  [Ikuyajolu et al. (2023)](https://gmd.copernicus.org/articles/16/1445/2023/), about 1.3 times
-  faster than 42 CPU cores; it was not merged into WW3.
+- Ikuyajolu et al. (2023), *Porting the WAVEWATCH III (v6.07) wave action source terms to GPU*. The porting
+  methodology manuscript builds on their identification of wave-action source terms as a GPU
+  target and their analysis of host-to-device transfer costs (v). [Geoscientific Model Development](https://gmd.copernicus.org/articles/16/1445/2023/).
+- Koldunov et al. (2026), *An Ocean Model Ported by a Large Language Model: Experience and Lessons from FESOM2 (Fortran to C to C++/Kokkos)*.
+  The manuscript draws on their staged translation and validation of FESOM2 to frame its comparison
+  with direct Fortran-to-Kokkos porting (v). [arXiv preprint](https://arxiv.org/pdf/2606.11356).
+  [Porting methodology manuscript](pubs/preprint/methodology-sample/paper.md).
 - More, with every link of the Zenodo record: [`RELATED_WORK.md`](RELATED_WORK.md).
 
 ## how to cite
