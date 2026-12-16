@@ -76,3 +76,24 @@ class ForecastPeriodTest(unittest.TestCase):
                 for label in ("NOAA Fortran", "MetOcean Fortran",
                               "Kokkos OpenMP resident", "Kokkos CUDA resident"):
                     self.assertIn(f"\n{label}\t", summary)
+
+    def test_selecting_only_metocean_does_not_launch_other_benchmark_arms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            shutil.copytree(benchmark.ROOT / "examples/01-fetch-limited-growth",
+                            root / "examples/01-fetch-limited-growth")
+            with (
+                patch.object(benchmark, "ROOT", root),
+                patch("sys.argv", ["benchmark", "--runtime", "metocean"]),
+                patch("builtins.print"),
+                patch.object(benchmark, "revision", return_value="pinned"),
+                patch.object(benchmark, "build_noaa") as noaa,
+                patch.object(benchmark, "metocean_runs", return_value=[1, 2, 3]) as metocean,
+                patch.object(benchmark, "kokkos_runs") as kokkos,
+            ):
+                benchmark.main()
+            noaa.assert_not_called()
+            kokkos.assert_not_called()
+            metocean.assert_called_once()
+            summary = next(root.glob("build/quarter-degree-*/summary.tsv")).read_text()
+            self.assertIn("MetOcean Fortran\tpinned\t2.000\t", summary)
