@@ -15,6 +15,7 @@ For later rows, count GitHub merge and squash subjects with
 
 | Version | Date | Permanent DOI | Release | PRs merged |
 |---|---|---|---|---|
+| v0.3.1 | 2026-12-16 | [10.5281/zenodo.25306546](https://doi.org/10.5281/zenodo.25306546) | [v0.3.1](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.3.1) | 5 |
 | v0.3.0 | 2026-12-16 | [10.5281/zenodo.25303886](https://doi.org/10.5281/zenodo.25303886) | [v0.3.0](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.3.0) | 9 |
 | v0.2.5 | 2026-12-15 | [10.5281/zenodo.25247532](https://doi.org/10.5281/zenodo.25247532) | [v0.2.5](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.5) | 7 |
 | v0.2.4 | 2026-12-12 | [10.5281/zenodo.25112895](https://doi.org/10.5281/zenodo.25112895) | [v0.2.4](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.4) | 105 |
