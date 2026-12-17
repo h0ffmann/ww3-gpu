@@ -63,7 +63,7 @@ looser.
   `revisor-proposta` and `just proposal-lint` before the PR, and the review is recorded
   ([The proposal](#the-proposal-hard-rule)).
 - **Commits carry `Tested:`**, in the final block of the message, and never a `Cost:` trailer; an
-  agent's branch is `goal/<id>-<slug>`, never `claude/…`; the PR is opened with `just pr`
+  agent's branch uses a descriptive slug with the hash only at the end; the PR is opened with `just pr`
   ([Commits and pull requests](#commits-and-pull-requests-hard-rule)).
 <!-- invariants:end -->
 
@@ -474,7 +474,7 @@ less.
   phase. It follows the `(v)`/`⚠` rule like any page and never stands in for evidence: a number in
   it carries its command.
 - **The work** commits with this repository's conventions (`Tested:` trailer, never `Cost:`), on a
-  `goal/<id>-<slug>` branch from `origin/main`, and ships with `just pr`. The port has no tests of
+  `goal/<slug>-<hash>` branch from `origin/main`, and ships with `just pr`. The port has no tests of
   its own (ADR-0010): for Kokkos code, "verify" is the gates and the static parity argument, never
   a new unit test or fixture of a ported routine. No WW3 regtest runs until the validation phase,
   and no `--gpu` run without the owner.
@@ -575,17 +575,15 @@ How the channel was built and tested was lesson 19 of the removed course
   with a *Before* and an *After* paragraph.
 - **A PR links the issue or plan it answers**, and a number it adds points at the command that
   reproduces it. A merged PR is finished: follow-up work restarts from `main`.
-- **An agent's branch carries a goal id**, `goal/<id>-<short-kebab-slug>` (the owner, 16 October
-  2026), so the work leads back to where it was asked for. `<id>` is the GitHub issue number the
-  work answers (`goal/143-h100-access`); with no issue, it is the last 8 characters of the Claude
-  project thread id plus a random 4-digit number (`goal/ke1RYpdP-7316-branch-naming`), and a
-  session outside a Claude project uses the last 8 characters of its session id the same way.
-  Never `claude/…` or `claude-project…`: a session name says nothing about the change.
-  `scripts/branch_name.sh` refuses those and a `goal/` name without an id, in `just pr` and in the
-  `branch` job of `.github/workflows/pr-body.yml`; push the same commits to a named branch and
-  open the PR from it. The first commit and the PR body name the goal id and link the Claude
-  project thread it came from (the link the harness gives) or, outside a project, the session; an
-  issue-numbered goal links its issue too.
+- **New agent PRs use provider-neutral branch names.** Use `goal/<slug>-<hash>`
+  or `goal/<issue>-<slug>-<hash>`. The optional issue number identifies work in
+  this repository. Use a short lowercase kebab-case description and finish with
+  the 7 to 12 lowercase hexadecimal digits of the starting commit, for example
+  `goal/forecast-research-e0e95de`. A hash belongs only at the end. Keep provider
+  names, thread identifiers and session links out of branch names, commit messages
+  and PR descriptions. Link the repository issue when available. The same rule
+  applies to all coding agents. Check with `bash scripts/branch_name.sh <branch>`
+  before `just pr`. The PR workflow runs the base branch's copy of the check.
 - **A worktree holds nothing that is not on GitHub** when its session ends: one branch per
   worktree from `origin/main`, pushed from its first commit; `just worktrees` flags what is local
   only and `just worktrees clean --apply` removes merged ones with a recovery log

@@ -56,7 +56,7 @@ The full rulebook is `AGENTS.md` at the repository root; where this list and it 
   `revisor-proposta` and `just proposal-lint` before the PR, and the review is recorded
   (AGENTS.md, "The proposal").
 - **Commits carry `Tested:`**, in the final block of the message, and never a `Cost:` trailer; an
-  agent's branch is `goal/<id>-<slug>`, never `claude/…`; the PR is opened with `just pr`
+  agent's branch uses a descriptive slug with the hash only at the end; the PR is opened with `just pr`
   (AGENTS.md, "Commits and pull requests").
 
 - **Resident CUDA runs can start noninteractively.** This applies to

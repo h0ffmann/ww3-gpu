@@ -366,7 +366,7 @@ and a translated routine and six port reports left untracked (v, `scripts/worktr
 that machine); deleting either directory would have lost them.
 
 - **One branch per worktree, from `origin/main`**, named as below:
-  `git fetch origin && git worktree add ../ww3-gpu-<slug> -b goal/<id>-<slug> origin/main`. Git
+  `git fetch origin && git worktree add ../ww3-gpu-<slug> -b goal/<slug>-<hash> origin/main`. Git
   refuses a branch another worktree has checked out; nothing refuses a second session on the same
   routine, so look at the siblings first (`just worktrees`).
 - **Push from the first commit** (`git push -u origin HEAD`) and after every commit after it. A
@@ -412,12 +412,10 @@ harness that has run often. A Qwen session therefore writes the trailer itself, 
 session link arrives either, its first commit names the goal id in the body so the work still leads
 back to the conversation.
 
-Name an agent's branch after its goal: `goal/<id>-<short-kebab-slug>`, where `<id>` is the issue
-number (`goal/143-h100-access`) or, with no issue, the last 8 characters of the Claude project
-thread id plus a random 4-digit number (`goal/ke1RYpdP-7316-branch-naming`); a session outside a
-Claude project uses the last 8 characters of its session id. The first commit and the PR body
-name the goal id and link the Claude project thread it came from, so the work can be traced back
-to the conversation. `scripts/branch_name.sh` refuses a `claude/…` or `claude-project…` branch,
-a generic session name that says nothing about the change, and a `goal/` name without an id; `just
-pr` and the same workflow run it. Push the commits to a named branch (`git push -u origin
-HEAD:goal/<id>-<slug>`) and open the PR from there.
+Use `goal/<slug>-<hash>` or `goal/<issue>-<slug>-<hash>` for a new agent PR.
+Only a repository issue number may precede the descriptive slug. Use the starting
+commit's short hash as the final component (7 to 12 lowercase hexadecimal digits).
+For example, `goal/489-forecast-research-e0e95de` links the work to issue #489.
+Keep provider names, private session links and thread IDs out of branches,
+commit messages and PR descriptions. Check the name with
+`bash scripts/branch_name.sh <branch>` before `just pr`.
