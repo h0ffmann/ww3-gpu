@@ -12,7 +12,7 @@
 [![PyPI 0.3.1](https://img.shields.io/badge/PyPI-0.3.1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/0.3.1/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
-[![PRs aprovados por pessoas · Ver revisões](https://img.shields.io/badge/PRs%20aprovados%20por%20pessoas-Ver%20revis%C3%B5es-315D82?style=flat-square)](https://github.com/h0ffmann/ww3-gpu/pulls?q=is%3Apr+is%3Amerged+review%3Aapproved)
+[![PRs integrados por h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square&label=PRs%20integrados%20por%20h0ffmann)](.github/workflows/merged-pr-badge.yml)
 [![licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20kernels%20LGPL--3.0-1682D4?style=flat-square)](#licença)
 [![read in english](https://img.shields.io/badge/read%20in-english-3FB950?style=flat-square)](README.md)
 

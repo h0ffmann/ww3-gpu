@@ -1,0 +1,47 @@
+name: Update merged PR count
+on:
+  pull_request_target:
+    types: [closed]
+  push:
+    branches: [main]
+    paths: [.github/workflows/merged-pr-badge.yml]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency: merged-pr-badge
+
+jobs:
+  count:
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    steps:
+      # Only read GitHub metadata. Never check out a PR or execute its code.
+      - name: Refresh the badge when the count changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # GraphQL variables must reach GitHub literally.
+          # shellcheck disable=SC2016
+          count=$(gh api graphql --paginate -F owner="$GITHUB_REPOSITORY_OWNER" -F name="${GITHUB_REPOSITORY#*/}" -f query='
+            query($owner: String!, $name: String!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(states: MERGED, first: 100, after: $endCursor) {
+                  nodes { number mergedBy { login } }
+                  pageInfo { hasNextPage endCursor }
+                }
+              }
+            }' | jq -s '[.[].data.repository.pullRequests.nodes[] | select(.mergedBy.login == "h0ffmann") | .number] | unique | length')
+          endpoint="repos/$GITHUB_REPOSITORY/contents/merged.json"
+          current=$(gh api "$endpoint?ref=badges")
+          next=$(jq -cn --arg n "$count" '{schemaVersion:1,label:"Human-approved PRs",message:$n,color:"315D82"}')
+          if [[ $(jq -r '.content | split("\n") | join("") | @base64d' <<< "$current") != "$next" ]]; then
+            gh api --silent -X PUT "$endpoint" -f branch=badges \
+              -f sha="$(jq -r .sha <<< "$current")" -f message="Refresh merged PR count" \
+              -f content="$(printf %s "$next" | base64 -w0)"
+          fi
