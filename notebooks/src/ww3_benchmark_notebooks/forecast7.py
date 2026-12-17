@@ -9,6 +9,7 @@ import json
 import os
 import sys
 
+from IPython.display import Markdown
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import numpy as np
@@ -271,6 +272,36 @@ def project_operation(run: RunFiles, analysis: SevenDayAnalysis | None, config: 
     project_costs(selected, report, config, workers)
 
 
+def brl(value: float) -> str:
+    return "R$ " + f"{value:,.2f}".translate(str.maketrans(",.", ".,"))
+
+
+def rental_summary(projections: pl.DataFrame, month: str) -> str:
+    """Show the total allocation first, rounded only after billing."""
+    lines = [f"## WW3-GPU rental estimates • {month} • four forecasts per day"]
+    for mode, title in (("per launch", "Pay only while running"), ("24/7", "Keep the host 24/7")):
+        group = projections.filter(pl.col("reservation") == mode)
+        lines.extend(["", f"### {title}", ""])
+        if group["combined BRL/month low"].null_count():
+            lines.append("CPU allocation or price missing. Total unavailable.")
+            continue
+        low = min(group["combined BRL/day low"].to_list())
+        high = max(group["combined BRL/day high"].to_list())
+        monthly_low = min(group["combined BRL/month low"].to_list())
+        monthly_high = max(group["combined BRL/month high"].to_list())
+        lines.extend([f"## {brl(low)} to {brl(high)} per day",
+                      f"## {brl(monthly_low)} to {brl(monthly_high)} per month", "",
+                      "| Provider | Day | Month | Year |", "|---|---:|---:|---:|"])
+        for row in group.iter_rows(named=True):
+            amounts = []
+            for period in ("day", "month", "year"):
+                first, last = (brl(row[f"combined BRL/{period} {limit}"])
+                               for limit in ("low", "high"))
+                amounts.append(first if first == last else f"{first} to {last}")
+            lines.append("| " + " | ".join([row["provider"], *amounts]) + " |")
+    return "\n".join(lines)
+
+
 def project_costs(
     selected: pl.DataFrame | None, report: Path, config: ProjectionConfig, workers: int | None,
 ) -> None:
@@ -287,12 +318,10 @@ def project_costs(
         (pl.col(f"USD/hour {bound}") * config.usd_brl / 60).alias(f"BRL/minute {bound}")
         for bound in ("low", "high")
     )
-    display(quotes)
     purchase = pl.DataFrame([
         ("KaBuM current card asking price", config.kabum_current_rtx_4090_brl),
         ("Historical KaBuM observation, 2025-05-05", 12399.90),
     ], schema=["owned RTX 4090", "one-time BRL"], orient="row")
-    display(purchase)
 
     if selected is not None:
         if config.extra_seconds_per_cycle < 0 or config.billing_increment_seconds <= 0 or config.usd_brl <= 0:
@@ -305,7 +334,6 @@ def project_costs(
             "Forecasts in selected month": days_month * CYCLES_PER_DAY,
             "Forecasts in calendar year": days_year * CYCLES_PER_DAY,
         })
-        display(schedule)
         schedule.write_csv(report / "forecast-schedule.csv")
         gpu_seconds = seconds[1]
         increment = pl.col("billing increment (s)")
@@ -330,18 +358,15 @@ def project_costs(
                 (hours * days_month).alias("host hours/month"),
                 (hours * days_month * workers).alias("allocated vCPU-h/month"),
                 *((cpu * days).alias(f"extra CPU BRL/{period}")
-                  for period, days in (("month", days_month), ("year", days_year))),
+                  for period, days in (("day", 1), ("month", days_month), ("year", days_year))),
                 *(((pl.col(f"BRL/minute {bound}") * 60 * hours + surcharge) * days)
                   .alias(f"{kind} BRL/{period} {bound}")
                   for kind, surcharge in (("base", pl.lit(0.0)), ("combined", cpu))
-                  for period, days in (("month", days_month), ("year", days_year))
+                  for period, days in (("day", 1), ("month", days_month), ("year", days_year))
                   for bound in ("low", "high")),
             ))
         projections = pl.concat(rows)
-        print("Base quote plus host CPU allocation. Null means an allocation or price is missing.")
-        display(projections.select("provider", "reservation", "host vCPUs", "allocated vCPU-h/month",
-                                   "base BRL/month low", "extra CPU BRL/month"))
-        display(projections.select("provider", "reservation", "^combined.*$"))
+        display(Markdown(rental_summary(projections, config.month)))  # type: ignore[no-untyped-call]
         projections.write_csv(report / "gpu-rental-projection-brl.csv")
 
         if config.fortran_brl_per_hour is not None:
@@ -375,3 +400,5 @@ def project_costs(
                 print("Owned single-workstation electricity estimate requires at most 24 active hours per day.")
         else:
             print("Owned operation requires whole-system wall power and the local electricity tariff.")
+    display(quotes)
+    display(purchase)

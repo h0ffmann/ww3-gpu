@@ -53,6 +53,9 @@
 
 namespace ww::srce {
 namespace {
+#if defined(WW_NATIVE_CUDA_PROP)
+#include "../../cuda/generated/K_srce.cu"
+#endif
 
 using DeviceSpace = st4::DeviceSpace;
 using DevReal1D = Kokkos::View<Real*, DeviceSpace>;
@@ -879,6 +882,11 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           team.team_barrier();
           Kokkos::single(Kokkos::PerTeam(team), [&]() { store_scalars(i); });
         };
+#if defined(WW_NATIVE_CUDA_PROP)
+        if (resident && req_team == 64 && l0 == 0 && s0 <= 48 * 1024) {
+          launch_native_srce<DevMember>(ex.cuda_stream(), n, s0, s1, body_std);
+        } else
+#endif
         if (req_team <= 256) {
           BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(ex, n);
           configure_dev_scratch(dp);
@@ -906,6 +914,11 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
           team.team_barrier();
           Kokkos::single(Kokkos::PerTeam(team), [&]() { store_scalars(i); });
         };
+#if defined(WW_NATIVE_CUDA_PROP)
+        if (resident && req_team == 64 && l0 == 0 && s0 <= 48 * 1024) {
+          launch_native_srce<DevMember>(ex.cuda_stream(), n, s0, s1, body_gen);
+        } else
+#endif
         if (req_team <= 256) {
           BoundPolicy dp = srce_policy<ExecSpace, BoundPolicy>(ex, n);
           configure_dev_scratch(dp);

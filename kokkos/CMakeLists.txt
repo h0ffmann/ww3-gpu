@@ -83,6 +83,19 @@ target_include_directories(ww_kokkos PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(ww_kokkos PUBLIC Kokkos::kokkos)
 ww_apply_warnings(ww_kokkos)
+
+option(WW_NATIVE_CUDA_LAUNCHES "Experimental direct CUDA launches for the resident forecast" OFF)
+if(WW_NATIVE_CUDA_LAUNCHES)
+  if(NOT Kokkos_ENABLE_CUDA)
+    message(FATAL_ERROR "WW_NATIVE_CUDA_LAUNCHES requires the CUDA backend and nvcc_wrapper")
+  endif()
+  # Confine the experiment to the three host bridges. No changes to installed consumers.
+  set_source_files_properties(
+    src/fortran_iface/prop3_shim.cpp
+    src/fortran_iface/srce_shim.cpp
+    src/fortran_iface/outg_shim.cpp
+    PROPERTIES COMPILE_DEFINITIONS WW_NATIVE_CUDA_PROP=1)
+endif()
 if(WW_DETERMINISTIC)
   target_compile_definitions(ww_kokkos PUBLIC WW_DETERMINISTIC=1)
 endif()
