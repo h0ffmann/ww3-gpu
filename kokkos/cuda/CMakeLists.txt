@@ -7,12 +7,14 @@ set(WW3_FORTRAN_SOURCE "" CACHE FILEPATH "Optional WW3 w3profsmd_pdlib.F90 input
 if(WW3_FORTRAN_SOURCE)
   set(source "${WW3_FORTRAN_SOURCE}")
   set(language fortran)
+  set(prefix F)
 else()
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/../src/ww_kokkos/pdlib_set_iobpa_pdlib.hpp")
   set(language kokkos)
+  set(prefix K)
 endif()
 set(generator "${CMAKE_CURRENT_SOURCE_DIR}/../../scripts/generate_cuda.py")
-set(generated "${CMAKE_CURRENT_BINARY_DIR}/set_iobpa_pdlib_${language}.cu")
+set(generated "${CMAKE_CURRENT_BINARY_DIR}/${prefix}_set_iobpa_pdlib.cu")
 add_custom_command(
   OUTPUT "${generated}"
   COMMAND Python3::Interpreter "${generator}" --language "${language}" "${source}" "${generated}"
