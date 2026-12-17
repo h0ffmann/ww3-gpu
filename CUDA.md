@@ -15,6 +15,43 @@ The build regenerates its own copy. When the input or generator changes,
 refresh the checked-in files by replacing `build/generated-cuda-sources`
 with `kokkos/cuda/generated` in the source-only commands below.
 
+## Run the generated loop on a CPU with OpenMP
+
+Each source shares its per-node calculation between a CPU loop and a CUDA
+kernel. A C++ compiler selects the OpenMP loop. NVCC selects the CUDA launch
+path. For a CPU-only build, use a C++17 compiler with OpenMP and Python 3.
+The CPU build requires no GPU or CUDA toolkit.
+
+```sh
+cmake -S kokkos/cuda -B build/openmp-K -DWW3_GENERATED_OPENMP=ON
+cmake --build build/openmp-K
+cmake -S kokkos/cuda -B build/openmp-F -DWW3_GENERATED_OPENMP=ON \
+  -DWW3_FORTRAN_SOURCE="$PWD/WW3/model/src/w3profsmd_pdlib.F90"
+cmake --build build/openmp-F
+```
+
+The second build reads the initialized WW3 submodule. To compile a checked-in
+file directly, use `g++ -x c++ -std=c++17 -fopenmp -c kokkos/cuda/generated/F_set_iobpa_pdlib.cu -o F.o`.
+The language option tells GCC to read the CUDA extension as C++.
+
+Declare the CPU entry point in your caller and pass host arrays with the
+same dimensions and column stride described below.
+
+```cpp
+#include <cstdint>
+extern "C" void ww3_openmp_set_iobpa_pdlib(
+    int nseal, const int* iplg, const int* mapsta, std::int64_t leading_dimension,
+    std::int8_t* iobpa_loc);
+```
+
+Link one CPU library to your caller. On a host allocated 32 logical CPUs,
+request a fixed OpenMP team for this process.
+
+```sh
+g++ -std=c++17 -fopenmp caller.cpp build/openmp-K/libww3_generated_cuda.a -o build/caller
+OMP_NUM_THREADS=32 OMP_DYNAMIC=FALSE ./build/caller
+```
+
 ## Compile the checked-in CUDA files directly
 
 `F_` identifies the Fortran input and `K_` the Kokkos input. From the repository
@@ -93,7 +130,7 @@ python3 scripts/generate_cuda.py --language fortran \
 `RangePolicy` loop. For the Fortran input, it recognizes the original
 `DO JSEA=1,NSEAL` loop and lowers its supported statements to CUDA C++. It
 rejects changes to that Fortran loop that the translator does not recognize.
-Both paths share one CUDA launcher. Each translation maps each CUDA thread to one sea point, translates
+Both translations use the same CPU and CUDA launcher interfaces. Each translation maps each CUDA thread to one sea point, translates
 the view accesses to device pointer indexing, and emits a host launcher.
 The launcher takes device pointers, the first-dimension stride of `MAPSTA`
 in elements, and a CUDA stream. It checks launch status and synchronizes the
