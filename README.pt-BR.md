@@ -17,37 +17,17 @@
 
 </div>
 
-> [!WARNING]
-> **A versão v1.0.0 está prevista para meados de janeiro de 2027.** O lançamento exige
-> paridade de 100%, bit a bit, com o Fortran para as rotinas portadas em toda a matriz de
-> testes de regressão do WW3 que o projeto dá suporte. A validação completa está pendente ⚠.
-> Veja o [estado atual do porte](kokkos/PORT_STATUS.md).
+**Podemos saber mais cedo como estará o mar amanhã e obter a mesma resposta?**
 
-> [!IMPORTANT]
-> **Usado pela Universidade Federal de Santa Catarina (UFSC).** A previsão operacional de ondas do
-> LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), é a primeira usuária do
-> ww3-gpu; o [marola](https://github.com/marola-dev/marola) é o segundo.
+Imagine que um barco vai sair de manhã. O vento mudou durante a noite.
+O ww3-gpu usa a placa de vídeo para recalcular as ondas em muitos pontos
+ao mesmo tempo. O processador central ainda coordena a previsão.
 
-## Python e notebooks
+**Leitura de até 15 minutos.** Primeiro veja como o modelo representa o mar.
+Depois confira o que mudou no cálculo e como comparamos as respostas.
+Os comandos ficam no fim.
 
-[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/SAFETY.md) · [Guia do uv](notebooks/README.md)
-
-~~~sh
-uv build --wheel python --out-dir build/python/dist
-uv run --locked --project notebooks --python 3.12 jupyter lab
-~~~
-
-### Contadores do repositório
-
-Em um clone completo, conte as mensagens com “sorry” e as reversões no histórico atual, nessa ordem.
-
-~~~sh
-git rev-list --count --regexp-ignore-case --grep='\<sorry\>' HEAD
-git rev-list --count --extended-regexp \
-  --grep='^Revert "' --grep='^[Rr]evert:' --grep='^This reverts commit [[:xdigit:]]+[.]' HEAD
-~~~
-
-## o problema
+## Como prever as ondas
 
 **A previsão de ondas sai de um modelo de computador.** O WAVEWATCH III® (WW3) é o modelo de ondas
 que a agência de meteorologia dos Estados Unidos (NOAA, National Oceanic and Atmospheric
@@ -78,14 +58,12 @@ Reescrevemos as partes mais lentas do WW3 em C++ com
 mesmo código roda nos núcleos da CPU ou numa GPU NVIDIA. Reescrevemos uma rotina (uma parte
 autocontida do modelo) por vez, a começar pela que gasta mais tempo de execução.
 
-**A regra: as respostas não podem mudar.** Cada rotina reescrita tem de dar exatamente os mesmos
-números do Fortran original, até o último dígito binário ("bit a bit"), dentro do mesmo programa.
-Se os números diferem, a reescrita está errada. Números idênticos significam que o código mais
-rápido não muda nada em que um previsor confia.
+**Como conferir a resposta?** Rodamos o mesmo caso duas vezes no mesmo programa.
+Uma chave seleciona o Fortran original ou a nova rotina. Comparamos os arquivos
+byte a byte. Cada dígito binário deve coincidir. Para avaliar a previsão no mar,
+precisamos também de observações.
 
-Para facilitar a comparação, não editamos o WW3. Uma cópia do WW3 (um *fork*) acrescenta uma chave
-a cada rotina reescrita. Na hora de rodar, você escolhe o Fortran original ou o código novo, roda o
-mesmo caso duas vezes e compara os arquivos de saída byte a byte.
+[Apresentação na UFRJ em 30 minutos](TALK.md)
 
 ## onde o projeto está
 
@@ -132,8 +110,7 @@ Cada barra mostra a mediana do tempo de execução do `ww3_shel` em três execu�
 menores indicam execuções mais rápidas. A bateria estrita de testes de regressão está
 pendente na revisão usada para medir os tempos ⚠. [Comandos, revisões e comparações das saídas](docs/WW3_FULL_MODEL_TIMING_202612.md) (em inglês).
 
-<a href="docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device"><img width="48%" src="docs/archify/ww3-full-case-cpu-gpu.png" alt="O que roda na CPU e na GPU" /></a>
-<a href="docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from"><img width="48%" src="docs/archify/ww3-full-case-25x.png" alt="De onde vem o fator de 25,47×" /></a>
+[Divisão do trabalho entre CPU e GPU](docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device) · [Cálculo do ganho de velocidade](docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from)
 
 ### tempos de seis horas em grade de 0,25°
 
@@ -159,8 +136,6 @@ medida ⚠. [Comando, revisões e tempos](docs/log/2026-12-06-quarter-degree-run
 </details>
 
 ### ensemble maior em grade de 0,25°
-
-[![Barras de tempo do primeiro membro de 24 horas em NOAA OpenMP e CUDA residente](docs/media/quarter-degree-24h-first-member-runtime-pt.png)](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
 
 (v) No primeiro membro de 24 horas, o CUDA residente levou **6,020 s** e o NOAA com 32 threads OpenMP levou **75,020 s**, uma aceleração de **12,46×**. [Hardware, entradas, tempos e comparação das saídas](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md) (em inglês).
 
@@ -188,6 +163,36 @@ Use `just bqdh7` para simular sete dias por membro.
 | Relatório curto em português simples para o Grupo de Teleinformática e Automação (GTA) do DEL/UFRJ | [PDF](pdf/relatorio-gta-pedro-cruz.pdf) |
 | Arquivo do software, cada versão com seu próprio DOI (identificador de objeto digital) | [Zenodo](https://doi.org/10.5281/zenodo.23221351), [notas das versões](RELEASES.md) |
 | Site, com o andamento do port | [wave.piabrota.art/pt-BR](https://wave.piabrota.art/pt-BR/) |
+
+> [!WARNING]
+> **A versão v1.0.0 está prevista para meados de janeiro de 2027.** O lançamento exige
+> paridade de 100%, bit a bit, com o Fortran para as rotinas portadas em toda a matriz de
+> testes de regressão do WW3 que o projeto dá suporte. A validação completa está pendente ⚠.
+> Veja o [estado atual do porte](kokkos/PORT_STATUS.md).
+
+> [!IMPORTANT]
+> **Usado pela Universidade Federal de Santa Catarina (UFSC).** A previsão operacional de ondas do
+> LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), é a primeira usuária do
+> ww3-gpu; o [marola](https://github.com/marola-dev/marola) é o segundo.
+
+## Python e notebooks
+
+[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/SAFETY.md) · [Guia do uv](notebooks/README.md)
+
+~~~sh
+uv build --wheel python --out-dir build/python/dist
+uv run --locked --project notebooks --python 3.12 jupyter lab
+~~~
+
+### Contadores do repositório
+
+Em um clone completo, conte as mensagens com “sorry” e as reversões no histórico atual, nessa ordem.
+
+~~~sh
+git rev-list --count --regexp-ignore-case --grep='\<sorry\>' HEAD
+git rev-list --count --extended-regexp \
+  --grep='^Revert "' --grep='^[Rr]evert:' --grep='^This reverts commit [[:xdigit:]]+[.]' HEAD
+~~~
 
 ## experimente
 

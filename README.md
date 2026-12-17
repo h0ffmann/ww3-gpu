@@ -17,36 +17,17 @@
 
 </div>
 
-> [!WARNING]
-> **v1.0.0 is planned for mid-January 2027.** Release requires 100% bit-for-bit parity with
-> Fortran for the ported routines across the supported WW3 regtest matrix. Full validation
-> is pending ⚠. See the [current port status](kokkos/PORT_STATUS.md).
+**Can we get tomorrow’s wave forecast sooner and still get the same answer?**
 
-> [!IMPORTANT]
-> **Used by the Federal University of Santa Catarina (UFSC).** The operational wave forecast of
-> LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), is the first user of
-> ww3-gpu; [marola](https://github.com/marola-dev/marola) is the second.
+Imagine a boat leaving at sunrise. The wind changed overnight.
+To update the forecast, ww3-gpu uses a graphics card to calculate waves
+at many places at once. The main processor still coordinates the forecast.
 
-## Python and notebooks
+**Allow 15 minutes.** Start with how the model represents the sea.
+Then see what changed, how we compare answers and how much time we saved.
+The commands come later.
 
-[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/SAFETY.md) · [uv guide](notebooks/README.md)
-
-~~~sh
-uv build --wheel python --out-dir build/python/dist
-uv run --locked --project notebooks --python 3.12 jupyter lab
-~~~
-
-### Repository counters
-
-From a full checkout, count “sorry” messages and reverts in the current history, in that order.
-
-~~~sh
-git rev-list --count --regexp-ignore-case --grep='\<sorry\>' HEAD
-git rev-list --count --extended-regexp \
-  --grep='^Revert "' --grep='^[Rr]evert:' --grep='^This reverts commit [[:xdigit:]]+[.]' HEAD
-~~~
-
-## the problem
+## How a wave forecast works
 
 **Wave forecasts come from a computer model.** WAVEWATCH III® (WW3) is the ocean wave model that
 the United States weather agency (NOAA, the National Oceanic and Atmospheric Administration) and
@@ -76,14 +57,12 @@ We rewrite the slowest parts of WW3 in C++ with
 of the code run on CPU cores or on an NVIDIA GPU. We rewrite one routine (a self-contained piece
 of the model) at a time, and we start with the routine that uses the most run time.
 
-**The one rule: the answers must not change.** Each rewritten routine must give exactly the same
-numbers as the original Fortran, to the last binary digit ("bit for bit"), inside the same
-program. If the numbers differ, the rewrite is wrong. Identical numbers mean the faster code
-changes nothing that a forecaster relies on.
+**How do we check the answer?** We run the same case twice in one program.
+A switch selects the original Fortran or the new routine. We compare the files
+byte by byte. Every bit must match. To judge how well the forecast describes
+the sea, we also need observations.
 
-To make the comparison easy, we do not edit WW3 itself. A copy of WW3 (a *fork*) adds a switch to
-each rewritten routine. At run time you choose the original Fortran or the new code, run the same
-case twice, and compare the output files byte by byte.
+[30-minute UFRJ talk in Portuguese](TALK.md)
 
 ## where it stands
 
@@ -128,8 +107,7 @@ build took **58.32 s** with 24 MPI ranks, or **25.47×** the CUDA time.
 Each bar shows the median `ww3_shel` wall time from three runs. Shorter bars indicate faster
 runs. Strict regtest pending ⚠ at the timing revision. [Commands, revisions, and output checks](docs/WW3_FULL_MODEL_TIMING_202612.md).
 
-<a href="docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device"><img width="48%" src="docs/archify/ww3-full-case-cpu-gpu.png" alt="What runs on the CPU and GPU" /></a>
-<a href="docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from"><img width="48%" src="docs/archify/ww3-full-case-25x.png" alt="Where the 25.47× ratio comes from" /></a>
+[How the CPU and GPU share the work](docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device) · [How to calculate the speedup](docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from)
 
 ### six-hour quarter-degree comparison
 
@@ -154,8 +132,6 @@ same six-hour 0.25° case on a shared i9-14900 and RTX 4090 workstation.
 </details>
 
 ### larger quarter-degree ensemble
-
-[![24-hour first-member runtime bars for NOAA OpenMP and resident CUDA](docs/media/quarter-degree-24h-first-member-runtime.png)](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
 
 (v) On the first 24-hour member, resident CUDA ran in **6.020 s** versus **75.020 s** for NOAA with 32 OpenMP threads, a **12.46×** speedup. [Hardware, input, raw runs and output agreement](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md).
 
@@ -183,6 +159,35 @@ Use `just bqdh7` for seven simulated days per member.
 | Short report in plain Portuguese for the Teleinformatics and Automation Group (GTA) of DEL/UFRJ | [PDF](pdf/relatorio-gta-pedro-cruz.pdf) |
 | Software archive, every release with its own DOI (digital object identifier) | [Zenodo](https://doi.org/10.5281/zenodo.23221351), [release notes](RELEASES.md) |
 | Website, with the progress of the port | [wave.piabrota.art](https://wave.piabrota.art/) |
+
+> [!WARNING]
+> **v1.0.0 is planned for mid-January 2027.** Release requires 100% bit-for-bit parity with
+> Fortran for the ported routines across the supported WW3 regtest matrix. Full validation
+> is pending ⚠. See the [current port status](kokkos/PORT_STATUS.md).
+
+> [!IMPORTANT]
+> **Used by the Federal University of Santa Catarina (UFSC).** The operational wave forecast of
+> LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), is the first user of
+> ww3-gpu; [marola](https://github.com/marola-dev/marola) is the second.
+
+## Python and notebooks
+
+[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/SAFETY.md) · [uv guide](notebooks/README.md)
+
+~~~sh
+uv build --wheel python --out-dir build/python/dist
+uv run --locked --project notebooks --python 3.12 jupyter lab
+~~~
+
+### Repository counters
+
+From a full checkout, count “sorry” messages and reverts in the current history, in that order.
+
+~~~sh
+git rev-list --count --regexp-ignore-case --grep='\<sorry\>' HEAD
+git rev-list --count --extended-regexp \
+  --grep='^Revert "' --grep='^[Rr]evert:' --grep='^This reverts commit [[:xdigit:]]+[.]' HEAD
+~~~
 
 ## try it
 
