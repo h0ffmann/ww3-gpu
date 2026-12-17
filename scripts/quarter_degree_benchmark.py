@@ -133,10 +133,16 @@ def main():
     parser.add_argument("--cpu-only", action="store_true")
     parser.add_argument("--runtime", action="append", choices=("noaa", "metocean", "openmp", "cuda"),
                         help="time the selected runtime, repeat to select several (default: all)")
+    parser.add_argument("--fortran-reference", choices=("noaa", "metocean"),
+                        help="time the selected Fortran build and resident CUDA only")
     args = parser.parse_args()
+    if args.fortran_reference and (args.cpu_only or args.runtime):
+        parser.error("--fortran-reference selects both runtimes and cannot be combined with runtime flags")
     if args.cpu_only and args.runtime and "cuda" in args.runtime:
         parser.error("--cpu-only cannot be combined with --runtime cuda")
     selected = set(args.runtime or ("noaa", "metocean", "openmp", "cuda"))
+    if args.fortran_reference:
+        selected = {args.fortran_reference, "cuda"}
     if args.cpu_only:
         selected.discard("cuda")
     threads = args.threads
@@ -172,6 +178,8 @@ def main():
     env.update(WW3GPU_SWITCH=SWITCH, WW3GPU_PERF_REF_SWITCH=metocean_switch,
                OMP_NUM_THREADS=str(threads), OMP_DYNAMIC="FALSE",
                OMP_PROC_BIND="false", JOBS=str(args.jobs))
+    if args.fortran_reference == "noaa":
+        env["WW3GPU_TIMING_NO_METOCEAN"] = "1"
     if args.parallel:
         env["WW3GPU_PERF_REF_MPI_RANKS"] = str(ranks)
         env["WW3GPU_MPI_HWTHREADS"] = "1"
@@ -198,7 +206,7 @@ def main():
             for case, wind in cases:
                 times = noaa_runs(output, case, noaa_bin, args.runs, env)
                 record(case, wind, "NOAA Fortran", noaa_rev, times)
-        if "metocean" in selected and "openmp" not in selected:
+        if "metocean" in selected and "openmp" not in selected and not args.fortran_reference:
             metocean_rev = revision(ROOT / "WW3-metocean-7.14")
             for case, wind in cases:
                 times = metocean_runs(output, case, args.runs, metocean_switch, ranks, env)
@@ -214,6 +222,9 @@ def main():
         if "cuda" in selected:
             for case, wind in cases:
                 gpu = kokkos_runs(output, case, "gpu", args.runs, env)
+                if args.fortran_reference == "metocean":
+                    record(case, wind, "MetOcean Fortran", gpu["perf_ref_commit"],
+                           list(map(float, gpu["ww3_s"].split())))
                 record(case, wind, "Kokkos CUDA resident", gpu["ww3_commit"],
                        list(map(float, gpu["ww3gpu_s"].split())))
 
