@@ -164,6 +164,20 @@ Use `just bqdh7` para simular sete dias por membro.
 | Arquivo do software, cada versão com seu próprio DOI (identificador de objeto digital) | [Zenodo](https://doi.org/10.5281/zenodo.23221351), [notas das versões](RELEASES.md) |
 | Site, com o andamento do port | [wave.piabrota.art/pt-BR](https://wave.piabrota.art/pt-BR/) |
 
+> [!IMPORTANT]
+> **Dedico a versão 1.0.0 do ww3-gpu à memória da mulher que me inspirou a voltar à universidade.**
+>
+> “Crio novas possibilidades de ser, viver e compartilhar.”
+>
+> Ela era historiadora, escritora, empresária e doutora em História da Arte pela UFRJ.
+> Faleceu no fim de outubro de 2025.
+>
+> No fim de 2026, encontrei uma nova possibilidade na minha própria vida. Voltei à universidade
+> para terminar a graduação. As palavras dela me acompanham no trabalho que faço no marola-dev
+> e no ww3-gpu. Espero começar o mestrado no segundo semestre de 2027.
+>
+> Matheus Hoffmann
+
 > [!WARNING]
 > **A versão v1.0.0 está prevista para meados de janeiro de 2027.** O lançamento exige
 > paridade de 100%, bit a bit, com o Fortran para as rotinas portadas em toda a matriz de

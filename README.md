@@ -160,6 +160,20 @@ Use `just bqdh7` for seven simulated days per member.
 | Software archive, every release with its own DOI (digital object identifier) | [Zenodo](https://doi.org/10.5281/zenodo.23221351), [release notes](RELEASES.md) |
 | Website, with the progress of the port | [wave.piabrota.art](https://wave.piabrota.art/) |
 
+> [!IMPORTANT]
+> **I dedicate ww3-gpu 1.0.0 to the memory of the woman who inspired me to return to university.**
+>
+> “I create new possibilities for being, living and sharing.”
+>
+> She was a historian, writer and entrepreneur who earned her doctorate in art history at UFRJ.
+> She passed away in late October 2025.
+>
+> In late 2026, I found a new possibility in my own life. I went back to university to finish
+> my degree. Her words stay with me as I work on marola-dev and ww3-gpu. I hope to begin
+> a master’s program in the second semester of 2027.
+>
+> Matheus Hoffmann
+
 > [!WARNING]
 > **v1.0.0 is planned for mid-January 2027.** Release requires 100% bit-for-bit parity with
 > Fortran for the ported routines across the supported WW3 regtest matrix. Full validation
