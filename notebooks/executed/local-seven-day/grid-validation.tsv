@@ -1,0 +1,3 @@
+left	right	out_grd.ww3 bytes
+MetOcean Fortran	Kokkos CUDA resident	different
+Same-executable Fortran	Kokkos CUDA resident	identical

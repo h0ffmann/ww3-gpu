@@ -1,0 +1,10 @@
+# ww3-gpu: 9c28e92fee58e90e7a9cee9d61d6374f3f1fc8ea
+# grid: 241 x 41 at 0.25 degrees; 168 hours; members: 1
+# NOAA: switch_lab_ompg, 32 threads
+# MetOcean: switch_lab_mpi, 32 ranks
+# Kokkos: switch_lab_shrd, 32 host threads
+# 1-minute load before benchmark: 1.14
+build	source revision	median s	runs s
+MetOcean Fortran	92e2cf66	219.885	230.010 223.480 223.220 220.780 217.830 213.970 222.590 218.990 217.960 217.390
+Kokkos CUDA resident	cd057c92	25.085	24.710 25.860 25.450 25.170 24.970 24.900 25.000 25.370 24.760 25.640
+# 1-minute load after benchmark: 18.98
