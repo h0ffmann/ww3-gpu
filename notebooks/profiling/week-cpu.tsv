@@ -1,0 +1,3 @@
+runtime	repeat	threads	wall_s	sampled_rss_KiB	package_C	identical	grid_sha256	cooling_s
+NOAA Fortran	1	32	420.933	91220	89.0	True	26d51ac278a69806bcb2b6c640e34cdc4def6b0067d979ea87160c8c735c9979	187.468
+Kokkos OpenMP resident	1	32	139.483	1238700	83.0	True	26d51ac278a69806bcb2b6c640e34cdc4def6b0067d979ea87160c8c735c9979	49.050
