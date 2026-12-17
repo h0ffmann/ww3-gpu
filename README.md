@@ -154,9 +154,12 @@ Use `just bqdh7` for seven simulated days per member.
 
 (v) The GPU adds R$12,399.90 to a modeled CPU and RAM subtotal of R$5,508.74.
 Both configurations keep the i9-14900 and an assumed 16 GB of host RAM.
-At equal sustained utilization, the historical 24-hour case gives **73.9% lower
-component cost per unit throughput** against NOAA Fortran. The newer case gives
-**42.0% lower** against Kokkos CPU, the faster CPU option. These estimates
+In the [24-hour notebook](notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb)
+at 10 m/s, three-run medians were 31.180 s on Kokkos OpenMP (32 threads)
+and 5.560 s on hybrid Kokkos CUDA. At equal sustained utilization, this gives
+**42.0% lower modeled component cost per unit of throughput** against the
+fastest CPU runtime. The calculation is `1 - (17908.64 / 5508.74) × (5.560 / 31.180)`.
+These estimates
 exclude the rest of the workstation, electricity and operating costs.
 
 The newer CPU jobs peaked at 335.6 MiB (NOAA) and 1,470.3 MiB (Kokkos) of
@@ -297,20 +300,8 @@ The notebook provenance records the source and model revisions for each run.
 }
 ~~~
 
-For the 24-hour result in the aiXiv v4 abstract, cite the
-[preprint by Matheus Hoffmann, Pedro Veras Guimarães and Pedro Cruz](https://aixiv.online/abs/2611.01104).
-
-~~~bibtex
-@misc{hoffmann2026aixiv261101104,
-  author        = {Hoffmann, Matheus and Guimarães, Pedro Veras and Cruz, Pedro},
-  title         = {Wave models on {GPUs}: 12.46\ensuremath{\times} speedup for a 24-hour forecast member and 73.9\% lower hardware cost per unit throughput},
-  year          = {2026},
-  eprint        = {2611.01104v4},
-  archivePrefix = {aiXiv},
-  primaryClass  = {math-ph},
-  url           = {https://aixiv.online/abs/2611.01104}
-}
-~~~
+See the [version history and citation for the preprint by Matheus Hoffmann,
+Pedro Veras Guimarães and Pedro Cruz](https://aixiv.online/abs/2611.01104).
 
 Cite WW3 itself separately, as the WAVEWATCH III Development Group's user manual for the version
 you ran.

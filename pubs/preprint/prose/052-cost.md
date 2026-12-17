@@ -31,8 +31,8 @@ R$5,508.74 to R$17,908.64. These prices were observed on different dates.
 For equal utilization and repeated serial forecasts, capital per unit
 throughput is proportional to component price times median runtime.
 The estimated reduction is $1-(17908.64/5508.74)(t_{GPU}/t_{CPU})$.
-It is 73.9% for the original NOAA comparison, 72.3% for the later NOAA
-comparison and 42.0% for the later Kokkos CPU comparison (v).
+For the 24-hour notebook at 10 m/s, the estimate is 42.0% against Kokkos
+OpenMP, the fastest CPU runtime, and 72.3% against NOAA Fortran (v).
 A fixed four-cycle schedule may leave capacity idle. No reduction in bills
 or payback period follows. Other parts, power, cooling and operations are excluded.
 

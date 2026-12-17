@@ -40,7 +40,6 @@ if __name__ == "__main__":
     host = prices["BX8071514900"] + prices["KF556C40BB-16"]
     hybrid = host + prices["Unspecified"]
     print(f"CPU + RAM {host:.2f} BRL, with GPU {hybrid:.2f} BRL")
-    report("24 h, 8 m/s", SAMPLE / "benchmark-runs.tsv", None, host, hybrid)
     for label, folder, peaks in [
         ("24 h, 10 m/s", "local-24h-32vcpu", "timed-memory-and-temperature-peaks.csv"),
         ("168 h, 10 m/s (different MetOcean output)", "local-seven-day", "memory-peaks-by-runtime.csv"),

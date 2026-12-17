@@ -172,14 +172,13 @@ no Kokkos CUDA híbrido. Com a GPU, a vazão do Kokkos foi 5,61 vezes
 maior. Os picos observados de memória residente no host foram 1.470,3
 MiB no Kokkos CPU e 566,2 MiB com CUDA. Com utilização igual, 16 GB de
 RAM em ambos os cenários e um preço histórico da GPU, o capital estimado
-em componentes por unidade de vazão caiu 42,0\%. As estimativas
-anteriores de 12,46 vezes e 73,9\% usaram o Fortran da NOAA e vento de 8
-m/s. Para sete dias, as medianas de dez rodadas foram 219,885 s no
-Fortran da MetOcean e 25,085 s no CUDA híbrido (8,77 vezes). As grades
-nativas diferiram, portanto não estimamos economia para saídas
-equivalentes em sete dias. No mesmo executável, os arquivos de grade do
-Fortran e do CUDA coincidiram. Faltam os testes completos de regressão.
-Excluímos outros componentes e custos operacionais.
+em componentes por unidade de vazão caiu 42,0\%. Para sete dias, as
+medianas de dez rodadas foram 219,885 s no Fortran da MetOcean e 25,085
+s no CUDA híbrido (8,77 vezes). As grades nativas diferiram, portanto
+não estimamos economia para saídas equivalentes em sete dias. No mesmo
+executável, os arquivos de grade do Fortran e do CUDA coincidiram.
+Faltam os testes completos de regressão. Excluímos outros componentes e
+custos operacionais.
 
 \textbf{Palavras-chave:} WAVEWATCH III; reprodutibilidade bit a
 bit; Kokkos; previsão de ondas; porte para GPU; agentes de programação.
@@ -797,11 +796,11 @@ subtotal passa de R\$ 5.508,74 para R\$ 17.908,64.
 
 Com utilização igual e previsões consecutivas, o capital por unidade de
 vazão é proporcional ao preço vezes a mediana do tempo. A redução
-estimada é \(1-(17908.64/5508.74)(t_{GPU}/t_{CPU})\). Frente à NOAA foi
-de 73,9\% no caso original e 72,3\% no posterior. Frente ao Kokkos na
-CPU foi de 42,0\% no caso posterior (v). Quatro ciclos diários podem
-deixar recursos ociosos. Não estimamos retorno financeiro. Excluímos as
-demais peças, energia, refrigeração e operação.
+estimada é \(1-(17908.64/5508.74)(t_{GPU}/t_{CPU})\). No notebook de 24
+horas com vento de 10 m/s, estimamos 42,0\% frente ao Kokkos OpenMP, a
+opção mais rápida na CPU, e 72,3\% frente ao Fortran da NOAA (v). Quatro
+ciclos diários podem deixar recursos ociosos. Não estimamos retorno
+financeiro. Excluímos as demais peças, energia, refrigeração e operação.
 
 Na rodada posterior de 24 horas, os picos da soma da memória residente
 dos processos foram 335,6 MiB na NOAA, 4.725,9 na MetOcean (uma

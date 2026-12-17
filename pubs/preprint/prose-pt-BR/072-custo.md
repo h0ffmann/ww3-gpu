@@ -29,9 +29,9 @@ R$ 5.508,74 para R$ 17.908,64.
 
 Com utilização igual e previsões consecutivas, o capital por unidade de
 vazão é proporcional ao preço vezes a mediana do tempo. A redução estimada
-é $1-(17908.64/5508.74)(t_{GPU}/t_{CPU})$. Frente à NOAA foi de 73,9% no
-caso original e 72,3% no posterior. Frente ao Kokkos na CPU foi de 42,0%
-no caso posterior (v). Quatro ciclos diários podem deixar recursos ociosos.
+é $1-(17908.64/5508.74)(t_{GPU}/t_{CPU})$. No notebook de 24 horas com vento
+de 10 m/s, estimamos 42,0% frente ao Kokkos OpenMP, a opção mais rápida
+na CPU, e 72,3% frente ao Fortran da NOAA (v). Quatro ciclos diários podem deixar recursos ociosos.
 Não estimamos retorno financeiro. Excluímos as demais peças, energia,
 refrigeração e operação.
 

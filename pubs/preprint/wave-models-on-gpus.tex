@@ -173,8 +173,7 @@ Kokkos setup gave 5.61× the CPU throughput. Sampled job resident memory
 on the host peaked at 1,470.3 MiB for Kokkos CPU and 566.2 MiB for CUDA.
 With equal sustained utilization, an assumed 16 GB of host RAM in both
 configurations and a historical GPU price, modeled component capital per
-unit throughput fell by 42.0\%. The earlier 12.46× and 73.9\% estimates
-used NOAA Fortran and 8 m/s wind. For seven days, ten-run medians were
+unit throughput fell by 42.0\%. For seven days, ten-run medians were
 219.885 s for MetOcean Fortran and 25.085 s for hybrid CUDA (8.77×).
 Their native grid outputs differed, so we infer no equivalent-output
 savings for seven days. The same executable's Fortran and CUDA grid
@@ -775,12 +774,12 @@ observed on different dates.
 
 For equal utilization and repeated serial forecasts, capital per unit
 throughput is proportional to component price times median runtime. The
-estimated reduction is \(1-(17908.64/5508.74)(t_{GPU}/t_{CPU})\). It is
-73.9\% for the original NOAA comparison, 72.3\% for the later NOAA
-comparison and 42.0\% for the later Kokkos CPU comparison (v). A fixed
-four-cycle schedule may leave capacity idle. No reduction in bills or
-payback period follows. Other parts, power, cooling and operations are
-excluded.
+estimated reduction is \(1-(17908.64/5508.74)(t_{GPU}/t_{CPU})\). For
+the 24-hour notebook at 10 m/s, the estimate is 42.0\% against Kokkos
+OpenMP, the fastest CPU runtime, and 72.3\% against NOAA Fortran (v). A
+fixed four-cycle schedule may leave capacity idle. No reduction in bills
+or payback period follows. Other parts, power, cooling and operations
+are excluded.
 
 Sampled peak summed job resident memory in the later 24-hour runs was
 335.6 MiB for NOAA, 4,725.9 for MetOcean (one timed repeat sampled),
