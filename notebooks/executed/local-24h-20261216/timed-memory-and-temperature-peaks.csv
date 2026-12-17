@@ -1,0 +1,11 @@
+member,runtime,repeat,samples,cpu_package_c,gpu_c,host_ram_total_minus_available_mib,job_summed_rss_mib,gpu_vram_used_mib
+quarter-degree-24h,NOAA Fortran,1,230,69.0,38.0,20429.3,304.1,2306.0
+quarter-degree-24h,NOAA Fortran,2,230,70.0,37.0,20279.5,303.9,2216.0
+quarter-degree-24h,NOAA Fortran,3,230,67.0,37.0,20835.1,301.6,2233.0
+quarter-degree-24h,MetOcean Fortran,3,222,71.0,36.0,24207.7,596.0,2235.0
+quarter-degree-24h,Kokkos OpenMP resident,1,155,70.0,37.0,22502.5,1437.7,2310.0
+quarter-degree-24h,Kokkos OpenMP resident,2,154,70.0,36.0,25145.2,1438.9,2190.0
+quarter-degree-24h,Kokkos OpenMP resident,3,155,70.0,36.0,25169.3,1439.0,2216.0
+quarter-degree-24h,Kokkos CUDA resident,1,3,50.0,46.0,25003.1,536.0,2609.0
+quarter-degree-24h,Kokkos CUDA resident,2,3,48.0,49.0,25150.0,537.2,2874.0
+quarter-degree-24h,Kokkos CUDA resident,3,2,48.0,49.0,25290.4,537.2,2629.0
