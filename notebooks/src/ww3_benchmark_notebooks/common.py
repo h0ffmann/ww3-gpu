@@ -120,7 +120,11 @@ def cpu_topology() -> tuple[list[int], int | None]:
 
 def save_host(run_dir: Path, metadata: dict[str, object]) -> None:
     affinity, physical = cpu_topology()
-    metadata.update(cpu_affinity=affinity, allocated_physical_cores=physical)
+    frequency = Path(f"/sys/devices/system/cpu/cpu{affinity[0]}/cpufreq")
+    cpu_policy = {name: (frequency / name).read_text().strip()
+                  for name in ("scaling_driver", "scaling_governor", "energy_performance_preference")
+                  if (frequency / name).is_file()}
+    metadata.update(cpu_affinity=affinity, allocated_physical_cores=physical, cpu_frequency_policy=cpu_policy)
     (run_dir / HOST).write_text(json.dumps(metadata, indent=2) + "\n")
 
 

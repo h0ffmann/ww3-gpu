@@ -8,6 +8,7 @@ dependencies = [
     "jupyterlab==4.4.10",
     "matplotlib==3.10.8",
     "nbclient==0.10.4",
+    "nvidia-ml-py==13.620.70; sys_platform == 'linux'",
     "numpy==2.2.6; python_version < '3.14'",
     "numpy>=2.3,<3; python_version >= '3.14'",
     "papermill==2.6.0",

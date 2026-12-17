@@ -67,8 +67,10 @@ sampler was written for CPU package 0 and GPU 0 on the benchmark workstation.
 export CUDA_VISIBLE_DEVICES=0
 out=build/notebooks/seven-day-quarter-degree/supervised
 selection='build/quarter-degree-replace-with-completed-24h-run'
-python notebooks/executed/local-24h-20261216/sample-host.py "$out" \
-  taskset -c 16-19 papermill notebooks/7d-quarter-degree-benchmark.ipynb \
+uv run --locked --project notebooks --python 3.12 python \
+  notebooks/executed/local-24h-20261216/sample-host.py "$out" \
+  taskset -c 16-19 uv run --locked --project notebooks --python 3.12 \
+  papermill notebooks/7d-quarter-degree-benchmark.ipynb \
   "$out/executed-seven-day.ipynb" -k python3 --log-output \
   -p RUN_BENCHMARK True -p THREADS 4 -p REPEATS 10 \
   -p SELECTION_RUN "$selection" -p TELEMETRY_CSV "$out/telemetry.csv"
@@ -79,6 +81,44 @@ from the complete trace, rerun with `RUN_BENCHMARK=False` and set
 `EXISTING_RUN` to the driver's printed output directory. Set the calendar month to project four
 forecast cycles per day over that month and its calendar year. The notebook includes three RTX 4090 rental
 quotes and accepts a Fortran host rate or local electricity inputs.
+
+## Nix and uv on Ubuntu
+
+Nix supplies the native WAVEWATCH III toolchain from the pinned
+`picasso` submodule. uv supplies the locked Python environment and
+builds the notebook helper package. From a checkout with initialized
+submodules and uv on the path:
+
+~~~sh
+nix develop ./picasso/labs/pratico#ww3 --command \
+  uv run --locked --project notebooks --python 3.12 jupyter lab
+nix develop ./picasso/labs/pratico#ww3 --command \
+  uv run --locked --project notebooks --python 3.12 papermill \
+  notebooks/24h-quarter-degree-benchmark.ipynb build/24h-analysis.ipynb --kernel python3
+~~~
+
+The CUDA launcher enters the pinned CUDA shell when needed. The NVIDIA
+kernel driver and the Intel frequency driver come from Ubuntu. Record
+them along with the CPU governor, selected NVIDIA device, configured
+clock limits and the driver recommended for the installed Ubuntu release.
+
+~~~sh
+uname -r
+ubuntu-drivers devices
+nvidia-smi --query-gpu=name,driver_version,power.limit,clocks.max.graphics,clocks.max.memory --format=csv
+cat /sys/devices/system/cpu/cpu0/cpufreq/{scaling_driver,scaling_governor,energy_performance_preference}
+~~~
+
+Compare a driver update or clock change as a separate experiment on the
+same grid, forcing, worker count and revisions. The forecast timing
+compares the model executable, and a change in driver or clock settings
+can change the measurement environment. [Ubuntu NVIDIA driver guide](https://documentation.ubuntu.com/server/how-to/graphics/install-nvidia-drivers/).
+
+The short CUDA trace uses one persistent NVML connection and samples
+active `ww3_shel` CUDA processes at 200 ms. It stores per-process VRAM
+and host RSS, whole-device VRAM and temperature, and observed GPU clocks
+and power. The host trace still supplies the longer CPU and build
+history. Cite observed peaks with their sample counts. [NVIDIA NVML device queries](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html).
 
 ## Check notebook code
 
