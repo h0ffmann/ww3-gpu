@@ -168,9 +168,9 @@ Use `just bqdh7` for seven simulated days per member.
 > She was a historian, writer and entrepreneur who earned her doctorate in art history at UFRJ.
 > She passed away in late October 2025.
 >
-> In late 2026, I found a new possibility in my own life. I went back to university to finish
-> my degree. Her words stay with me as I work on marola-dev and ww3-gpu. I hope to begin
-> a master’s program in the second semester of 2027.
+> I returned to university in late 2026 to finish my degree. Her words guide my work on
+> [piabrota.art](https://piabrota.art/), marola-dev and ww3-gpu. I hope to start my master’s
+> in the second half of 2027.
 >
 > Matheus Hoffmann
 

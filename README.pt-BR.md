@@ -172,9 +172,9 @@ Use `just bqdh7` para simular sete dias por membro.
 > Ela era historiadora, escritora, empresária e doutora em História da Arte pela UFRJ.
 > Faleceu no fim de outubro de 2025.
 >
-> No fim de 2026, encontrei uma nova possibilidade na minha própria vida. Voltei à universidade
-> para terminar a graduação. As palavras dela me acompanham no trabalho que faço no marola-dev
-> e no ww3-gpu. Espero começar o mestrado no segundo semestre de 2027.
+> Voltei à universidade no fim de 2026 para concluir a graduação. As palavras dela guiam
+> meu trabalho no [piabrota.art](https://piabrota.art/), no marola-dev e no ww3-gpu.
+> Espero começar o mestrado no segundo semestre de 2027.
 >
 > Matheus Hoffmann
 
