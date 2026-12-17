@@ -26,6 +26,10 @@ Kokkos OpenMP (31.180/5.560) and 11.72× as fast as NOAA Fortran
 MetOcean, whose native grid differed. It cannot establish equivalent-output
 savings. The same executable's Fortran and CUDA grids agreed (v).
 
+![Wall time for a 24-hour forecast. Circles show three repeats per runtime. Diamonds mark medians.](figures/24h-wall-time.pdf){#fig:daywall width=73%}
+
+![Seven-day forecasts. Thin strokes show ten repeats per runtime. The thick line shows the arithmetic mean. The timing table reports medians.](figures/seven-day-timing.pdf){#fig:weektiming width=100%}
+
 ## Capital and memory
 
 The [price snapshot](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv)
@@ -67,11 +71,20 @@ recorded 2,191 launches per replay. The median sum of kernel durations
 was 22.460 s (v). Spatial propagation accounted for 58.3% to 58.6% of that
 sum. Overlap prevents interpreting the sum as elapsed forecast time.
 
-**Standalone CUDA forecast: unmeasured at both horizons.** The [generated
-CUDA sources](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/CUDA.md)
-from Fortran and Kokkos implement the same boundary flag loop,
-`SET_IOBPA_PDLIB`. Neither advances the structured forecast. A fully
-resident numerical step would keep all evolving state and computations
-on the device between outputs. The host could still launch kernels and
-write files. A forecast speedup requires a complete solver, matching
-outputs and repeated end-to-end timings.
+## Pure CUDA kernel measurements
+
+(v) We timed the generated `SET_IOBPA_PDLIB` boundary loop on the RTX 4090.
+Nsight Systems measured **1.070 µs** per launch for the Fortran-derived
+source and **1.152 µs** for the Kokkos-derived source. Separate synchronized
+host calls took 4.675 and 4.484 µs, respectively. Each value is the median
+of three process means, each over 20 calls after three warmups. The
+[driver and measurements](https://github.com/h0ffmann/ww3-gpu/blob/f07af2c/CUDA.md#rtx-4090-boundary-timings)
+exclude allocation and copies. Nsight Compute counters were unavailable.
+
+Both archives use the same mask. The two generated kernels returned
+identical bytes for all 9,881 flags. Every flag was zero, so this input
+leaves the active branch untested. None of the six forecast profiles
+recorded this kernel. A separate byte comparison matched all 13 archived
+Kokkos CUDA grids and six profiled grids to the corresponding Fortran
+output from the same executable. These are hybrid forecast results.
+Neither generated source produced a standalone forecast.
