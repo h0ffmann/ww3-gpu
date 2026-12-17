@@ -71,3 +71,27 @@ The December inventory uses ww3-gpu `caefbd3` and the chaceon pin `89a11e46`.
 The [December progress record](../../docs/NOAA_PROGRESS_RECORD_202612.md)
 documents earlier regression selections. The [forecast study](../../docs/log/2026-12-17-forecast-runtime-study.md)
 identifies the separate benchmark revisions and the native grid comparisons.
+
+### OpenCode scope
+
+The local inventory counts only the dedicated project. To check the separate
+mixed-project observation, run the query below on a local OpenCode database
+with the December 2026 schema. It returns aggregate counts only. The interval
+ends at the next user message in the same session. A model can appear more
+than once in a session. The database is private and changes over time ⚠.
+
+```sql
+WITH prompts AS (
+  SELECT session_id, seq,
+         lead(seq) OVER (PARTITION BY session_id ORDER BY seq) AS next_seq,
+         lower(json_extract(data, '$.text')) AS prompt
+  FROM session_message WHERE type = 'user'
+)
+SELECT json_extract(m.data, '$.model.id') AS model,
+       count(DISTINCT p.session_id) AS sessions,
+       count(DISTINCT p.session_id || ':' || p.seq) AS prompts
+FROM prompts p JOIN session_message m ON p.session_id = m.session_id
+WHERE p.prompt LIKE '%ww3-gpu%' AND m.type = 'assistant'
+  AND m.seq > p.seq AND (p.next_seq IS NULL OR m.seq < p.next_seq)
+GROUP BY model;
+```

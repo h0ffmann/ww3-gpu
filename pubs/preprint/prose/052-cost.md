@@ -51,3 +51,27 @@ The common 16 GB allowance is a pricing assumption. Smaller memory
 configurations were not benchmarked. Recompute with
 `python3 pubs/preprint/component_cost.py` and see the
 [measurement records](https://github.com/h0ffmann/ww3-gpu/tree/caefbd3/notebooks/executed).
+
+## How much of the forecast ran on the GPU?
+
+In three separate Nsight Systems replays per horizon, the median fraction
+of elapsed time with GPU activity was 78.06% for 24 hours and 78.69% for
+seven days (v). The [profiling procedure](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/docs/log/2026-12-17-forecast-runtime-study.md)
+counts overlapping kernels, transfers and memory sets once. Thermal stops
+led us to restrict these diagnostics to logical CPUs 16 through 31.
+They cannot partition the 32-thread headline times. The remaining intervals
+include waits and I/O. CPU work can overlap GPU activity.
+
+The seven-day [kernel traces](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/docs/log/2026-12-17-kernel-times.tsv)
+recorded 2,191 launches per replay. The median sum of kernel durations
+was 22.460 s (v). Spatial propagation accounted for 58.3% to 58.6% of that
+sum. Overlap prevents interpreting the sum as elapsed forecast time.
+
+**Standalone CUDA forecast: unmeasured at both horizons.** The [generated
+CUDA sources](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/CUDA.md)
+from Fortran and Kokkos implement the same boundary flag loop,
+`SET_IOBPA_PDLIB`. Neither advances the structured forecast. A fully
+resident numerical step would keep all evolving state and computations
+on the device between outputs. The host could still launch kernels and
+write files. A forecast speedup requires a complete solver, matching
+outputs and repeated end-to-end timings.

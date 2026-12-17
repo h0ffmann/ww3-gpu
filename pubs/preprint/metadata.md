@@ -12,7 +12,7 @@ author:
     orcid: 0000-0002-2019-133X
     affiliation: Advisor of the first author. Universidade Federal do Rio de Janeiro, Brazil
 date: "17 December 2026"
-version: "v6 (preprint, not peer reviewed)"
+version: "v7 (preprint, not peer reviewed)"
 abstract: |
   We timed the single-grid WAVEWATCH III forecast program on an Intel Core i9-14900 with 32
   logical CPUs and an NVIDIA RTX 4090. For a 24-hour forecast on a 241 × 41 grid with 10 m/s

@@ -52,3 +52,28 @@ pode perder picos. Os 16 GB são
 uma hipótese de preço. Não testamos configurações menores.
 Use `python3 pubs/preprint/component_cost.py` e consulte os
 [registros](https://github.com/h0ffmann/ww3-gpu/tree/caefbd3/notebooks/executed).
+
+## Quanto tempo a GPU esteve ativa?
+
+Em três repetições de diagnóstico por horizonte com Nsight Systems, a
+mediana da fração de tempo com atividade da GPU foi de 78,06% para 24 horas
+e 78,69% para sete dias (v). O [procedimento](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/docs/log/2026-12-17-forecast-runtime-study.md)
+conta uma vez os intervalos sobrepostos de kernels, cópias e inicialização
+de memória. Após interrupções térmicas, limitamos o diagnóstico às CPUs
+lógicas de 16 a 31. Essas frações não decompõem os tempos com 32 threads.
+Os demais intervalos incluem espera e operações de entrada e saída. A CPU
+pode trabalhar ao mesmo tempo que a GPU.
+
+Os [registros de sete dias](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/docs/log/2026-12-17-kernel-times.tsv)
+mostram 2.191 lançamentos por repetição. A mediana da soma das durações
+dos kernels foi de 22,460 s (v). A propagação espacial respondeu por 58,3%
+a 58,6% da soma. A sobreposição impede interpretar a soma como duração da
+previsão.
+
+**Previsão CUDA independente: sem medição nos dois horizontes.** Os
+[arquivos CUDA gerados](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/CUDA.md)
+a partir de Fortran e Kokkos implementam o mesmo laço de sinalização de
+contorno, `SET_IOBPA_PDLIB`. Nenhum dos dois avança a previsão estruturada.
+Um passo numérico residente manteria o estado e os cálculos na GPU entre
+saídas. A CPU ainda poderia lançar kernels e gravar arquivos. Medir a
+aceleração exige um modelo completo, saídas iguais e repetições de ponta a ponta.
