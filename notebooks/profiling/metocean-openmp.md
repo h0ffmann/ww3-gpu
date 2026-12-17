@@ -23,6 +23,20 @@ cmake -S build/mos-omp/src -B build/mos-omp/build -DSWITCH="$PWD/switches/switch
 cmake --build build/mos-omp/build -j 7 --target ww3_shel ww3_grid ww3_ounf
 ```
 
+To run OpenMP alone, generate the cases from the repository examples.
+This route needs no MPI executable or original binary outputs. It reports
+`digest_match` against the published SHA-256 values.
+
+```bash
+bin=build/mos-omp/build/bin
+python3 notebooks/profiling/write_native_case.py "$bin/ww3_grid" build/mos-omp/cases
+python3 notebooks/profiling/metocean_openmp.py "$bin" \
+  build/mos-omp/cases/quarter-degree-{24,168}h build/mos-omp/replay \
+  --published-digests > build/mos-omp/replay.tsv
+```
+
+### Optional direct byte comparison
+
 Set DAY and WEEK to the original quarter-degree benchmark roots. Each must
 contain the indicated MetOcean MPI directory with the six input files and
 the reference `out_grd.ww3`. Git stores the timings and digests. The binary
@@ -53,7 +67,7 @@ earlier runs on the same workstation. They were not timed concurrently.
 The comparison changes the switch and the source revision together.
 It cannot isolate the effect of the parallel runtime alone.
 
-The notebook cells summarize these saved rows. The original comparison,
-GPU cost projection and Fortran selection retain their historical inputs.
+The live reports show only the OpenMP fork for MetOcean. The GPU rental
+projection still uses the original Kokkos CUDA samples.
 The byte verdict covers the complete native grid file for this case only.
 WW3 regtest pending ⚠.

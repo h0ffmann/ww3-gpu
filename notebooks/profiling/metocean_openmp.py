@@ -1,5 +1,6 @@
-"""Run the isolated MetOcean OMPG build against saved MPI case directories."""
+"""Run MetOcean OpenMP on generated cases or compare against saved grids."""
 import argparse
+import csv
 import hashlib
 import os
 from pathlib import Path
@@ -49,10 +50,21 @@ def run(binary: Path, folder: Path, sensor: Path) -> tuple[float, int, float]:
     return elapsed, rss, peak
 
 
+def reference_digest(hours: int) -> str:
+    with Path(__file__).with_name("metocean-openmp.tsv").open() as stream:
+        digests = {row["mpi_sha256"] for row in csv.DictReader(stream, delimiter="\t")
+                   if int(row["hours"]) == hours}
+    if len(digests) != 1:
+        raise ValueError("Missing or inconsistent archived reference digests")
+    return digests.pop()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("bin", "day", "week", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--published-digests", action="store_true",
+                        help="Use published SHA-256 values instead of local reference files")
     args = parser.parse_args()
     if len(os.sched_getaffinity(0)) != 32:
         raise RuntimeError("Expected 32 available logical CPUs")
@@ -60,7 +72,9 @@ def main() -> None:
                   for p in Path("/sys/class/hwmon").glob("hwmon*/temp*_label")
                   if p.read_text().strip() == "Package id 0")
     args.output.mkdir(parents=True, exist_ok=False)
-    print("hours\trepeat\tthreads\twall_s\tsampled_rss_KiB\tpackage_C\tidentical\tomp_sha256\tmpi_sha256", flush=True)
+    verdict = "digest_match" if args.published_digests else "identical"
+    print("hours", "repeat", "threads", "wall_s", "sampled_rss_KiB", "package_C",
+          verdict, "omp_sha256", "mpi_sha256", sep="\t", flush=True)
     for repeat in range(1, 11):
         for hours, archive in ((24, args.day), (168, args.week)):
             if hours == 24 and repeat > 3:
@@ -80,11 +94,19 @@ def main() -> None:
                              (folder / "ww3_shel.log").read_text()):
                 raise RuntimeError("Missing OpenMP runtime configuration")
             omp = (folder / "out_grd.ww3").read_bytes()
-            mpi = (archive / "out_grd.ww3").read_bytes()
-            if not omp or not mpi:
-                raise ValueError("Empty grid")
-            print(hours, repeat, 32, f"{wall:.3f}", rss, peak, omp == mpi,
-                  hashlib.sha256(omp).hexdigest(), hashlib.sha256(mpi).hexdigest(),
+            if not omp:
+                raise ValueError("Empty OpenMP grid")
+            digest = hashlib.sha256(omp).hexdigest()
+            if args.published_digests:
+                reference = reference_digest(hours)
+                matches = digest == reference
+            else:
+                mpi = (archive / "out_grd.ww3").read_bytes()
+                if not mpi:
+                    raise ValueError("Empty reference grid")
+                reference = hashlib.sha256(mpi).hexdigest()
+                matches = omp == mpi
+            print(hours, repeat, 32, f"{wall:.3f}", rss, peak, matches, digest, reference,
                   sep="\t", flush=True)
 
 
