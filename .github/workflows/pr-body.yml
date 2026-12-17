@@ -1,8 +1,6 @@
 # pr-body — fill a pull request's description from its commits the moment it exists, so a PR
 # opened from the GitHub UI (or `gh pr create` without `just uprd`) never sits on the raw template
-# with its `<!-- fill -->` placeholders. The `branch` job runs scripts/branch_name.sh: a PR whose
-# head branch is a generic session name (`claude/`, `claude-project`) or a `goal/` name without a
-# goal id cannot be traced to its issue or Claude project thread, so it fails before review.
+# with its placeholders. The branch job checks the provider-neutral naming rule.
 name: PR body
 
 on:
