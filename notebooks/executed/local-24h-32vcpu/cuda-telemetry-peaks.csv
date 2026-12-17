@@ -1,0 +1,4 @@
+repeat,samples,sampled span (ms),GPU peak (°C),device VRAM peak (MiB),model VRAM peak (MiB),model host RSS peak (MiB),median SM clock (MHz),device power peak (W)
+1,26,5005,48,3290.0625,1576.0,309.05859375,2730.0,243.274
+2,27,5206,48,3537.875,1576.0,309.05859375,2730.0,237.646
+3,27,5206,48,3637.0,1576.0,309.05859375,2730.0,243.8

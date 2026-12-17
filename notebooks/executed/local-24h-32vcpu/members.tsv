@@ -1,0 +1,5 @@
+member	wind m/s	build	source revision	median s	runs s
+quarter-degree-24h	10.000000	NOAA Fortran	c0eacbc48ec9076bd5353be0520eacc580712446	65.151	64.302 65.573 65.151
+quarter-degree-24h	10.000000	MetOcean Fortran	92e2cf66	108.730	106.760 108.730 109.130
+quarter-degree-24h	10.000000	Kokkos OpenMP resident	cd057c92	31.180	31.290 31.180 30.370
+quarter-degree-24h	10.000000	Kokkos CUDA resident	cd057c92	5.560	5.450 5.660 5.560
