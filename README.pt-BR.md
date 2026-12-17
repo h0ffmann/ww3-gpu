@@ -157,11 +157,12 @@ Use `just bqdh7` para simular sete dias por membro.
 ## Quanto custa acrescentar uma RTX 4090?
 
 (v) A placa acrescenta R$ 12.399,90 aos R$ 5.508,74 estimados para o i9-14900
-e 16 GB de RAM nas duas configurações. Com utilização sustentada igual,
-o custo dos componentes por unidade de vazão caiu **73,9%** no cenário
-original de 24 horas com Fortran da NOAA como referência. No caso mais
-recente, a redução estimada foi de **42,0%** frente ao Kokkos na CPU, a opção
-mais rápida sem GPU. A conta exclui as demais peças, a energia e a operação.
+e 16 GB de RAM nas duas configurações. No [notebook de 24 horas](notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb)
+com vento de 10 m/s, as medianas de três rodadas foram 31,180 s no Kokkos
+OpenMP (32 threads) e 5,560 s no Kokkos CUDA híbrido. Com utilização sustentada
+igual, o **custo estimado dos componentes por unidade de vazão caiu 42,0%**
+em relação à opção mais rápida na CPU. O cálculo é
+`1 - (17908.64 / 5508.74) × (5.560 / 31.180)`. A conta exclui as demais peças, a energia e a operação.
 
 Na rodada mais recente, os picos observados da soma da memória residente
 foram 335,6 MiB (NOAA), 1.470,3 MiB (Kokkos na CPU) e 566,2 MiB no host com

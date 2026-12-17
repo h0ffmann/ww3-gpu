@@ -19,15 +19,10 @@ The successor of WW3 is also in progress. NCEP Office Note 525 [@on525] decided 
 the successor as a new model in a new repository (its Section 3.3). Its Section 3.4.4 selects a
 "dual approach": C++ is the initial development language, and Rust is tested in parallel or
 after the C++ development, as resources allow. The same section accepts Fortran "as a solver
-language only". The WAVEWATCH IV repository [@ww4] is pre-alpha: on 2026-11-11 its
-`develop` branch had 40 commits, from 2025-11-17 to 2026-10-16 (`875f49a`). Its 97 source files
-are C++ (66 `.cpp`, 31 `.h`), and no physics kernel of WW3 is in it yet.
+language only". We distinguish this future model [@ww4] from the WW3 code timed here.
 
-Thus the core kernels of the wave model stay in Fortran for some years ⚠. This is the first reason
-why the first author will continue to maintain ww3-gpu and chaceon. They make the Fortran
-kernels of WW3 run on GPUs now, without a change to their bits.
-
-This note starts from that result and asks a narrower question. Can an agent port a spectral wave
-model, and give the bits of the Fortran itself? The two ports below have no C stage, and their
-reference is the Fortran. They also use two practices that FESOM2 reports: a strictly literal
-translation, and a `file:line` with the literal value for each statement about the Fortran.
+Ikuyajolu et al. [@ikuyajolu2023] ported WW3 v6.07 wave action source
+terms to GPUs. We ask how much time a complete single-grid program saves
+when selected routines run on the GPU and the Fortran driver remains on
+the host. The second question is whether the output bytes agree with a
+specific Fortran build.

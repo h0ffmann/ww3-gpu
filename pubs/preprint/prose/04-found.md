@@ -38,7 +38,7 @@ Without a proof, the evidence of the DIA port is a set of runs. At the fork comm
 310 entries of the WW3 regression matrix select the DIA (@tbl:regtests). 125 of them were run, at
 the fork commit `6d1bcdfe`: all 100 serial entries [@matrixserial] and 25 of the 50 OpenMP
 entries [@matrixomp]. The other 25 OpenMP entries run `ww3_multi` with three grids, which the
-port refuses. No MPI or hybrid entry was run. On each of the 125 entries, the output is
+port refuses. That October experiment excluded MPI and hybrid entries. On each of the 125 entries, the output is
 byte-identical to the Fortran DIA of the same executable. Section 1 of the kernel was also swept
 over all $2^{32}$ `float32` inputs, with 0 differences [@adr0001]. Thus the tests of the model
 that the port replaces validate it on 125 of 310 entries, not on every entry that calls it. This

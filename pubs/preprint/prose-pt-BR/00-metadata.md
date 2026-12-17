@@ -12,7 +12,7 @@ author:
     orcid: 0000-0002-2019-133X
     affiliation: Orientador do primeiro autor. Universidade Federal do Rio de Janeiro, Brasil
 date: "2026-12-17"
-version: "v5 (preprint, sem revisão por pares)"
+version: "v7 (preprint, sem revisão por pares)"
 lang: pt-BR
 babel: brazilian
 abstract-title: Resumo
@@ -24,8 +24,7 @@ abstract: |
   CUDA híbrido. Com a GPU, a vazão do Kokkos foi 5,61 vezes maior. Os picos observados de
   memória residente no host foram 1.470,3 MiB no Kokkos CPU e 566,2 MiB com CUDA. Com
   utilização igual, 16 GB de RAM em ambos os cenários e um preço histórico da GPU, o capital
-  estimado em componentes por unidade de vazão caiu 42,0%. As estimativas anteriores de 12,46
-  vezes e 73,9% usaram o Fortran da NOAA e vento de 8 m/s. Para sete dias, as medianas de dez
+  estimado em componentes por unidade de vazão caiu 42,0%. Para sete dias, as medianas de dez
   rodadas foram 219,885 s no Fortran da MetOcean e 25,085 s no CUDA híbrido (8,77 vezes). As
   grades nativas diferiram, portanto não estimamos economia para saídas equivalentes em sete
   dias. No mesmo executável, os arquivos de grade do Fortran e do CUDA coincidiram. Faltam os

@@ -6,9 +6,8 @@ forma operacional para a ReNOMO, a Rede Nacional de Observação e Monitoramento
 [@renomo]. A ReNOMO começou em 2023, com a chamada CNPq/MCTI/Finep 062/2022. Mais de 100
 pesquisadores de 31 instituições brasileiras participam da rede [@renomo].
 
-O sistema precisa rodar o modelo de ondas a cada ciclo de previsão, e o tempo de execução do WW3
-limita o ciclo. O sistema também planeja forçar o modelo de ondas com mais de um modelo de vento:
-o IFS do ECMWF, o GFS do NCEP e o WeatherNext do Google ⚠. Cada modelo de vento acrescenta uma
-execução completa do WW3, e por isso um conjunto de modelos de vento multiplica o custo do ciclo.
-Um WW3 mais rápido em GPU, com os mesmos bits, torna essas execuções viáveis sem mudança na
-previsão. O ww3-gpu e o chaceon trabalham para chegar a esse WW3. O caso medido está descrito na @sec:limits.
+Cada membro de vento exige outra simulação de ondas. Isolamos um membro
+com vento uniforme. Medimos o programa de previsão de grade única,
+`ww3_shel`. Excluímos a obtenção dos ventos, o preparo da grade, a compilação,
+a conversão dos arquivos e os gráficos. As rodadas não determinam o custo
+ou a precisão do sistema operacional.

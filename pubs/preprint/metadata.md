@@ -12,7 +12,7 @@ author:
     orcid: 0000-0002-2019-133X
     affiliation: Advisor of the first author. Universidade Federal do Rio de Janeiro, Brazil
 date: "17 December 2026"
-version: "v5 (preprint, not peer reviewed)"
+version: "v7 (preprint, not peer reviewed)"
 abstract: |
   We timed the single-grid WAVEWATCH III forecast program on an Intel Core i9-14900 with 32
   logical CPUs and an NVIDIA RTX 4090. For a 24-hour forecast on a 241 × 41 grid with 10 m/s
@@ -21,8 +21,7 @@ abstract: |
   CPU throughput. Sampled job resident memory on the host peaked at 1,470.3 MiB for Kokkos CPU
   and 566.2 MiB for CUDA. With equal sustained utilization, an assumed 16 GB of host RAM in
   both configurations and a historical GPU price, modeled component capital per unit
-  throughput fell by 42.0%. The earlier 12.46× and 73.9% estimates used NOAA Fortran and 8 m/s
-  wind. For seven days, ten-run medians were 219.885 s for MetOcean Fortran and 25.085 s for
+  throughput fell by 42.0%. For seven days, ten-run medians were 219.885 s for MetOcean Fortran and 25.085 s for
   hybrid CUDA (8.77×). Their native grid outputs differed, so we infer no equivalent-output
   savings for seven days. The same executable’s Fortran and CUDA grid files matched. Full
   regression testing remains pending. These estimates exclude other components and operating

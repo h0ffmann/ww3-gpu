@@ -43,7 +43,7 @@ EOF
 }
 
 figures() {  # the files \includegraphics names, relative to pubs/preprint
-  grep -o '\\includegraphics\[[^]]*\]{[^}]*}' "$here/$name.tex" | sed 's/.*]{\(.*\)}$/\1/'
+  grep -o '\\includegraphics\[.*\]{[^}]*}' "$here/$name.tex" | sed 's/.*]{\(.*\)}$/\1/'
 }
 
 [ -f "$here/$name.tex" ] || die "missing $name.tex; run just preprint"

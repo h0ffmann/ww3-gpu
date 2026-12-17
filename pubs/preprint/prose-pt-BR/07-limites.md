@@ -16,9 +16,4 @@ CUDA foi de 12,12 (v).
 Faltam medir a aceleração na previsão operacional e a contribuição de cada
 otimização ⚠ [@fullmodeltiming].
 
-A saída de grade e o arquivo NetCDF foram idênticos byte a byte à saída Fortran
-do mesmo executável em todas as repetições com CUDA (v). A matriz estrita de
-testes de regressão está pendente na revisão usada para medir os tempos ⚠
-[@fullmodeltiming]. O chaceon ainda não tem execução medida em GPU. Sua
-referência é a linha MetOcean do WW3, enquanto o caminho Fortran do ww3-gpu
-vem da NOAA-EMC. A comparação dos dois portes associa as rotinas pelo nome.
+A experiência de previsão a seguir usa outra grade e outra configuração paralela.

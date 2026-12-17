@@ -1,0 +1,11 @@
+id	agent	model	turns	sha256	view
+383	Claude Code	claude-opus-5-5	4	881475e7da60ce02a53b084a4899d590b69a49c93e2b104e57415ef2870cfef1	https://aixiv.online/trace/383/view
+537	Claude Code	claude-opus-5-5	182	cb0250af0eb54bbacc20d8b3335801cfba7bb3340104d5eb7aa7c0c8a30e1ce5	https://aixiv.online/trace/537/view
+538	Claude Code	claude-opus-5-5	21	d58cf1065b94471b8fdbcb945bc0c20a9974f16d36a34a0e254a31d277e36ade	https://aixiv.online/trace/538/view
+539	Claude Code	claude-opus-5-5	18	236e3ddcb0b24afb8ef28f4cf8c2b111f8d3f4e1f78987d3a9831f0774317fe0	https://aixiv.online/trace/539/view
+540	Codex	gpt-6.2-sol	162	1dd0a72c7c5f7e7d0d8cfc9e0ab2373ead1091766f080150288f5678daec1b1e	https://aixiv.online/trace/540/view
+541	Codex	gpt-6.2-sol	13	f2b6ba5a8c19ea080bc562a840bf1ae748c4b716166f79f250dbe2e023568c81	https://aixiv.online/trace/541/view
+542	Qwen Code	qwen3.8-flash	5	a8716a9b8305a3a35411514866c2928c261bace7ed3891ff84b60b28fad3b14e	https://aixiv.online/trace/542/view
+543	Qwen Code	qwen4-max	2	39bfd51ae7fc47001bbf9e99e0fbb9d860cee7d878f12f25df5575545b592832	https://aixiv.online/trace/543/view
+544	Qwen Code	qwen4-max	5	3e8283ac12775e9e9f13a6b77724fcddb9fe341d24299e5aeb20f47365950264	https://aixiv.online/trace/544/view
+561	Claude Code	claude-opus-5-5	4	b362ef3192c0aec51f0e3e00e362672ae5098a844fdbbd87615faaded4b06b72	https://aixiv.online/trace/561/view

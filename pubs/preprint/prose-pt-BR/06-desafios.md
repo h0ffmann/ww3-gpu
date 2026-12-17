@@ -16,9 +16,10 @@ contagens de `just ww3-gpu-matrix-list`. A contagem de todas as entradas é o n�
 o `matrix.base` escreve, e uma seção de máquina consegue desligar algumas dessas linhas.
 {#tbl:regtests}
 
-Uma execução das 310 entradas `NL1` leva dias. O conjunto selecionado leva de uma a três horas
-numa estação de trabalho (Intel i9-14900, 32 threads de hardware); esse tempo é uma estimativa, e
-não uma medida ⚠. Por isso, uma execução da matriz completa não consegue acompanhar cada commit. O
-ww3-gpu roda o conjunto selecionado como proteção e adia a matriz completa para uma fase de
-validação. Até essa fase, um argumento estático sustenta a paridade de bits: o GIMPLE em `-O3` ou
-a desmontagem dos dois compiladores.
+O registro de dezembro [@noaarecord, seção 5] relata zero diferenças em
+três seleções (v). O OpenMP com uma thread cobriu 104 entradas e quatro
+verificações do controlador (2.317 comparações, `a63f08e` com mudanças
+locais). O CUDA cobriu 41 entradas (946 comparações, `5083a44`). O CUDA
+residente cobriu sete entradas e quatro verificações (190 comparações,
+`f31d181`). As seleções se sobrepõem. Esses testes anteriores não
+certificam as revisões das previsões posteriores.

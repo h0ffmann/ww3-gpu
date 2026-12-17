@@ -1,29 +1,34 @@
 # The cost of adding an RTX 4090
 
-The original forecast compared two changes together, from NOAA Fortran to
-Kokkos and from CPU to hybrid execution. To assess the GPU purchase, we also
-compare Kokkos OpenMP and Kokkos CUDA on the same i9-14900 host. The CPU
-still runs the Fortran driver. All runs below use 32 logical CPUs and a
-241 × 41 grid. Entries are median model seconds over three runs for 24 hours
-and ten for seven days (v). Strict regression tests at these revisions remain
-pending ⚠.
+We compared Kokkos OpenMP and hybrid Kokkos CUDA on the same i9-14900
+with 32 logical CPUs. Both runs keep the Fortran driver on the CPU.
+The RTX 4090 executes the selected CUDA kernels. The forecast uses a
+241 × 41 grid and 10 m/s wind. Strict regression tests remain pending ⚠.
+
+The [24-hour run](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/notebooks/executed/local-24h-32vcpu/summary.tsv)
+used driver revision `159f6949`. The [seven-day run](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/notebooks/executed/local-seven-day/summary.tsv)
+used `9c28e92f`. NOAA used 32 OpenMP threads (`c0eacbc4`), MetOcean used
+32 MPI ranks (`92e2cf66`) and Kokkos used 32 host threads (`cd057c92`).
+Only MetOcean and CUDA ran for seven days. NOAA was faster than MetOcean
+at 24 hours. The seven-day ratio therefore cannot quantify a change in
+speedup relative to NOAA. MetOcean grid bytes differed at both horizons.
 
 | Horizon and wind | NOAA | MetOcean | Kokkos CPU | Kokkos CUDA |
 |---|---:|---:|---:|---:|
-| 24 h, 8 m/s | 75.020 | 136.990 | 42.630 | 6.020 |
 | 24 h, 10 m/s | 65.151 | 108.730 | 31.180 | 5.560 |
 | 168 h, 10 m/s | n/a | 219.885 | n/a | 25.085 |
 
-The [first case](https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
-gave 12.46× against NOAA. In the [later runs](https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/speedups.ipynb)
-the 24-hour ratios were 11.72× against NOAA and 5.61× against Kokkos CPU.
-Their native grids matched CUDA. The seven-day ratio of 8.77× uses
+Table: Median wall time in seconds for three 24-hour runs and ten seven-day runs per runtime (v). {#tbl:forecast}
+
+In the [24-hour notebook](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb), hybrid CUDA ran 5.61× as fast as
+Kokkos OpenMP (31.180/5.560) and 11.72× as fast as NOAA Fortran
+(65.151/5.560). Their native grids matched CUDA. The seven-day ratio of 8.77× uses
 MetOcean, whose native grid differed. It cannot establish equivalent-output
 savings. The same executable's Fortran and CUDA grids agreed (v).
 
 ## Capital and memory
 
-The [price snapshot](https://github.com/h0ffmann/ww3-gpu/blob/main/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv)
+The [price snapshot](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv)
 combines December 2026 CPU and 16 GB RAM offers (R$2,999.99 and R$2,508.75)
 with a May 2025 GPU offer (R$12,399.90). The modeled subtotal rises from
 R$5,508.74 to R$17,908.64. These prices were observed on different dates.
@@ -31,18 +36,42 @@ R$5,508.74 to R$17,908.64. These prices were observed on different dates.
 For equal utilization and repeated serial forecasts, capital per unit
 throughput is proportional to component price times median runtime.
 The estimated reduction is $1-(17908.64/5508.74)(t_{GPU}/t_{CPU})$.
-It is 73.9% for the original NOAA comparison, 72.3% for the later NOAA
-comparison and 42.0% for the later Kokkos CPU comparison (v).
+For the 24-hour notebook at 10 m/s, the estimate is 42.0% against Kokkos
+OpenMP, the fastest CPU runtime, and 72.3% against NOAA Fortran (v).
 A fixed four-cycle schedule may leave capacity idle. No reduction in bills
 or payback period follows. Other parts, power, cooling and operations are excluded.
 
-Sampled peak summed job resident memory in the later 24-hour runs was
+Sampled peak summed job resident memory in the 24-hour runs was
 335.6 MiB for NOAA, 4,725.9 for MetOcean (one timed repeat sampled),
 1,470.3 for Kokkos CPU and 566.2 for CUDA on the host. Seven-day peaks
 were 4,727.9 and 563.3 MiB for MetOcean and CUDA. Model GPU memory peaked
-at 1,576 MiB in both later cases. Sums can count shared pages twice and
-sampling can miss peaks. The original run lacks these measurements.
+at 1,576 MiB in both forecasts. Sums can count shared pages twice and
+sampling can miss peaks.
 The common 16 GB allowance is a pricing assumption. Smaller memory
 configurations were not benchmarked. Recompute with
 `python3 pubs/preprint/component_cost.py` and see the
-[measurement records](https://github.com/h0ffmann/ww3-gpu/tree/main/notebooks/executed).
+[measurement records](https://github.com/h0ffmann/ww3-gpu/tree/caefbd3/notebooks/executed).
+
+## How much of the forecast ran on the GPU?
+
+In three separate Nsight Systems replays per horizon, the median fraction
+of elapsed time with GPU activity was 78.06% for 24 hours and 78.69% for
+seven days (v). The [profiling procedure](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/docs/log/2026-12-17-forecast-runtime-study.md)
+counts overlapping kernels, transfers and memory sets once. Thermal stops
+led us to restrict these diagnostics to logical CPUs 16 through 31.
+They cannot partition the 32-thread headline times. The remaining intervals
+include waits and I/O. CPU work can overlap GPU activity.
+
+The seven-day [kernel traces](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/docs/log/2026-12-17-kernel-times.tsv)
+recorded 2,191 launches per replay. The median sum of kernel durations
+was 22.460 s (v). Spatial propagation accounted for 58.3% to 58.6% of that
+sum. Overlap prevents interpreting the sum as elapsed forecast time.
+
+**Standalone CUDA forecast: unmeasured at both horizons.** The [generated
+CUDA sources](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/CUDA.md)
+from Fortran and Kokkos implement the same boundary flag loop,
+`SET_IOBPA_PDLIB`. Neither advances the structured forecast. A fully
+resident numerical step would keep all evolving state and computations
+on the device between outputs. The host could still launch kernels and
+write files. A forecast speedup requires a complete solver, matching
+outputs and repeated end-to-end timings.
