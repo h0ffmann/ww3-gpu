@@ -218,3 +218,83 @@ per seven-day run contained `IOBPA` in their name. The report separately
 compares every saved CUDA grid and each profiled grid to the same-executable
 Fortran grid. NOAA matched at both horizons. MetOcean differed in size at
 both horizons. File inequality alone does not identify a physics difference.
+
+## Native forecast replay
+
+(v) On 17 December 2026 the complete structured `ww3_shel` case ran on an
+Intel Core i9-14900 with 32 logical CPUs and an RTX 4090. The SHRD build had
+32 host CPUs available. This does not imply 32 active OpenMP workers.
+The [individual runs](notebooks/profiling/native-rtx4090.tsv) include the
+whole process, from startup through grid output. Regtest pending ⚠.
+
+| Horizon | Runs | Median | Previous Kokkos median | Peak RSS | Peak device use | CPU / GPU peak |
+|---|---:|---:|---:|---:|---:|---:|
+| 24 h | 3 | 5.660 s | [5.560 s](notebooks/executed/local-24h-32vcpu/summary.tsv) | 332936 KiB | 3999 MiB | 73 / 51 °C |
+| 7 d | 10 | 26.355 s | [25.085 s](notebooks/executed/local-seven-day/summary.tsv) | 332648 KiB | 4933 MiB | 76 / 53 °C |
+
+Both medians were higher than the archived times. These runs were separate
+from the original comparison. GNU time measured wall time and peak process
+resident memory. The sampler waited 350 ms between polls of the CPU package
+and NVIDIA device. The device total includes other processes. Short peaks can
+fall between samples. The replay stops at 90 °C CPU or 78 °C GPU.
+
+### What ran
+
+At WW3 `cd057c92bee0775f176203b4edec5b35be400f58`, see
+`model/src/ww3_shel.F90:2012` and `model/src/w3wavemd.F90:1263,1895,2107,2324,2466,2763`.
+Fortran drives the time loop and updates wind. The opt-in build calls
+[spatial propagation, scatter and spectral propagation](kokkos/cuda/generated/K_prop3.cu),
+[source terms](kokkos/cuda/generated/K_srce.cu) and
+[output fields](kokkos/cuda/generated/K_outg.cu) directly on the CUDA stream.
+These files adapt the existing Kokkos loops and share their device arithmetic.
+Compile them through their C++ bridges. The boundary-loop generator does
+not generate these bridges. Source terms use the Kokkos CUDA team layout and
+allocate scratch per sea point, so larger grids can require more memory.
+
+(v) Separate Nsight Systems runs recorded 315 of 319 launches at 24 h and
+2187 of 2191 at 7 d in these five kernels. Counts do not measure GPU time.
+The spectrum counter reported one upload and zero downloads in each run.
+Across all arrays Nsight recorded 260370004 bytes to the device and 69385528
+back at 24 h, then 1398575956 and 477421624 at 7 d. The spectrum stays resident.
+The solver still depends on Fortran and Kokkos.
+
+### Write the case and reproduce the comparison
+
+Use the pinned CUDA shell on Linux with Nsight Systems, GNU time and the
+CPU package sensor available. The measured build reused the archived WW3
+objects and relinked the three changed bridges with contraction disabled.
+The following commands describe a clean build ⚠.
+
+```bash
+nix develop ./picasso/labs/pratico#cuda
+b="$PWD/kokkos/build/native-cuda"
+cmake -S kokkos --preset cuda-release -B "$b" -DWW_NATIVE_CUDA_LAUNCHES=ON -DWW_KOKKOS_BUILD_TESTS=OFF
+cmake --build "$b" --parallel 2
+cmake --install "$b" --prefix "$b/install"
+WW3GPU_KOKKOS_PREFIX="$b/install" WW3GPU_SWITCH=switch_lab_shrd bash scripts/ww3-gpu.sh --ww3-gpu smoke --gpu --kokkos resident --build-only
+bin="$PWD/build/ww3-gpu-cuda/ww3/bin"
+python3 notebooks/profiling/write_native_case.py "$bin/ww3_grid" build/native-cases
+python3 notebooks/profiling/native_forecast.py "$bin/ww3_shel" \
+  build/native-cases/quarter-degree-{24,168}h build/native-results > native.tsv
+```
+
+(v) The writer creates a 241 × 41 spherical grid at 0.25° with a masked
+western column, 250 m depth and uniform 10 m/s wind at 270°. Both cases
+start on 1 January 2020 at 00 UTC. The writer runs `ww3_grid` before the
+forecast. All six regenerated solver inputs matched the archives byte for
+byte. Each run keeps its own inputs, logs, telemetry and full `out_grd.ww3`.
+Fresh cases check SHA-256 against the published rows.
+
+For direct comparison set DAY and WEEK to the original benchmark directories
+containing the gpu and, for DAY, cpu subdirectories. Use the same results
+directory to audit without launching any solver.
+
+```bash
+python3 notebooks/profiling/native_forecast.py "$bin/ww3_shel" "$DAY" "$WEEK" build/native-results --read-only
+```
+
+(v) Every timed and profiled grid matched the archived Fortran path, NOAA
+and Kokkos CUDA byte for byte. The 24 h grids also matched Kokkos OpenMP.
+MetOcean files were longer at both horizons. File length alone cannot
+identify which fields or metadata differ. This comparison covers the grid
+file only. No standalone CUDA forecast or WW3 regtest result follows from it.

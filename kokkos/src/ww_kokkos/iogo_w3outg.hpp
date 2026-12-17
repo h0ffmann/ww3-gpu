@@ -41,6 +41,9 @@ extern "C" __m128 _ZGVbN4v_sinf(__m128);
 extern "C" __m128 _ZGVbN4v_cosf(__m128);
 #endif
 
+#if defined(WW_NATIVE_CUDA_PROP)
+#include <stdexcept>
+#endif
 namespace ww::iogo {
 
 namespace w3outg_detail {
@@ -975,6 +978,10 @@ KOKKOS_INLINE_FUNCTION void w3outg_part_fused(const OutgPartPtrs& p, const W3Out
 }
 
 }  // namespace w3outg_detail
+#if defined(WW_NATIVE_CUDA_PROP)
+#include "../../cuda/generated/K_outg.cu"
+#endif
+
 
 /// Sections 2-4 of W3OUTG for JSEA = jsea (1-based), in the Fortran's order. The Fortran runs
 /// each section as a loop over JSEA; a point reads only its own data, and every sum over ITH and IK
@@ -1075,6 +1082,15 @@ void w3outg(const ExecSpace& exec, const W3OutgScalars& s, const W3OutgFlags& f,
   using CorePolicy = Kokkos::RangePolicy<ExecSpace, Kokkos::LaunchBounds<128, 6>>;
   using OptPolicy = Kokkos::RangePolicy<ExecSpace, Kokkos::LaunchBounds<128, 4>>;
   if (!l.ste && !has_opt) {
+#if defined(WW_NATIVE_CUDA_PROP)
+    if constexpr (std::is_same_v<ExecSpace, Kokkos::Cuda>) {
+      if (nsealm > 0) {
+        native_outg<<<(nsealm + 127) / 128, 128, 0, exec.cuda_stream()>>>(p, s, nsealm);
+        if (auto err = cudaGetLastError(); err != cudaSuccess)
+          throw std::runtime_error(cudaGetErrorString(err));
+      }
+    } else
+#endif
     Kokkos::parallel_for(
         "ww::iogo::w3outg_core", CorePolicy(exec, 0, nsealm),
         KOKKOS_LAMBDA(const int j) {

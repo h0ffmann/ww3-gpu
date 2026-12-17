@@ -140,6 +140,10 @@ struct Cols {
   }
 };
 
+#if defined(WW_NATIVE_CUDA_PROP)
+#include "../../cuda/generated/K_prop3.cu"
+#endif
+
 enum Routine { XYP3, KTP3, NROUTINES };
 const char* const kName[NROUTINES] = {"W3XYP3", "W3KTP3"};
 const char* const kItem[NROUTINES] = {"spectra", "point calls"};
@@ -617,6 +621,24 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
     const int m = static_cast<int>(std::min(chunk, nlist - n0));
     const int k0 = static_cast<int>(n0);
     ww::timers::Region t_k("xyp3.kernel", fence);
+#if defined(WW_NATIVE_CUDA_PROP)
+    if constexpr (std::is_same_v<E, Kokkos::Cuda>) {
+      if (a.dva && a.naproc == 0 && team_default) {
+        native_prop::xyp3<<<m, kXyp3DeviceTeam, 0, e.cuda_stream()>>>(
+            p, g, s, k0, lst, wr0, nwr, wi0, nwi, nf, insea, qoff, col, dtg, msta);
+        if (auto err = cudaGetLastError(); err != cudaSuccess)
+          return fail(WW_KOKKOS_ERR_KERNEL, cudaGetErrorString(err));
+        native_prop::scatter<<<(insea + 127) / 128, 128, 0, e.cuda_stream()>>>(
+            g, k0, m, lst, wr0, nwr, insea, qoff, col, msta);
+        g_team_launches.fetch_add(1, std::memory_order_relaxed);
+        if (auto err = cudaGetLastError(); err != cudaSuccess)
+          return fail(WW_KOKKOS_ERR_KERNEL, cudaGetErrorString(err));
+        t_k.stop();
+        ++launches;
+        continue;
+      }
+    }
+#endif
     if (team != kXyp3PerItem) {
       // One team per component: W3GATH's two loops and W3XYP3's split over the team's threads.
       // Each league item owns one independent spectral component. Static league scheduling avoids
@@ -780,6 +802,20 @@ int ktp3_batch(const E& e, bool fence, const Ktp3Args& a) {
     const int m = static_cast<int>(std::min<long long>(chunk, npts - n0));
     const int k0 = static_cast<int>(n0);
     ww::timers::Region t_k("ktp3.kernel", fence);
+#if defined(WW_NATIVE_CUDA_PROP)
+    if constexpr (std::is_same_v<E, Kokkos::Cuda>) {
+      if (a.dva) {
+        native_prop::ktp3<<<(m + 127) / 128, 128, 0, e.cuda_stream()>>>(
+            p, g, k0, m, jsd, isd, psd, w0, nw, vad, nspec, cgd, wnd, nk2, ntimes,
+            itstep, facth, fack, cthd, ckd);
+        if (auto err = cudaGetLastError(); err != cudaSuccess)
+          return fail(WW_KOKKOS_ERR_KERNEL, cudaGetErrorString(err));
+        t_k.stop();
+        ++launches;
+        continue;
+      }
+    }
+#endif
     Kokkos::parallel_for(
         "ww_ktp3_batch", KtpPolicy(e, 0, m),
         KOKKOS_LAMBDA(const int i) {
