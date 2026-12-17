@@ -27,6 +27,10 @@ o fator de 8,77 usa a MetOcean, cuja saída diferiu. Não se pode inferir
 economia para resultados iguais. Fortran e CUDA no mesmo executável
 produziram grades idênticas (v).
 
+![Tempo de execução em 24 horas. Os círculos mostram as três repetições e os losangos mostram as medianas.](figures/24h-wall-time.pdf){#fig:daywall width=73%}
+
+![Previsão de sete dias. Cada traço fino representa uma das dez repetições. A linha preta mostra a média aritmética. A tabela usa medianas.](figures/seven-day-timing.pdf){#fig:weektiming width=100%}
+
 ## Capital e memória
 
 Os [preços](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv)
@@ -70,10 +74,19 @@ dos kernels foi de 22,460 s (v). A propagação espacial respondeu por 58,3%
 a 58,6% da soma. A sobreposição impede interpretar a soma como duração da
 previsão.
 
-**Previsão CUDA independente: sem medição nos dois horizontes.** Os
-[arquivos CUDA gerados](https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/CUDA.md)
-a partir de Fortran e Kokkos implementam o mesmo laço de sinalização de
-contorno, `SET_IOBPA_PDLIB`. Nenhum dos dois avança a previsão estruturada.
-Um passo numérico residente manteria o estado e os cálculos na GPU entre
-saídas. A CPU ainda poderia lançar kernels e gravar arquivos. Medir a
-aceleração exige um modelo completo, saídas iguais e repetições de ponta a ponta.
+## Medição do kernel CUDA puro
+
+(v) Medimos `SET_IOBPA_PDLIB` na RTX 4090 com os dois arquivos CUDA
+gerados. O Nsight Systems registrou 1,070 µs por execução na versão
+gerada do Fortran e 1,152 µs na do Kokkos. A chamada no processador,
+com sincronização, levou 4,675 e 4,484 µs, respectivamente. Cada valor
+é a mediana de três médias de 20 chamadas após três aquecimentos.
+O [procedimento e os dados](https://github.com/h0ffmann/ww3-gpu/blob/f07af2c/CUDA.md#rtx-4090-boundary-timings)
+separam as medições do dispositivo e do processador.
+
+As duas máscaras são idênticas. Os 9.881 indicadores coincidiram byte
+a byte e todos eram zero. A máscara não exerce o ramo ativo. Nenhum
+dos seis perfis de previsão registrou esse kernel. A comparação dos
+13 arquivos de grade do Kokkos CUDA e dos seis perfis com o Fortran
+do mesmo executável confirmou igualdade byte a byte. Esses arquivos
+vieram da previsão híbrida. O CUDA puro não gerou uma previsão.

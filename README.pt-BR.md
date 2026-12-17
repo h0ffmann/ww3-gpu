@@ -140,6 +140,8 @@ medida ⚠. [Comando, revisões e tempos](docs/log/2026-12-06-quarter-degree-run
 
 (v) No primeiro membro de 24 horas, o CUDA residente levou **6,020 s** e o NOAA com 32 threads OpenMP levou **75,020 s**, uma aceleração de **12,46×**. [Hardware, entradas, tempos e comparação das saídas](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md) (em inglês).
 
+(v) **Somente o kernel CUDA puro.** Na RTX 4090, o cálculo de contorno levou 1,070 µs na versão gerada do Fortran e 1,152 µs na do Kokkos. Ambas produziram indicadores idênticos, todos iguais a zero. Nenhuma executa uma previsão. [Medianas de três execuções, dados e limites](CUDA.md#rtx-4090-boundary-timings) (em inglês).
+
 O caso maior usa cinco membros independentes de 24 horas em uma
 grade de 241 × 41 pontos a 0,25°. Cada membro usa os recursos de CPU
 disponíveis. O Fortran NOAA usa threads OpenMP, e o MetOcean 7.14 usa

@@ -165,3 +165,56 @@ for the generated code.
 For a speed-focused change, profile the existing resident forecast first. A
 measured hotspot gives the generated CUDA version a baseline for deciding
 whether integration is worth the effort.
+
+## RTX 4090 boundary timings
+
+(v) On 17 December 2026, both generated sources reproduced the checked-in
+files byte for byte at ww3-gpu `d48c0bc` and WW3 `cd057c92`. The
+[measurement driver](notebooks/profiling/boundary.cu) uses the 9,881 mask
+entries in file order with identity node IDs and stride one. Both forecast
+archives have the same mask. No entry equals 2, so this measures only the
+inactive path. It does not exercise a real PDLIB mesh. Regtest pending ⚠.
+
+| Generated source | Synchronized host call (µs) | Device kernel (µs) |
+|---|---:|---:|
+| Fortran | 4.675 | 1.070 |
+| Kokkos | 4.484 | 1.152 |
+
+Each value is the median of three process means, each with three warmups
+and 20 measured calls. The host clock includes stream synchronization.
+Nsight Systems measures the kernel in separate runs. Allocation and copies
+fall outside both intervals. Nsight Compute denied counter access
+(`ERR_NVGPUCTRPERM`) for both basic and LaunchStats. Do not infer a speedup
+from these short samples. [Raw measurements and checksums](notebooks/profiling/rtx4090.txt).
+
+Set `DAY` and `WEEK` to the original quarter-degree run directories and
+`TRACES` to the directory containing the six exported Nsight Systems
+`wall-{24h,7d}-{1,2,3}` folders. Each holds `trace.sqlite` and
+`out_grd.ww3`. These large local archives are needed for the historical
+comparison. Run from the repository root in the CUDA shell with NVIDIA
+Nsight Systems and Compute on PATH. Use a fresh output directory.
+
+```bash
+set -eu
+root=$PWD
+raw=$(mktemp -d)
+day="$DAY/gpu/ww3-gpu-quarter-degree-24h-cuda/kokkos/mask.inp"
+week="$WEEK/gpu/ww3-gpu-quarter-degree-168h-cuda/kokkos/mask.inp"
+cmp "$day" "$week"
+for x in F K; do
+  nvcc -std=c++17 -arch=sm_89 --fmad=false notebooks/profiling/boundary.cu \
+    "kokkos/cuda/generated/${x}_set_iobpa_pdlib.cu" -o "$raw/run$x"
+  "$raw/run$x" "$day" "$raw/$x-24h.bin"
+  "$raw/run$x" "$week" "$raw/$x-7d.bin"
+done
+(cd "$raw" && bash "$root/notebooks/profiling/profile-boundary.sh" "$day" F K)
+python3 notebooks/profiling/report.py "$raw" "$TRACES" "$DAY" "$WEEK"
+```
+
+(v) The two generated outputs matched byte for byte on both masks. These
+bytes are flags. Neither kernel writes a forecast. Across the archived
+Kokkos CUDA traces, zero of 319 launches per 24-hour run and zero of 2,191
+per seven-day run contained `IOBPA` in their name. The report separately
+compares every saved CUDA grid and each profiled grid to the same-executable
+Fortran grid. NOAA matched at both horizons. MetOcean differed in size at
+both horizons. File inequality alone does not identify a physics difference.

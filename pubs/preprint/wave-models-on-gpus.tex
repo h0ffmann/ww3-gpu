@@ -135,7 +135,7 @@ forecasting, GPU porting, coding agents},
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \fancyfoot[L]{\footnotesize\color{gray}Wave models on
-GPUs \textperiodcentered{} v7 (preprint, not peer reviewed)}
+GPUs \textperiodcentered{} v8 (preprint, not peer reviewed)}
 \fancyfoot[R]{\footnotesize\color{gray}rev.~\revision{} \textperiodcentered{} \thepage}
 
 \begin{document}
@@ -159,7 +159,7 @@ D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}
 {\small\itshape Advisor of the first author. Universidade Federal do Rio
 de Janeiro, Brazil}\par\vspace{4pt}
 \vspace{6pt}
-{\small 17 December 2026 \textperiodcentered{} v7 (preprint, not peer
+{\small 17 December 2026 \textperiodcentered{} v8 (preprint, not peer
 reviewed) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
@@ -685,6 +685,21 @@ matched CUDA. The seven-day ratio of 8.77× uses MetOcean, whose native
 grid differed. It cannot establish equivalent-output savings. The same
 executable's Fortran and CUDA grids agreed (v).
 
+\begin{figure}
+\centering
+\includegraphics[width=0.73\linewidth,height=\textheight,keepaspectratio,alt={Wall time for a 24-hour forecast. Circles show three repeats per runtime. Diamonds mark medians.}]{figures/24h-wall-time.pdf}
+\caption{Wall time for a 24-hour forecast. Circles show three repeats
+per runtime. Diamonds mark medians.}\label{fig:daywall}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Seven-day forecasts. Thin strokes show ten repeats per runtime. The thick line shows the arithmetic mean. The timing table reports medians.}]{figures/seven-day-timing.pdf}
+\caption{Seven-day forecasts. Thin strokes show ten repeats per runtime.
+The thick line shows the arithmetic mean. The timing table reports
+medians.}\label{fig:weektiming}
+\end{figure}
+
 \subsection{Capital and memory}\label{capital-and-memory}
 
 The
@@ -735,14 +750,32 @@ durations was 22.460 s (v). Spatial propagation accounted for 58.3\% to
 58.6\% of that sum. Overlap prevents interpreting the sum as elapsed
 forecast time.
 
-\textbf{Standalone CUDA forecast: unmeasured at both horizons.} The
-\href{https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/CUDA.md}{generated
-CUDA sources} from Fortran and Kokkos implement the same boundary flag
-loop, \texttt{SET\_IOBPA\_PDLIB}. Neither advances the structured
-forecast. A fully resident numerical step would keep all evolving state
-and computations on the device between outputs. The host could still
-launch kernels and write files. A forecast speedup requires a complete
-solver, matching outputs and repeated end-to-end timings.
+\subsection{Pure CUDA kernel
+measurements}\label{pure-cuda-kernel-measurements}
+
+\begin{enumerate}
+\def\labelenumi{(\alph{enumi})}
+\setcounter{enumi}{21}
+\tightlist
+\item
+  We timed the generated \texttt{SET\_IOBPA\_PDLIB} boundary loop on the
+  RTX 4090. Nsight Systems measured \textbf{1.070 µs} per launch for the
+  Fortran-derived source and \textbf{1.152 µs} for the Kokkos-derived
+  source. Separate synchronized host calls took 4.675 and 4.484 µs,
+  respectively. Each value is the median of three process means, each
+  over 20 calls after three warmups. The
+  \href{https://github.com/h0ffmann/ww3-gpu/blob/f07af2c/CUDA.md\#rtx-4090-boundary-timings}{driver
+  and measurements} exclude allocation and copies. Nsight Compute
+  counters were unavailable.
+\end{enumerate}
+
+Both archives use the same mask. The two generated kernels returned
+identical bytes for all 9,881 flags. Every flag was zero, so this input
+leaves the active branch untested. None of the six forecast profiles
+recorded this kernel. A separate byte comparison matched all 13 archived
+Kokkos CUDA grids and six profiled grids to the corresponding Fortran
+output from the same executable. These are hybrid forecast results.
+Neither generated source produced a standalone forecast.
 
 \section{Next steps}\label{sec:next}
 
@@ -792,8 +825,8 @@ benchmark and replay records. A maintenance PR can contain a rollback.
 For example, PR 207 includes \texttt{eef5620}, which reverted a
 dependency. No merged title identified a dedicated revert.
 
-\subsection{Public traces and local
-records}\label{public-traces-and-local-records}
+\subsection{Public traces and local records at version
+7}\label{public-traces-and-local-records-at-version-7}
 
 \begin{longtable}[]{@{}lrrr@{}}
 \caption{\label{tbl:agents}The
@@ -833,6 +866,13 @@ before the next user message. One prompt in the fourth had a
 \texttt{glm-5.4} response. These local observations ⚠ do not establish
 code authorship. We excluded the mixed sessions from the table and the
 public archive.
+
+By version 8 the
+\href{https://aixiv.online/abs/2611.01104\#process}{public index}
+contained 43 records (v). The ten in the earlier snapshot were joined by
+eight Claude Web exports, 21 Codex excerpts and four OpenCode excerpts,
+including three from DeepSeek V4.1 Flash. The excerpts omit private
+material and unrelated projects.
 
 The local inventory counts project session files with user and assistant
 activity, including subagents, plus one OpenCode export. We excluded

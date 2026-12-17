@@ -1,0 +1,44 @@
+source,repeat,host_us_per_call,device_us_per_kernel
+F,1,4.6748,1.064
+F,2,4.69385,1.15525
+F,3,4.50075,1.0704500000000001
+F,median,4.6748,1.0704500000000001
+K,1,4.5945,1.1504
+K,2,4.4399,1.152
+K,3,4.48445,1.152
+K,median,4.48445,1.152
+24h F/K identical, nonzero flags 0 SHA256 9691d4b966b592df081e515054d64374433f3b28fae4219f8b67473b115894ee
+24h 1 launches 319 IOBPA 0
+24h 2 launches 319 IOBPA 0
+24h 3 launches 319 IOBPA 0
+24h mask SHA256 7c73a35b99bdb07e6acf94cf2143fb5e2163156fec2422f05d3cfe8b56b77825
+24h Fortran SHA256 b5e943b69f2bbb8644f3dcccc32fc7be7d02f33cd69213e5623e230430f38fb1
+24h profile 1 identical
+24h profile 2 identical
+24h profile 3 identical
+24h ww3-noaa-quarter-degree-24h 9399506 identical
+24h ww3-quarter-degree-24h 9404506 different
+24h kokkos 9399506 identical
+24h kokkos-2 9399506 identical
+24h kokkos-3 9399506 identical
+7d F/K identical, nonzero flags 0 SHA256 9691d4b966b592df081e515054d64374433f3b28fae4219f8b67473b115894ee
+7d 1 launches 2191 IOBPA 0
+7d 2 launches 2191 IOBPA 0
+7d 3 launches 2191 IOBPA 0
+7d mask SHA256 7c73a35b99bdb07e6acf94cf2143fb5e2163156fec2422f05d3cfe8b56b77825
+7d Fortran SHA256 26d51ac278a69806bcb2b6c640e34cdc4def6b0067d979ea87160c8c735c9979
+7d profile 1 identical
+7d profile 2 identical
+7d profile 3 identical
+7d ww3-noaa-quarter-degree-168h 63540050 identical
+7d ww3-quarter-degree-168h 63573850 different
+7d kokkos 63540050 identical
+7d kokkos-2 63540050 identical
+7d kokkos-3 63540050 identical
+7d kokkos-4 63540050 identical
+7d kokkos-5 63540050 identical
+7d kokkos-6 63540050 identical
+7d kokkos-7 63540050 identical
+7d kokkos-8 63540050 identical
+7d kokkos-9 63540050 identical
+7d kokkos-10 63540050 identical
