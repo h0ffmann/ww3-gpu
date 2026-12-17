@@ -40,6 +40,8 @@ class Forecast7Config:
 class ProjectionConfig:
     month: str = "2026-12"
     fortran_brl_per_hour: float | None = None
+    extra_vcpu_brl_per_hour: float | None = None
+    included_vcpus: int = 0
     usd_brl: float = 5.7691
     kabum_current_rtx_4090_brl: float | None = None
     wall_power_active_w: float | None = None
@@ -150,8 +152,8 @@ def show_allocation(run: RunFiles, analysis: SevenDayAnalysis | None) -> dict[st
         "affinity vCPUs": [len(cpu_ids) or None] * 2,
         "physical cores in affinity": [host.get("allocated_physical_cores")] * 2,
         "CPU affinity IDs": [", ".join(map(str, cpu_ids)) or "unrecorded"] * 2,
-        "Fortran allocated vCPU-s": [
-            selected["arithmetic mean (s)"][0] * len(cpu_ids) if cpu_ids else None, None,
+        "Allocated vCPU-s": [
+            duration * workers if workers else None for duration in selected["arithmetic mean (s)"]
         ],
     })
     display(allocation)
@@ -264,6 +266,15 @@ def analyse_memory(run: RunFiles, analysis: SevenDayAnalysis | None, worker_labe
 def project_operation(run: RunFiles, analysis: SevenDayAnalysis | None, config: ProjectionConfig) -> None:
     report = run.output_dir
     selected = analysis.table if analysis is not None else None
+    host_path = run.run_dir / HOST if run.run_dir else None
+    workers = json.loads(host_path.read_text()).get("model_workers") if host_path and host_path.is_file() else None
+    project_costs(selected, report, config, workers)
+
+
+def project_costs(
+    selected: pl.DataFrame | None, report: Path, config: ProjectionConfig, workers: int | None,
+) -> None:
+    """Price an allocation, independent of sampled CPU utilization."""
     year, month = map(int, config.month.split("-"))
     days_month = monthrange(year, month)[1]
     days_year = 365 + isleap(year)
@@ -299,13 +310,39 @@ def project_operation(run: RunFiles, analysis: SevenDayAnalysis | None, config: 
         gpu_seconds = seconds[1]
         increment = pl.col("billing increment (s)")
         billed_minutes = (gpu_seconds / increment).ceil() * increment / 60
-        quotes = quotes.with_columns(
-            (pl.col(f"BRL/minute {bound}") * billed_minutes * CYCLES_PER_DAY * days).alias(f"BRL/{period} {bound}")
-            for period, days in (("month", days_month), ("year", days_year))
-            for bound in ("low", "high")
-        )
-        display(quotes[["provider", "BRL/month low", "BRL/month high", "BRL/year low", "BRL/year high"]])
-        quotes.write_csv(report / "gpu-rental-projection-brl.csv")
+        rate = config.extra_vcpu_brl_per_hour
+        if rate is not None and (not isfinite(rate) or rate < 0):
+            raise ValueError("The extra vCPU rate must be finite and nonnegative.")
+        if config.included_vcpus < 0 or (workers is not None and workers <= 0):
+            raise ValueError("Invalid CPU allocation.")
+        rows = []
+        for reservation in (False, True):
+            hours = pl.lit(24.0) if reservation else billed_minutes * CYCLES_PER_DAY / 60
+            extra = max(0, workers - config.included_vcpus) if workers else None
+            cpu = hours * extra * rate if extra and rate is not None else (
+                pl.lit(0.0) if extra == 0 else pl.lit(None, dtype=pl.Float64)
+            )
+            rows.append(quotes.with_columns(
+                pl.lit("24/7" if reservation else "per launch").alias("reservation"),
+                pl.lit(workers).alias("host vCPUs"),
+                pl.lit(config.included_vcpus).alias("assumed bundled vCPUs"),
+                pl.lit(rate).alias("BRL/extra vCPU-h"),
+                (hours * days_month).alias("host hours/month"),
+                (hours * days_month * workers).alias("allocated vCPU-h/month"),
+                *((cpu * days).alias(f"extra CPU BRL/{period}")
+                  for period, days in (("month", days_month), ("year", days_year))),
+                *(((pl.col(f"BRL/minute {bound}") * 60 * hours + surcharge) * days)
+                  .alias(f"{kind} BRL/{period} {bound}")
+                  for kind, surcharge in (("base", pl.lit(0.0)), ("combined", cpu))
+                  for period, days in (("month", days_month), ("year", days_year))
+                  for bound in ("low", "high")),
+            ))
+        projections = pl.concat(rows)
+        print("Base quote plus host CPU allocation. Null means an allocation or price is missing.")
+        display(projections.select("provider", "reservation", "host vCPUs", "allocated vCPU-h/month",
+                                   "base BRL/month low", "extra CPU BRL/month"))
+        display(projections.select("provider", "reservation", "^combined.*$"))
+        projections.write_csv(report / "gpu-rental-projection-brl.csv")
 
         if config.fortran_brl_per_hour is not None:
             if not isfinite(config.fortran_brl_per_hour) or config.fortran_brl_per_hour < 0:
