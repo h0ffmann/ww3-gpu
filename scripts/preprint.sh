@@ -35,7 +35,7 @@ printf '%s+%s' "$(git -C "$here" rev-parse --short HEAD)" "$(git -C "$here" rev-
   > "$build/.current-revision"
 
 one() {  # out prose-dir: the edition's .tex and .pdf; prose-pt-BR/00-metadata.md overrides metadata.md
-  pandoc --from markdown+fancy_lists+raw_tex -F pandoc-crossref --citeproc \
+  pandoc --from markdown+fancy_lists+raw_tex -F pandoc-crossref --citeproc --csl "$here/../csl/ieee.csl" \
     --metadata link-citations=true --number-sections --top-level-division=section \
     --fail-if-warnings -s --template "$here/format/template.tex" -t latex \
     --metadata-file "$here/format/crossref.yaml" --bibliography "$here/refs.bib" \

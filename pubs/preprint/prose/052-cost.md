@@ -1,23 +1,20 @@
 # The cost of adding an RTX 4090
 
-The original forecast compared two changes together, from NOAA Fortran to
-Kokkos and from CPU to hybrid execution. To assess the GPU purchase, we also
-compare Kokkos OpenMP and Kokkos CUDA on the same i9-14900 host. The CPU
-still runs the Fortran driver. All runs below use 32 logical CPUs and a
-241 × 41 grid. Entries are median model seconds over three runs for 24 hours
-and ten for seven days (v). Strict regression tests at these revisions remain
-pending ⚠.
+We compared Kokkos OpenMP and hybrid Kokkos CUDA on the same i9-14900
+with 32 logical CPUs. Both runs keep the Fortran driver on the CPU.
+The RTX 4090 executes the selected CUDA kernels. The forecast uses a
+241 × 41 grid and 10 m/s wind. Strict regression tests remain pending ⚠.
 
 | Horizon and wind | NOAA | MetOcean | Kokkos CPU | Kokkos CUDA |
 |---|---:|---:|---:|---:|
-| 24 h, 8 m/s | 75.020 | 136.990 | 42.630 | 6.020 |
 | 24 h, 10 m/s | 65.151 | 108.730 | 31.180 | 5.560 |
 | 168 h, 10 m/s | n/a | 219.885 | n/a | 25.085 |
 
-The [first case](https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
-gave 12.46× against NOAA. In the [later runs](https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/speedups.ipynb)
-the 24-hour ratios were 11.72× against NOAA and 5.61× against Kokkos CPU.
-Their native grids matched CUDA. The seven-day ratio of 8.77× uses
+Table: Median wall time in seconds for three 24-hour runs and ten seven-day runs per runtime (v). {#tbl:forecast}
+
+In the [24-hour notebook](https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb), hybrid CUDA ran 5.61× as fast as
+Kokkos OpenMP (31.180/5.560) and 11.72× as fast as NOAA Fortran
+(65.151/5.560). Their native grids matched CUDA. The seven-day ratio of 8.77× uses
 MetOcean, whose native grid differed. It cannot establish equivalent-output
 savings. The same executable's Fortran and CUDA grids agreed (v).
 

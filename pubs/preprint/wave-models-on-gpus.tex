@@ -188,14 +188,13 @@ reproducibility; Kokkos; wave forecasting; GPU porting; coding agents.
 \addcontentsline{toc}{section}{Preface}
 
 This project exists to support Ondas \& Ventos
-(\citeproc{ref-ondasventos}{Universidade Federal de Santa Catarina
-2026}), an operational wave forecast system at the Federal University of
-Santa Catarina (UFSC). LabECO at UFSC runs WW3 operationally for ReNOMO,
-the Brazilian national network for ocean observation and monitoring
-(\citeproc{ref-renomo}{LabECO/UFSC 2025}). ReNOMO started in 2023 with
-the CNPq/MCTI/Finep call 062/2022. More than 100 researchers from 31
-Brazilian institutions take part in it
-(\citeproc{ref-renomo}{LabECO/UFSC 2025}).
+\citeproc{ref-ondasventos}{{[}1{]}}, an operational wave forecast system
+at the Federal University of Santa Catarina (UFSC). LabECO at UFSC runs
+WW3 operationally for ReNOMO, the Brazilian national network for ocean
+observation and monitoring \citeproc{ref-renomo}{{[}2{]}}. ReNOMO
+started in 2023 with the CNPq/MCTI/Finep call 062/2022. More than 100
+researchers from 31 Brazilian institutions take part in it
+\citeproc{ref-renomo}{{[}2{]}}.
 
 The system must run the wave model at each forecast cycle, and the run
 time of WW3 limits the cycle. The system also plans to force the wave
@@ -209,14 +208,14 @@ WW3. The measured test case is described in Section~\ref{sec:limits}.
 \section{Context: an ocean model ported by a language
 model}\label{sec:context}
 
-Koldunov et al. (\citeproc{ref-koldunov2026}{Koldunov et al. 2026})
-report the port of a whole ocean model by a large language model. The
-model is FESOM2, an ocean and sea-ice model, and the authors are at the
-Alfred Wegener Institute. Claude Code, with Claude Opus 4.7, translated
-it from Fortran to C and then from C to C++/Kokkos. The people set the
-strategy, reviewed the plans and the diffs, and found physics and
-validation errors. The agent read, translated, built the test harnesses,
-debugged, profiled and wrote the documentation.
+Koldunov et al. \citeproc{ref-koldunov2026}{{[}3{]}} report the port of
+a whole ocean model by a large language model. The model is FESOM2, an
+ocean and sea-ice model, and the authors are at the Alfred Wegener
+Institute. Claude Code, with Claude Opus 4.7, translated it from Fortran
+to C and then from C to C++/Kokkos. The people set the strategy,
+reviewed the plans and the diffs, and found physics and validation
+errors. The agent read, translated, built the test harnesses, debugged,
+profiled and wrote the documentation.
 
 The C stage is the centre of their method. The clean C code is the
 reference, and each Kokkos kernel keeps its C original as a ``twin''.
@@ -229,16 +228,16 @@ arithmetic orderings is neither attainable nor necessary''. On the GPU,
 they accept differences up to a recorded ceiling for each field.
 
 The successor of WW3 is also in progress. NCEP Office Note 525
-(\citeproc{ref-on525}{Tolman 2025}) decided to build the successor as a
-new model in a new repository (its Section 3.3). Its Section 3.4.4
-selects a ``dual approach'': C++ is the initial development language,
-and Rust is tested in parallel or after the C++ development, as
-resources allow. The same section accepts Fortran ``as a solver language
-only''. The WAVEWATCH IV repository (\citeproc{ref-ww4}{NOAA
-Environmental Modeling Center 2026}) is pre-alpha: on 2026-11-11 its
-\texttt{develop} branch had 40 commits, from 2025-11-17 to 2026-10-16
-(\texttt{875f49a}). Its 97 source files are C++ (66 \texttt{.cpp}, 31
-\texttt{.h}), and no physics kernel of WW3 is in it yet.
+\citeproc{ref-on525}{{[}4{]}} decided to build the successor as a new
+model in a new repository (its Section 3.3). Its Section 3.4.4 selects a
+``dual approach'': C++ is the initial development language, and Rust is
+tested in parallel or after the C++ development, as resources allow. The
+same section accepts Fortran ``as a solver language only''. The
+WAVEWATCH IV repository \citeproc{ref-ww4}{{[}5{]}} is pre-alpha: on
+2026-11-11 its \texttt{develop} branch had 40 commits, from 2025-11-17
+to 2026-10-16 (\texttt{875f49a}). Its 97 source files are C++ (66
+\texttt{.cpp}, 31 \texttt{.h}), and no physics kernel of WW3 is in it
+yet.
 
 Thus the core kernels of the wave model stay in Fortran for some years
 ⚠. This is the first reason why the first author will continue to
@@ -276,9 +275,9 @@ the same file.
   >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3800}}@{}}
 \caption{\label{tbl:shapes}The two ports. Sources: chaceon
 \texttt{docs/WW3\_GPU\_PARITY\_202611.md} (2026-11-09) and
-\texttt{README.md} at \texttt{0c098fe} (\citeproc{ref-chaceon}{Hoffmann
-2026a}); ww3-gpu \texttt{kokkos/PORT\_STATUS.md} at \texttt{58167d7}
-(\citeproc{ref-ww3gpu}{Hoffmann 2026c}).}\tabularnewline
+\texttt{README.md} at \texttt{0c098fe} \citeproc{ref-chaceon}{{[}6{]}};
+ww3-gpu \texttt{kokkos/PORT\_STATUS.md} at \texttt{58167d7}
+\citeproc{ref-ww3gpu}{{[}7{]}}.}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -303,9 +302,8 @@ Shape & Inside WW3: the Fortran calls C++ through a \texttt{bind(C)}
 shim, one flag for each routine & Replaces WW3: no Fortran in a chaceon
 process \\
 WW3 reference & MetOcean WW3 \texttt{7.14.mos-92e2cf6}
-(\citeproc{ref-metoceanww3}{MetOcean, n.d.}) & MetOcean WW3
-\texttt{7.14.mos-92e2cf6} (\citeproc{ref-metoceanww3}{MetOcean,
-n.d.}) \\
+\citeproc{ref-metoceanww3}{{[}8{]}} & MetOcean WW3
+\texttt{7.14.mos-92e2cf6} \citeproc{ref-metoceanww3}{{[}8{]}} \\
 CPU parity against & the Fortran path of the same executable & a
 reference that is compiled separately \\
 Device targets & Kokkos 5.2.2, CUDA backend (\texttt{sm\_89}); OpenMP on
@@ -368,16 +366,15 @@ can share state with the port.
 
 The CPU results of the whole ww3-gpu runtime, with the resident
 spectrum, and their limits are in its NOAA progress record
-(\citeproc{ref-noaarecord}{Hoffmann 2026e}). The DIA port is also
-published alone as ww3-dia-gpu-v2 (\citeproc{ref-diagpuv2}{Hoffmann
-2026d}). That repository compares the port with an earlier CUDA kernel
-of the same routine.
+\citeproc{ref-noaarecord}{{[}9{]}}. The DIA port is also published alone
+as ww3-dia-gpu-v2 \citeproc{ref-diagpuv2}{{[}10{]}}. That repository
+compares the port with an earlier CUDA kernel of the same routine.
 
 Figure~\ref{fig:runtimes} shows the six runtimes of
 \texttt{scripts/ww3-gpu.sh}. The project reference is MetOcean WAVEWATCH
 III \texttt{7.14.mos-92e2cf6}, commit \texttt{92e2cf66}
-(\citeproc{ref-metoceanww3}{MetOcean, n.d.}). \texttt{-\/-ww3} builds
-that release and \texttt{-\/-chaceon\ -\/-cpu} compares with it using
+\citeproc{ref-metoceanww3}{{[}8{]}}. \texttt{-\/-ww3} builds that
+release and \texttt{-\/-chaceon\ -\/-cpu} compares with it using
 chaceon's switch. \texttt{-\/-ww3-gpu} runs the Kokkos port with OpenMP
 or CUDA. Its strict parity tests compare Kokkos and Fortran paths of the
 same executable. The runner also compares the Kokkos run with the fork's
@@ -388,12 +385,12 @@ chaceon stops with exit code 5. The WW4 runner also stops with exit code
 
 \begin{figure}
 \centering
-\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={The six runtimes and their intended comparison with the MetOcean reference. The Kokkos parity gate uses the Fortran path of the same executable. Drawn with Archify from docs/archify/ww3-gpu-runtimes.json (Hoffmann 2026c).}]{figures/runtimes.pdf}
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={The six runtimes and their intended comparison with the MetOcean reference. The Kokkos parity gate uses the Fortran path of the same executable. Drawn with Archify from docs/archify/ww3-gpu-runtimes.json {[}7{]}.}]{figures/runtimes.pdf}
 \caption{The six runtimes and their intended comparison with the
 MetOcean reference. The Kokkos parity gate uses the Fortran path of the
 same executable. Drawn with Archify from
 \texttt{docs/archify/ww3-gpu-runtimes.json}
-(\citeproc{ref-ww3gpu}{Hoffmann 2026c}).}\label{fig:runtimes}
+\citeproc{ref-ww3gpu}{{[}7{]}}.}\label{fig:runtimes}
 \end{figure}
 
 \section{Evidence ladders}\label{sec:ladders}
@@ -485,7 +482,7 @@ usable formal semantics.
 
 \textbf{Why ww3-gpu has no proof yet, and what comes next.} In this
 first phase, ww3-gpu adopted no proof assistant
-(\citeproc{ref-adr0001}{Hoffmann 2026f}). There are four reasons:
+\citeproc{ref-adr0001}{{[}11{]}}. There are four reasons:
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
@@ -512,22 +509,21 @@ Without a proof, the evidence of the DIA port is a set of runs. At the
 fork commit \texttt{80644ba9}, 310 entries of the WW3 regression matrix
 select the DIA (Table~\ref{tbl:regtests}). 125 of them were run, at the
 fork commit \texttt{6d1bcdfe}: all 100 serial entries
-(\citeproc{ref-matrixserial}{Hoffmann 2026h}) and 25 of the 50 OpenMP
-entries (\citeproc{ref-matrixomp}{Hoffmann 2026i}). The other 25 OpenMP
-entries run \texttt{ww3\_multi} with three grids, which the port
-refuses. No MPI or hybrid entry was run. On each of the 125 entries, the
-output is byte-identical to the Fortran DIA of the same executable.
-Section 1 of the kernel was also swept over all \(2^{32}\)
-\texttt{float32} inputs, with 0 differences
-(\citeproc{ref-adr0001}{Hoffmann 2026f}). Thus the tests of the model
-that the port replaces validate it on 125 of 310 entries, not on every
-entry that calls it. This validation is not a formal proof, and the note
-does not call it one.
+\citeproc{ref-matrixserial}{{[}12{]}} and 25 of the 50 OpenMP entries
+\citeproc{ref-matrixomp}{{[}13{]}}. The other 25 OpenMP entries run
+\texttt{ww3\_multi} with three grids, which the port refuses. No MPI or
+hybrid entry was run. On each of the 125 entries, the output is
+byte-identical to the Fortran DIA of the same executable. Section 1 of
+the kernel was also swept over all \(2^{32}\) \texttt{float32} inputs,
+with 0 differences \citeproc{ref-adr0001}{{[}11{]}}. Thus the tests of
+the model that the port replaces validate it on 125 of 310 entries, not
+on every entry that calls it. This validation is not a formal proof, and
+the note does not call it one.
 
 A first formal layer is already next to the ports. The Lean 4 package
-\texttt{ocean-waves} (\citeproc{ref-oceanwaves}{Hoffmann 2026b}) states
-the discretised action balance equation and proves these properties,
-with no \texttt{sorry} and no \texttt{axiom}:
+\texttt{ocean-waves} \citeproc{ref-oceanwaves}{{[}14{]}} states the
+discretised action balance equation and proves these properties, with no
+\texttt{sorry} and no \texttt{axiom}:
 
 \begin{itemize}
 \tightlist
@@ -561,10 +557,10 @@ Vulkan allows an error of 2.5 ULP in the \texttt{f32} division
 correctly rounded quotient, and the Fortran division does. chaceon
 rewrites each \texttt{f32} division \(a/b\): it widens \(a\) and \(b\)
 to \texttt{f64}, divides, and rounds the result to \texttt{f32}
-(\citeproc{ref-chaceonlean}{Hoffmann 2026g}). The claim is that this
-result is the correctly rounded \texttt{f32} quotient when the
-\texttt{f64} division has a relative error of at most
-\(\tfrac{5}{2}\cdot 2^{-52}\), for a quotient in the normal range.
+\citeproc{ref-chaceonlean}{{[}15{]}}. The claim is that this result is
+the correctly rounded \texttt{f32} quotient when the \texttt{f64}
+division has a relative error of at most \(\tfrac{5}{2}\cdot 2^{-52}\),
+for a quotient in the normal range.
 
 Write \(a = A\cdot 2^{e_a}\) and \(b = B\cdot 2^{e_b}\), with integers
 \(0 < A, B < 2^{24}\). The factor \(2^{e_a-e_b}\) is common to the
@@ -623,10 +619,10 @@ these facts over \(\mathbb{Q}\) as the theorems \texttt{no\_tie},
 chaceon record says that the file builds with no \texttt{sorry}, and
 that each theorem uses only the axioms \texttt{propext},
 \texttt{Classical.choice} and \texttt{Quot.sound}
-(\citeproc{ref-chaceonlean}{Hoffmann 2026g}). That build was not run
-again for this note.
+\citeproc{ref-chaceonlean}{{[}15{]}}. That build was not run again for
+this note.
 
-The fact has these limits (\citeproc{ref-chaceonlean}{Hoffmann 2026g}):
+The fact has these limits \citeproc{ref-chaceonlean}{{[}15{]}}:
 
 \begin{itemize}
 \tightlist
@@ -711,7 +707,7 @@ Fortran driver ran on the host. Kokkos CUDA ran batched source
 integration and propagation with the spectrum resident on the device. It
 also computed significant wave height on the device. We measured the
 wall time of \texttt{ww3\_shel} and took the median of three runs per
-build (\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
+build \citeproc{ref-fullmodeltiming}{{[}16{]}}.
 
 Resident CUDA took 2.29 s and Kokkos OpenMP took 13.89 s on the shared
 workstation. MetOcean WW3 7.14.mos Fortran with 24 MPI ranks took 58.32
@@ -720,48 +716,48 @@ applies to the tested builds, hardware and workload. The pinned NOAA WW3
 7.14 Fortran OpenMP build took 27.75 s, giving a separate CUDA runtime
 ratio of 12.12 (v). The result leaves the operational forecast speed-up
 and the contribution of each optimization open ⚠
-(\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
+\citeproc{ref-fullmodeltiming}{{[}16{]}}.
 
 The grid output and its NetCDF file were byte-identical to the same
 executable's Fortran output across all CUDA repetitions (v). A strict
 matrix replay at the timing revision is pending ⚠
-(\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}). chaceon has no
-measured GPU run. Its reference is the MetOcean line of WW3, while the
-Fortran path in ww3-gpu comes from NOAA-EMC. The comparison of the two
-ports pairs routines by name.
+\citeproc{ref-fullmodeltiming}{{[}16{]}}. chaceon has no measured GPU
+run. Its reference is the MetOcean line of WW3, while the Fortran path
+in ww3-gpu comes from NOAA-EMC. The comparison of the two ports pairs
+routines by name.
 
 \section{The cost of adding an RTX
 4090}\label{the-cost-of-adding-an-rtx-4090}
 
-The original forecast compared two changes together, from NOAA Fortran
-to Kokkos and from CPU to hybrid execution. To assess the GPU purchase,
-we also compare Kokkos OpenMP and Kokkos CUDA on the same i9-14900 host.
-The CPU still runs the Fortran driver. All runs below use 32 logical
-CPUs and a 241 × 41 grid. Entries are median model seconds over three
-runs for 24 hours and ten for seven days (v). Strict regression tests at
-these revisions remain pending ⚠.
+We compared Kokkos OpenMP and hybrid Kokkos CUDA on the same i9-14900
+with 32 logical CPUs. Both runs keep the Fortran driver on the CPU. The
+RTX 4090 executes the selected CUDA kernels. The forecast uses a 241 ×
+41 grid and 10 m/s wind. Strict regression tests remain pending ⚠.
 
 \begin{longtable}[]{@{}lrrrr@{}}
+\caption{\label{tbl:forecast}Median wall time in seconds for three
+24-hour runs and ten seven-day runs per runtime (v).}\tabularnewline
+\toprule\noalign{}
+Horizon and wind & NOAA & MetOcean & Kokkos CPU & Kokkos CUDA \\
+\midrule\noalign{}
+\endfirsthead
 \toprule\noalign{}
 Horizon and wind & NOAA & MetOcean & Kokkos CPU & Kokkos CUDA \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-24 h, 8 m/s & 75.020 & 136.990 & 42.630 & 6.020 \\
 24 h, 10 m/s & 65.151 & 108.730 & 31.180 & 5.560 \\
 168 h, 10 m/s & n/a & 219.885 & n/a & 25.085 \\
 \end{longtable}
 
-The
-\href{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md}{first
-case} gave 12.46× against NOAA. In the
-\href{https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/speedups.ipynb}{later
-runs} the 24-hour ratios were 11.72× against NOAA and 5.61× against
-Kokkos CPU. Their native grids matched CUDA. The seven-day ratio of
-8.77× uses MetOcean, whose native grid differed. It cannot establish
-equivalent-output savings. The same executable's Fortran and CUDA grids
-agreed (v).
+In the
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb}{24-hour
+notebook}, hybrid CUDA ran 5.61× as fast as Kokkos OpenMP (31.180/5.560)
+and 11.72× as fast as NOAA Fortran (65.151/5.560). Their native grids
+matched CUDA. The seven-day ratio of 8.77× uses MetOcean, whose native
+grid differed. It cannot establish equivalent-output savings. The same
+executable's Fortran and CUDA grids agreed (v).
 
 \subsection{Capital and memory}\label{capital-and-memory}
 
@@ -840,88 +836,114 @@ NOAA.
 \addcontentsline{toc}{section}{References}
 
 \protect\phantomsection\label{refs}
-\begin{CSLReferences}{1}{0}
-\bibitem[\citeproctext]{ref-chaceon}
-Hoffmann, Matheus. 2026a. {``{chaceon}: A {Rust} Port of {WAVEWATCH
-III}.''} \url{https://github.com/h0ffmann/chaceon}.
-
-\bibitem[\citeproctext]{ref-oceanwaves}
----------. 2026b. {``Ocean Waves: The Physics of a Spectral Wave Model
-in {Lean} 4.''}
-\url{https://github.com/h0ffmann/proof/tree/b863c15/ocean-waves}.
-
-\bibitem[\citeproctext]{ref-ww3gpu}
----------. 2026c. {``{WW3 GPU Lab}: Agentic Coding and Agentic Research
-on a Bit-for-Bit {GPU} Port of {WAVEWATCH III}.''}
-\url{https://doi.org/10.5281/zenodo.23221351}.
-
-\bibitem[\citeproctext]{ref-diagpuv2}
----------. 2026d. {``{ww3-dia-gpu-v2}: The Whole {W3SNL1}, Inside
-{WAVEWATCH III}, Bit for Bit.''}
-\url{https://github.com/h0ffmann/ww3-dia-gpu-v2/tree/32aa2ef}.
-
-\bibitem[\citeproctext]{ref-noaarecord}
----------. 2026e. {``A Bit-Identical {Kokkos} Runtime for {WAVEWATCH
-III}: {CPU} Results and Five Speed-Ups.''} ww3-gpu,
-\texttt{docs/NOAA\_PROGRESS\_RECORD\_202610.md}, commit 58167d7.
-\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/NOAA_PROGRESS_RECORD_202610.md}.
-
-\bibitem[\citeproctext]{ref-adr0001}
----------. 2026f. {``{ADR-0001}: No Proof Language for the {GPU} Port;
-{SMT} Queries and Exhaustive Sweeps Instead.''} ww3-gpu,
-\texttt{docs/ADRs/ADR-0001-proof-language.md}, commit 58167d7.
-\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/ADRs/ADR-0001-proof-language.md}.
-
-\bibitem[\citeproctext]{ref-chaceonlean}
----------. 2026g. {``Lean in Chaceon: What It Is Here, and What It Is
-Not.''} chaceon, \texttt{docs/LEAN\_202610.md} and
-\texttt{lean/Chaceon/Division.lean}, commit 0c098fe.
-\url{https://github.com/h0ffmann/chaceon/blob/0c098fe/docs/LEAN_202610.md}.
-
-\bibitem[\citeproctext]{ref-matrixserial}
----------. 2026h. {``The {Kokkos} {DIA} Against the {Fortran} {DIA} on
-Every Serial {NL1} Entry of the {WW3} Regression Matrix: Results of
-2026-10-15.''} ww3-gpu, \texttt{docs/data/hoff\_matrix\_2026-10-15.tsv},
-commit 58167d7.
-\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/data/hoff_matrix_2026-10-15.tsv}.
-
-\bibitem[\citeproctext]{ref-matrixomp}
----------. 2026i. {``The {OpenMP} Entries of the Regtest Matrix: 25 of
-25 Byte-Identical, with Nesting Allowed.''} ww3-gpu,
-\texttt{docs/log/2026-10-15-hoff-matrix-omp.md}, commit 58167d7.
-\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/log/2026-10-15-hoff-matrix-omp.md}.
-
-\bibitem[\citeproctext]{ref-fullmodeltiming}
----------. 2026j. {``{WAVEWATCH III} 7.14 Full-Model Timing.''}
-\url{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/WW3_FULL_MODEL_TIMING_202612.md}.
-
-\bibitem[\citeproctext]{ref-koldunov2026}
-Koldunov, Nikolay V., Suvarchal K. Cheedela, Sergey Danilov, Dmitry
-Sidorenko, Sebastian Beyer, and Thomas Jung. 2026. {``An Ocean Model
-Ported by a Large Language Model: Experience and Lessons from {FESOM2}
-({Fortran} to {C} to {C++/Kokkos}).''} arXiv:2606.11356
-{[}physics.ao-ph{]}. \url{https://doi.org/10.48550/arXiv.2606.11356}.
+\begin{CSLReferences}{0}{0}
+\bibitem[\citeproctext]{ref-ondasventos}
+\CSLLeftMargin{{[}1{]} }%
+\CSLRightInline{Universidade Federal de Santa Catarina, {``Ondas \&
+ventos.''} 2026. Available: \url{https://ondaseventos.ufsc.br/}}
 
 \bibitem[\citeproctext]{ref-renomo}
-LabECO/UFSC. 2025. {``{ReNOMO}: Rede Nacional de Observação e
-Monitoramento Oceânico.''} \url{https://labeco.ufsc.br/renomo/}.
+\CSLLeftMargin{{[}2{]} }%
+\CSLRightInline{LabECO/UFSC, {``{ReNOMO}: Rede nacional de observação e
+monitoramento oceânico.''} 2025. Available:
+\url{https://labeco.ufsc.br/renomo/}}
 
-\bibitem[\citeproctext]{ref-metoceanww3}
-MetOcean. n.d. {``{WAVEWATCH III} MetOcean Release.''}
-\url{https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6}.
-
-\bibitem[\citeproctext]{ref-ww4}
-NOAA Environmental Modeling Center. 2026. {``{WAVEWATCH IV}.''}
-\url{https://github.com/NOAA-EMC/WW4}.
+\bibitem[\citeproctext]{ref-koldunov2026}
+\CSLLeftMargin{{[}3{]} }%
+\CSLRightInline{N. V. Koldunov, S. K. Cheedela, S. Danilov, D.
+Sidorenko, S. Beyer, and T. Jung, {``An ocean model ported by a large
+language model: Experience and lessons from {FESOM2} ({Fortran} to {C}
+to {C++/Kokkos}).''} arXiv:2606.11356 {[}physics.ao-ph{]}, 2026. doi:
+\href{https://doi.org/10.48550/arXiv.2606.11356}{10.48550/arXiv.2606.11356}.}
 
 \bibitem[\citeproctext]{ref-on525}
-Tolman, Hendrik L. 2025. {``The {WAVEWATCH III} Software Modernization
-Project: Phase {I} Report.''} Office Note 525. College Park, MD:
-NOAA/NWS/NCEP. \url{https://doi.org/10.25923/h7j3-1h25}.
+\CSLLeftMargin{{[}4{]} }%
+\CSLRightInline{H. L. Tolman, {``The {WAVEWATCH III} software
+modernization project: Phase {I} report,''} NOAA/NWS/NCEP, College Park,
+MD, Office Note 525, 2025. doi:
+\href{https://doi.org/10.25923/h7j3-1h25}{10.25923/h7j3-1h25}.}
 
-\bibitem[\citeproctext]{ref-ondasventos}
-Universidade Federal de Santa Catarina. 2026. {``Ondas \& Ventos.''}
-\url{https://ondaseventos.ufsc.br/}.
+\bibitem[\citeproctext]{ref-ww4}
+\CSLLeftMargin{{[}5{]} }%
+\CSLRightInline{NOAA Environmental Modeling Center, \emph{{WAVEWATCH
+IV}}. (2026). Available: \url{https://github.com/NOAA-EMC/WW4}}
+
+\bibitem[\citeproctext]{ref-chaceon}
+\CSLLeftMargin{{[}6{]} }%
+\CSLRightInline{M. Hoffmann, \emph{{chaceon}: A {Rust} port of
+{WAVEWATCH III}}. (2026). Available:
+\url{https://github.com/h0ffmann/chaceon}}
+
+\bibitem[\citeproctext]{ref-ww3gpu}
+\CSLLeftMargin{{[}7{]} }%
+\CSLRightInline{M. Hoffmann, \emph{{WW3 GPU Lab}: Agentic coding and
+agentic research on a bit-for-bit {GPU} port of {WAVEWATCH III}}.
+(2026). doi:
+\href{https://doi.org/10.5281/zenodo.23221351}{10.5281/zenodo.23221351}.}
+
+\bibitem[\citeproctext]{ref-metoceanww3}
+\CSLLeftMargin{{[}8{]} }%
+\CSLRightInline{MetOcean, \emph{{WAVEWATCH III} MetOcean release}.
+Available: \url{https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6}}
+
+\bibitem[\citeproctext]{ref-noaarecord}
+\CSLLeftMargin{{[}9{]} }%
+\CSLRightInline{M. Hoffmann, {``A bit-identical {Kokkos} runtime for
+{WAVEWATCH III}: {CPU} results and five speed-ups.''} ww3-gpu,
+\texttt{docs/NOAA\_PROGRESS\_RECORD\_202610.md}, commit 58167d7, Oct.
+2026. Available:
+\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/NOAA_PROGRESS_RECORD_202610.md}}
+
+\bibitem[\citeproctext]{ref-diagpuv2}
+\CSLLeftMargin{{[}10{]} }%
+\CSLRightInline{M. Hoffmann, \emph{{ww3-dia-gpu-v2}: The whole {W3SNL1},
+inside {WAVEWATCH III}, bit for bit}. (2026). Available:
+\url{https://github.com/h0ffmann/ww3-dia-gpu-v2/tree/32aa2ef}}
+
+\bibitem[\citeproctext]{ref-adr0001}
+\CSLLeftMargin{{[}11{]} }%
+\CSLRightInline{M. Hoffmann, {``{ADR-0001}: No proof language for the
+{GPU} port; {SMT} queries and exhaustive sweeps instead.''} ww3-gpu,
+\texttt{docs/ADRs/ADR-0001-proof-language.md}, commit 58167d7, Oct.
+2026. Available:
+\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/ADRs/ADR-0001-proof-language.md}}
+
+\bibitem[\citeproctext]{ref-matrixserial}
+\CSLLeftMargin{{[}12{]} }%
+\CSLRightInline{M. Hoffmann, {``The {Kokkos} {DIA} against the {Fortran}
+{DIA} on every serial {NL1} entry of the {WW3} regression matrix:
+Results of 2026-10-15.''} ww3-gpu,
+\texttt{docs/data/hoff\_matrix\_2026-10-15.tsv}, commit 58167d7, Oct.
+2026. Available:
+\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/data/hoff_matrix_2026-10-15.tsv}}
+
+\bibitem[\citeproctext]{ref-matrixomp}
+\CSLLeftMargin{{[}13{]} }%
+\CSLRightInline{M. Hoffmann, {``The {OpenMP} entries of the regtest
+matrix: 25 of 25 byte-identical, with nesting allowed.''} ww3-gpu,
+\texttt{docs/log/2026-10-15-hoff-matrix-omp.md}, commit 58167d7, Oct.
+2026. Available:
+\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/log/2026-10-15-hoff-matrix-omp.md}}
+
+\bibitem[\citeproctext]{ref-oceanwaves}
+\CSLLeftMargin{{[}14{]} }%
+\CSLRightInline{M. Hoffmann, \emph{Ocean waves: The physics of a
+spectral wave model in {Lean} 4}. (2026). Available:
+\url{https://github.com/h0ffmann/proof/tree/b863c15/ocean-waves}}
+
+\bibitem[\citeproctext]{ref-chaceonlean}
+\CSLLeftMargin{{[}15{]} }%
+\CSLRightInline{M. Hoffmann, {``Lean in chaceon: What it is here, and
+what it is not.''} chaceon, \texttt{docs/LEAN\_202610.md} and
+\texttt{lean/Chaceon/Division.lean}, commit 0c098fe, Oct. 2026.
+Available:
+\url{https://github.com/h0ffmann/chaceon/blob/0c098fe/docs/LEAN_202610.md}}
+
+\bibitem[\citeproctext]{ref-fullmodeltiming}
+\CSLLeftMargin{{[}16{]} }%
+\CSLRightInline{M. Hoffmann, {``{WAVEWATCH III} 7.14 full-model
+timing.''} Dec. 2026. Available:
+\url{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/WW3_FULL_MODEL_TIMING_202612.md}}
 
 \end{CSLReferences}
 

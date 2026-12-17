@@ -1,21 +1,20 @@
 # Custo de acrescentar uma RTX 4090
 
-A comparação original mudou o programa e o processador. Para avaliar a compra
-da placa, comparamos também Kokkos OpenMP e CUDA no mesmo i9-14900. A CPU
-continua a executar o controle em Fortran. A grade tem 241 × 41 pontos.
-Usamos 32 CPUs lógicas. A tabela mostra a mediana em segundos de três rodadas
-de 24 horas ou dez de sete dias (v). Faltam os testes estritos nessas revisões ⚠.
+Comparamos Kokkos OpenMP e Kokkos CUDA híbrido no mesmo i9-14900 com
+32 CPUs lógicas. Nos dois casos, a CPU executa o controle em Fortran.
+A RTX 4090 executa os kernels CUDA selecionados. A previsão usa uma grade
+de 241 × 41 pontos e vento de 10 m/s. Faltam os testes estritos ⚠.
 
 | Horizonte e vento | NOAA | MetOcean | Kokkos CPU | Kokkos CUDA |
 |---|---:|---:|---:|---:|
-| 24 h, 8 m/s | 75,020 | 136,990 | 42,630 | 6,020 |
 | 24 h, 10 m/s | 65,151 | 108,730 | 31,180 | 5,560 |
 | 168 h, 10 m/s | n/d | 219,885 | n/d | 25,085 |
 
-O [primeiro caso](https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
-deu 12,46 vezes frente à NOAA. Nos [testes posteriores](https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/speedups.ipynb)
-de 24 horas, os fatores foram 11,72 frente à NOAA e 5,61 frente ao Kokkos
-na CPU. Os arquivos nativos da grade coincidiram com CUDA. Em sete dias,
+Table: Mediana do tempo em segundos para três rodadas de 24 horas e dez de sete dias por configuração (v). {#tbl:forecast}
+
+No [notebook de 24 horas](https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb), o CUDA híbrido foi 5,61 vezes mais
+rápido que o Kokkos OpenMP (31,180/5,560) e 11,72 vezes mais rápido
+que o Fortran da NOAA (65,151/5,560). Os arquivos nativos da grade coincidiram com CUDA. Em sete dias,
 o fator de 8,77 usa a MetOcean, cuja saída diferiu. Não se pode inferir
 economia para resultados iguais. Fortran e CUDA no mesmo executável
 produziram grades idênticas (v).
