@@ -7,21 +7,19 @@ without compiling WAVEWATCH III. For a user-supplied grid or a Gmsh mesh,
 see the [custom-grid forecast notebook](custom-grid-forecast.ipynb). Review [safety and personal verification](SAFETY.md)
 before enabling either live mode.
 
-From the repository root:
+From the repository root, build the notebook helper package and start Jupyter
+in its locked uv environment.
 
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r notebooks/requirements.txt
-python -m jupyterlab
-```
+~~~sh
+uv build notebooks
+uv run --locked --project notebooks --python 3.12 jupyter lab
+~~~
 
-Open `notebooks/24h-quarter-degree-benchmark.ipynb` and run the cells in order.
-For a fresh run, also install the local binding with `python -m pip install
-./python`. This build uses Rust and Maturin. After 0.3.1 is published, use
-`python -m pip install ww3-gpu==0.3.1` for the packaged binding.
+Open the 24-hour notebook and edit its first cell. The subsequent cells
+call functions from the typed [notebook helper package](src/ww3_benchmark_notebooks/).
+The environment installs the released WW3-GPU binding on Linux x86-64.
 
-From the activated environment, run the archived analysis with Papermill.
+Run the archived analysis with Papermill through uv.
 
 ~~~sh
 just notebook-24h
@@ -58,8 +56,8 @@ with its timing table and plots. The saved cells use the archived data.
 Run strict mypy on the source cells without launching a forecast.
 
 ~~~sh
-python -m pip install --only-binary=:all: -r notebooks/requirements-typecheck.txt
-python -m nbqa mypy --strict notebooks/*.ipynb
+uv run --locked --project notebooks --python 3.12 python -m mypy --strict notebooks/src
+uv run --locked --project notebooks --python 3.12 python -m nbqa mypy --strict notebooks/*.ipynb
 ~~~
 
 GitHub runs this check when a source notebook changes. The check reads
