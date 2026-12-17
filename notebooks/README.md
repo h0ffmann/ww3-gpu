@@ -51,6 +51,44 @@ provenance under `build/notebooks/24h-quarter-degree/archived-spot/`.
 [View the executed archive notebook](executed/24h-quarter-degree-archive.ipynb)
 with its timing table and plots. The saved cells use the archived data.
 
+## Nix and uv on Ubuntu
+
+Nix supplies the native WAVEWATCH III toolchain from the pinned
+`picasso` submodule. uv supplies the locked Python environment and
+builds the notebook helper package. From a checkout with initialized
+submodules and uv on the path:
+
+~~~sh
+nix develop ./picasso/labs/pratico#ww3 --command \
+  uv run --locked --project notebooks --python 3.12 jupyter lab
+nix develop ./picasso/labs/pratico#ww3 --command \
+  uv run --locked --project notebooks --python 3.12 papermill \
+  notebooks/24h-quarter-degree-benchmark.ipynb build/24h-analysis.ipynb --kernel python3
+~~~
+
+The CUDA launcher enters the pinned CUDA shell when needed. The NVIDIA
+kernel driver and the Intel frequency driver come from Ubuntu. Record
+them along with the CPU governor, selected NVIDIA device, configured
+clock limits and the driver recommended for the installed Ubuntu release.
+
+~~~sh
+uname -r
+ubuntu-drivers devices
+nvidia-smi --query-gpu=name,driver_version,power.limit,clocks.max.graphics,clocks.max.memory --format=csv
+cat /sys/devices/system/cpu/cpu0/cpufreq/{scaling_driver,scaling_governor,energy_performance_preference}
+~~~
+
+Compare a driver update or clock change as a separate experiment on the
+same grid, forcing, worker count and revisions. The forecast timing
+compares the model executable, and a change in driver or clock settings
+can change the measurement environment. [Ubuntu NVIDIA driver guide](https://documentation.ubuntu.com/server/how-to/graphics/install-nvidia-drivers/).
+
+The short CUDA trace uses one persistent NVML connection and samples
+active \`ww3_shel\` CUDA processes at 200 ms. It stores per-process VRAM
+and host RSS, whole-device VRAM and temperature, and observed GPU clocks
+and power. The host trace still supplies the longer CPU and build
+history. Cite observed peaks with their sample counts. [NVIDIA NVML device queries](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html).
+
 ## Check notebook code
 
 Run strict mypy on the source cells without launching a forecast.
