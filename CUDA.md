@@ -8,12 +8,42 @@ source and its array conventions.
 
 Both generated files are checked in for inspection.
 
-- [CUDA generated from Kokkos](kokkos/cuda/generated/set_iobpa_pdlib_kokkos.cu)
-- [CUDA generated from Fortran](kokkos/cuda/generated/set_iobpa_pdlib_fortran.cu)
+- [CUDA generated from Kokkos](kokkos/cuda/generated/K_set_iobpa_pdlib.cu)
+- [CUDA generated from Fortran](kokkos/cuda/generated/F_set_iobpa_pdlib.cu)
 
 The build regenerates its own copy. When the input or generator changes,
 refresh the checked-in files by replacing `build/generated-cuda-sources`
 with `kokkos/cuda/generated` in the source-only commands below.
+
+## Compile the checked-in CUDA files directly
+
+`F_` identifies the Fortran input and `K_` the Kokkos input. From the repository
+root in the CUDA shell, compile the two alternatives for the RTX 4090.
+
+```sh
+mkdir -p build/raw-cuda
+nvcc -std=c++17 -arch=sm_89 --fmad=false -c kokkos/cuda/generated/F_set_iobpa_pdlib.cu -o build/raw-cuda/F.o
+nvcc -std=c++17 -arch=sm_89 --fmad=false -c kokkos/cuda/generated/K_set_iobpa_pdlib.cu -o build/raw-cuda/K.o
+```
+
+Link one object per application. Both define the same C symbol. For example,
+link a CUDA caller with `nvcc caller.cu build/raw-cuda/F.o -o build/raw-cuda/caller`.
+Use `K.o` for the Kokkos-derived implementation. Declare the launcher in the caller.
+
+```cpp
+#include <cuda_runtime.h>
+#include <cstdint>
+
+extern "C" cudaError_t ww3_cuda_set_iobpa_pdlib(
+    int nseal, const int* iplg, const int* mapsta, std::int64_t leading_dimension,
+    std::int8_t* iobpa_loc, cudaStream_t stream);
+```
+
+Pass device pointers to at least `nseal` one-based node IDs and output bytes.
+For column-major `mapsta`, supply the distance in elements between consecutive
+columns. Check the returned CUDA status before consuming the output. The
+launcher synchronizes its stream. Each file implements one boundary operation.
+The forecast notebooks time the complete `ww3_shel` executable.
 
 ## Generate and compile
 
@@ -28,13 +58,13 @@ cmake -S kokkos/cuda -B build/generated-cuda -DCMAKE_CUDA_ARCHITECTURES=89
 cmake --build build/generated-cuda --parallel 2
 ```
 
-The default build writes `build/generated-cuda/set_iobpa_pdlib_kokkos.cu` and compiles it
+The default build writes `build/generated-cuda/K_set_iobpa_pdlib.cu` and compiles it
 into `libww3_generated_cuda.a`. It regenerates the source when the Kokkos
 header or the generator changes. The generated library uses the CUDA Runtime
 API and builds without a Kokkos installation.
 
 To compile from the pinned WW3 Fortran source, initialize the WW3 submodule and
-use a separate build directory. This produces `set_iobpa_pdlib_fortran.cu` and
+use a separate build directory. This produces `F_set_iobpa_pdlib.cu` and
 a separate library with the same launcher symbol.
 
 ```sh
@@ -51,10 +81,10 @@ To generate source without compiling either variant, run the generator directly.
 mkdir -p build/generated-cuda-sources
 python3 scripts/generate_cuda.py --language kokkos \
   kokkos/src/ww_kokkos/pdlib_set_iobpa_pdlib.hpp \
-  build/generated-cuda-sources/set_iobpa_pdlib_kokkos.cu
+  build/generated-cuda-sources/K_set_iobpa_pdlib.cu
 python3 scripts/generate_cuda.py --language fortran \
   WW3/model/src/w3profsmd_pdlib.F90 \
-  build/generated-cuda-sources/set_iobpa_pdlib_fortran.cu
+  build/generated-cuda-sources/F_set_iobpa_pdlib.cu
 ```
 
 ## What the generator does
