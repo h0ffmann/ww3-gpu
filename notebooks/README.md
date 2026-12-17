@@ -120,6 +120,10 @@ and host RSS, whole-device VRAM and temperature, and observed GPU clocks
 and power. The host trace still supplies the longer CPU and build
 history. Cite observed peaks with their sample counts. [NVIDIA NVML device queries](https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceQueries.html).
 
+## Cite the benchmark method
+
+The [repository citation guide](../README.md#how-to-cite) has the software BibTeX and the [benchmark preprint](https://aixiv.online/abs/2611.01104) by Matheus Hoffmann, Pedro Veras Guimarães and Pedro Cruz.
+
 ## Check notebook code
 
 Run strict mypy on the source cells without launching a forecast.
