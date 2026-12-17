@@ -244,6 +244,22 @@ points to the latest release. GitHub's **Cite this repository** button exports A
 }
 ```
 
+For the specific 0.3.1 Python release used in the benchmark notebooks,
+cite the [versioned Zenodo record](https://doi.org/10.5281/zenodo.25306546).
+The notebook provenance records the source and model revisions for each run.
+
+~~~bibtex
+@software{hoffmann_ww3gpu_031,
+  author    = {Hoffmann, Matheus},
+  title     = {{WW3 GPU Lab: agentic coding and agentic research on a bit-for-bit GPU port of WAVEWATCH III}},
+  year      = {2026},
+  version   = {0.3.1},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25306546},
+  url       = {https://doi.org/10.5281/zenodo.25306546}
+}
+~~~
+
 Cite WW3 itself separately, as the WAVEWATCH III Development Group's user manual for the version
 you ran.
 
