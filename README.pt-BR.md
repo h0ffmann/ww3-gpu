@@ -12,6 +12,7 @@
 [![PyPI 0.3.1](https://img.shields.io/badge/PyPI-0.3.1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/0.3.1/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
+[![PRs integrados por h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square&label=PRs%20integrados%20por%20h0ffmann)](.github/workflows/merged-pr-badge.yml)
 [![licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20kernels%20LGPL--3.0-1682D4?style=flat-square)](#licença)
 [![read in english](https://img.shields.io/badge/read%20in-english-3FB950?style=flat-square)](README.md)
 
@@ -163,6 +164,20 @@ Use `just bqdh7` para simular sete dias por membro.
 | Relatório curto em português simples para o Grupo de Teleinformática e Automação (GTA) do DEL/UFRJ | [PDF](pdf/relatorio-gta-pedro-cruz.pdf) |
 | Arquivo do software, cada versão com seu próprio DOI (identificador de objeto digital) | [Zenodo](https://doi.org/10.5281/zenodo.23221351), [notas das versões](RELEASES.md) |
 | Site, com o andamento do port | [wave.piabrota.art/pt-BR](https://wave.piabrota.art/pt-BR/) |
+
+> [!IMPORTANT]
+> **Dedico a versão 1.0.0 do ww3-gpu à memória da mulher que me inspirou a voltar à universidade.**
+>
+> “Crio novas possibilidades de ser, viver e compartilhar.”
+>
+> Ela era historiadora, escritora, empresária e doutora em História da Arte pela UFRJ.
+> Faleceu no fim de outubro de 2025.
+>
+> Voltei à universidade no fim de 2026 para concluir a graduação. As palavras dela guiam
+> meu trabalho no [piabrota.art](https://piabrota.art/), no marola-dev e no ww3-gpu.
+> Espero começar o mestrado no segundo semestre de 2027.
+>
+> Matheus Hoffmann
 
 > [!WARNING]
 > **A versão v1.0.0 está prevista para meados de janeiro de 2027.** O lançamento exige
