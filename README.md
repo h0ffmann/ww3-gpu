@@ -260,6 +260,21 @@ The notebook provenance records the source and model revisions for each run.
 }
 ~~~
 
+For the benchmark methodology and the published 24-hour result, cite the
+[preprint by Matheus Hoffmann, Pedro Veras Guimarães and Pedro Cruz](https://aixiv.online/abs/2611.01104).
+
+~~~bibtex
+@misc{hoffmann2026aixiv261101104,
+  author        = {Hoffmann, Matheus and Guimarães, Pedro Veras and Cruz, Pedro},
+  title         = {Wave models on {GPUs}: 12.46\ensuremath{\times} speedup for a 24-hour forecast member and 73.9\% lower hardware cost per unit throughput},
+  year          = {2026},
+  eprint        = {2611.01104v4},
+  archivePrefix = {aiXiv},
+  primaryClass  = {math-ph},
+  url           = {https://aixiv.online/abs/2611.01104}
+}
+~~~
+
 Cite WW3 itself separately, as the WAVEWATCH III Development Group's user manual for the version
 you ran.
 
