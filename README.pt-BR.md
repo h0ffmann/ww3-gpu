@@ -243,6 +243,10 @@ ABNT (NBR 6023):
 > port of WAVEWATCH III. [S. l.]: Zenodo, 2026. DOI 10.5281/zenodo.23221351.
 > Disponível em: https://doi.org/10.5281/zenodo.23221351.
 
+Para citar a versão 0.3.1 usada nos notebooks, use o [DOI dessa versão no Zenodo](https://doi.org/10.5281/zenodo.25306546). Os notebooks registram as revisões do código e do modelo de cada execução.
+
+Para citar o método e o resultado de 24 horas do artigo, use o [preprint de Matheus Hoffmann, Pedro Veras Guimarães e Pedro Cruz](https://aixiv.online/abs/2611.01104).
+
 O BibTeX está no [README em inglês](README.md#how-to-cite). Cite o WW3 separadamente, pelo manual
 do usuário do WAVEWATCH III Development Group da versão que você rodou.
 

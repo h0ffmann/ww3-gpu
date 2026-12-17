@@ -1,0 +1,9 @@
+member	left	right	out_grd.ww3 bytes
+quarter-degree-24h	NOAA Fortran	MetOcean Fortran	different
+quarter-degree-24h	NOAA Fortran	Kokkos OpenMP resident	identical
+quarter-degree-24h	NOAA Fortran	Kokkos CUDA resident	identical
+quarter-degree-24h	MetOcean Fortran	Kokkos OpenMP resident	different
+quarter-degree-24h	MetOcean Fortran	Kokkos CUDA resident	different
+quarter-degree-24h	Kokkos OpenMP resident	Kokkos CUDA resident	identical
+quarter-degree-24h	OpenMP same-executable Fortran	Kokkos OpenMP resident	identical
+quarter-degree-24h	CUDA same-executable Fortran	Kokkos CUDA resident	identical

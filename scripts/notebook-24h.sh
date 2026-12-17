@@ -36,4 +36,4 @@ if [[ "$output" -ef "$input" ]]; then
     exit 64
 fi
 mkdir -p -- "$(dirname -- "$output")"
-exec python -m papermill "$input" "$output" --kernel python3 "${params[@]}"
+exec uv run --locked --project notebooks --python 3.12 python -m papermill "$input" "$output" --kernel python3 "${params[@]}"

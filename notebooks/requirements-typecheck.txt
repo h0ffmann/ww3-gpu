@@ -1,0 +1,4 @@
+-r requirements.txt
+mypy==2.4.1
+nbqa==1.9.1
+ww3-gpu==0.3.1
