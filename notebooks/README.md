@@ -11,13 +11,37 @@ From the repository root, build the notebook helper package and start Jupyter
 in its locked uv environment.
 
 ~~~sh
-uv build notebooks
+just notebook-build
 uv run --locked --project notebooks --python 3.12 jupyter lab
 ~~~
 
 Open the 24-hour notebook and edit its first cell. The subsequent cells
 call functions from the typed [notebook helper package](src/ww3_benchmark_notebooks/).
 The environment installs the released WW3-GPU binding on Linux x86-64.
+
+The helper wheel and source archive go to `build/notebooks/dist/`.
+The build checks the lockfile, then builds and installs the package in the
+notebook environment. To work directly with uv, run these commands from
+the repository root.
+
+~~~sh
+uv lock --check --project notebooks --python 3.12
+uv build notebooks --out-dir build/notebooks/dist
+uv run --locked --project notebooks --python 3.12 python -c 'from ww3_gpu import BenchmarkRuntime; print(list(BenchmarkRuntime))'
+~~~
+
+The notebook environment uses the released Linux x86-64 binding. To build
+the local Rust extension with Cargo and inspect that wheel in an isolated
+environment, run the following commands on Linux x86-64.
+
+~~~sh
+uv build --wheel python --out-dir build/python/dist
+uv run --isolated --no-project --python 3.12 --with ./build/python/dist/ww3_gpu-0.3.1-*.whl python -c 'from ww3_gpu import WaveRunner; print(WaveRunner)'
+~~~
+
+See the [forecast examples](../python/README.md#run-an-ocean-wave-forecast)
+for model and toolchain requirements. The [speedups notebook](speedups.ipynb)
+replays the saved timings without launching the model.
 
 Run the archived analysis with Papermill through uv.
 
