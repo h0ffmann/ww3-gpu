@@ -136,6 +136,8 @@ same six-hour 0.25° case on a shared i9-14900 and RTX 4090 workstation.
 
 (v) On the first 24-hour member, resident CUDA ran in **6.020 s** versus **75.020 s** for NOAA with 32 OpenMP threads, a **12.46×** speedup. [Hardware, input, raw runs and output agreement](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md).
 
+(v) **Pure CUDA kernel only.** On the RTX 4090 the generated boundary loop took 1.070 µs from Fortran and 1.152 µs from Kokkos on the device. Both returned identical all-zero flags. Neither runs a forecast. [Three-run medians, inputs and limits](CUDA.md#rtx-4090-boundary-timings).
+
 The larger case uses five independent 24-hour wind members on a
 241 × 41 grid at 0.25°. Each member uses the available CPU workers.
 NOAA Fortran uses OpenMP threads and MetOcean 7.14 uses MPI ranks.
