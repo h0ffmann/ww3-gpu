@@ -30,14 +30,16 @@
 
 ## Python e notebooks
 
-Instale o [pacote Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) e siga o
-[notebook do benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb).
-A [revisão de segurança](notebooks/SAFETY.md) cobre as execuções em CPU e CUDA.
+[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/SAFETY.md) · [Guia do uv](notebooks/README.md)
+
+~~~sh
+uv build --wheel python --out-dir build/python/dist
+uv run --locked --project notebooks --python 3.12 jupyter lab
+~~~
 
 ### Contadores do repositório
 
-Os comandos contam, nesta ordem, os commits com “sorry” na mensagem e os que registram uma reversão.
-Execute em um clone completo para contar o histórico que leva ao commit atual.
+Em um clone completo, conte as mensagens com “sorry” e as reversões no histórico atual, nessa ordem.
 
 ~~~sh
 git rev-list --count --regexp-ignore-case --grep='\<sorry\>' HEAD

@@ -29,14 +29,16 @@
 
 ## Python and notebooks
 
-Use the [Python package 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) and follow the
-[24-hour benchmark notebook](notebooks/24h-quarter-degree-benchmark.ipynb).
-The [safety review](notebooks/SAFETY.md) covers CPU and CUDA runs.
+[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/SAFETY.md) · [uv guide](notebooks/README.md)
+
+~~~sh
+uv build --wheel python --out-dir build/python/dist
+uv run --locked --project notebooks --python 3.12 jupyter lab
+~~~
 
 ### Repository counters
 
-Count commits with “sorry” in the message and commits that record a revert, in that order.
-Run these commands from a full checkout to count the history reachable from the current commit.
+From a full checkout, count “sorry” messages and reverts in the current history, in that order.
 
 ~~~sh
 git rev-list --count --regexp-ignore-case --grep='\<sorry\>' HEAD

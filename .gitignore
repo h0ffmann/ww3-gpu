@@ -72,6 +72,12 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.uv-cache/
+/dist/
+/notebooks/dist/
 
 # editors / OS
 .DS_Store

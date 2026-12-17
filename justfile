@@ -80,6 +80,10 @@ benchmark-quarter-degree *args:
     python3 scripts/quarter_degree_benchmark.py "$@"
 
 
+# Build and verify the shared notebook package with the locked environment.
+notebook-build:
+    bash scripts/notebook-build.sh
+
 # Execute the archived 24-hour notebook and save its outputs.
 notebook-24h output="":
     bash scripts/notebook-24h.sh archive "" "$1"
