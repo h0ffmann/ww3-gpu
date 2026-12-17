@@ -8,6 +8,15 @@ Kokkos OpenMP and resident Kokkos CUDA.
 [Open the executed progress notebook](24h-workstation-progress.ipynb) for
 the measured timings, byte comparisons and telemetry available so far.
 
+## Completed notebooks
+
+- [Live Papermill execution](24h-workstation-live-run.ipynb) preserves the run's model logs and figures.
+- [Polars analysis and byte comparisons](24h-workstation-executed.ipynb) uses the same measured output files.
+- [Memory and temperature](24h-workstation-telemetry.ipynb) shows the full sampled trace and per-runtime peaks.
+
+See the [four timing arms](members.tsv), [byte verdicts](grid-validation.tsv)
+and [run metadata](notebook-host.json).
+
 ## Reproduce the launcher
 
 Install the notebook dependencies and the 0.3.1 Python binding in an isolated
