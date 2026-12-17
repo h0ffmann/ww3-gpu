@@ -5,6 +5,8 @@ library (`ww_kokkos`), the intro programs, the GoogleTest suites of the
 intro programs and the tools, and the C++ tools. The first ported source term, `W3SNL1`/`INSNL1` (the DIA nonlinear
 interactions), lives in `src/ww_kokkos/snl1_*`.
 
+[Generated CUDA](../CUDA.md) describes the standalone CUDA export from a Kokkos loop.
+
 ## Toolchain
 
 Everything is built inside the pinned `picasso/labs/pratico` shells. They are
