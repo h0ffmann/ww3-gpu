@@ -16,3 +16,8 @@ the other ledger.
 profile (`bench_small`, 120 × 80 points, 12 h, one thread, gprof, 2026-10-14). On 2026-10-17 the
 same ledger had 310, 60 and 10 routines, with the same shares to one decimal: routines were
 added to the ledger after that date. chaceon counts come from `just port-summary`. {#tbl:ladders}
+
+By 17 December 2026 the [updated inventory](https://github.com/h0ffmann/ww3-gpu/blob/7d4ce1a/site/data/port_score.tsv)
+recorded 344 translated routines, 91 wired and 28 with regression evidence
+out of 1,023 (v). These counts describe the port as a whole. They do not
+certify a specific forecast run.

@@ -144,7 +144,8 @@ por pares)}
 \begin{center}
 {\LARGE\bfseries Modelos de ondas em GPUs\par}
 \vspace{4pt}
-{\large Um teste de 24 horas do WAVEWATCH III com Kokkos CUDA residente\par}
+{\large Tempos de previsão do WAVEWATCH III e custo de acrescentar uma
+RTX 4090\par}
 \vspace{12pt}
 {\large Matheus
 Hoffmann}\,\href{https://orcid.org/0009-0009-1056-7661}{\footnotesize\color{fabric}ORCID 0009-0009-1056-7661}\\
@@ -159,15 +160,19 @@ D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}
 {\small\itshape Orientador do primeiro autor. Universidade Federal do
 Rio de Janeiro, Brasil}\par\vspace{4pt}
 \vspace{6pt}
-{\small 2026-12-05 \textperiodcentered{} revisão em preparação
+{\small 2026-12-17 \textperiodcentered{} revisão em preparação
 (preprint, sem revisão por
 pares) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
 \begin{quote}
-\small\textbf{Resumo.} Medimos a aceleração em GPU de previsões espectrais de ondas com o
-WAVEWATCH III. Para o primeiro membro de 24 horas, em uma grade de 241 ×
-41 pontos com resolução de 0,25°, a mediana do tempo de execução de
+\small\textbf{Resumo.} No caso de 24 horas com vento de 10 m/s, o uso da
+RTX 4090 com Kokkos reduziu a mediana de 31,180 s na CPU para 5,560 s.
+Com utilização igual, estimamos redução de 42,0\% no custo dos
+componentes por unidade de vazão. Medimos a aceleração em GPU de
+previsões espectrais de ondas com o WAVEWATCH III. Para o primeiro
+membro de 24 horas com vento de 8 m/s, em uma grade de 241 × 41 pontos
+com resolução de 0,25°, a mediana do tempo de execução de
 \texttt{ww3\_shel} em três rodadas foi de 6,020 s com Kokkos CUDA
 residente em uma NVIDIA GeForce RTX 4090 e de 75,020 s com o Fortran da
 NOAA e 32 threads OpenMP em um Intel Core i9-14900, uma aceleração de
@@ -457,6 +462,13 @@ a partir de SPIR-V no Vulkan de CPU; 5.189 linhas \\
 Idêntico numa GPU real & \emph{gpu}: nenhum & \emph{cuda}: nenhum \\
 \end{longtable}
 
+Em 17 de dezembro de 2026, o
+\href{https://github.com/h0ffmann/ww3-gpu/blob/7d4ce1a/site/data/port_score.tsv}{inventário
+atualizado} registrava 344 rotinas traduzidas, 91 conectadas e 28 com
+evidências de testes de regressão entre 1.023 (v). As contagens
+descrevem o porte como um todo. Elas não certificam uma previsão
+específica.
+
 \section{O que cada projeto encontrou}\label{sec:found}
 
 \textbf{ww3-gpu: a referência é o código otimizado.} A identidade byte a
@@ -744,6 +756,65 @@ para medir os tempos ⚠ (\citeproc{ref-fullmodeltiming}{Hoffmann 2026j}).
 O chaceon ainda não tem execução medida em GPU. Sua referência é a linha
 MetOcean do WW3, enquanto o caminho Fortran do ww3-gpu vem da NOAA-EMC.
 A comparação dos dois portes associa as rotinas pelo nome.
+
+\section{Custo de acrescentar uma RTX
+4090}\label{custo-de-acrescentar-uma-rtx-4090}
+
+A comparação original mudou o programa e o processador. Para avaliar a
+compra da placa, comparamos também Kokkos OpenMP e CUDA no mesmo
+i9-14900. A CPU continua a executar o controle em Fortran. A grade tem
+241 × 41 pontos. Usamos 32 CPUs lógicas. A tabela mostra a mediana em
+segundos de três rodadas de 24 horas ou dez de sete dias (v). Faltam os
+testes estritos nessas revisões ⚠.
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\toprule\noalign{}
+Horizonte e vento & NOAA & MetOcean & Kokkos CPU & Kokkos CUDA \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+24 h, 8 m/s & 75,020 & 136,990 & 42,630 & 6,020 \\
+24 h, 10 m/s & 65,151 & 108,730 & 31,180 & 5,560 \\
+168 h, 10 m/s & n/d & 219,885 & n/d & 25,085 \\
+\end{longtable}
+
+O
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md}{primeiro
+caso} deu 12,46 vezes frente à NOAA. Nos
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/speedups.ipynb}{testes
+posteriores} de 24 horas, os fatores foram 11,72 frente à NOAA e 5,61
+frente ao Kokkos na CPU. Os arquivos nativos da grade coincidiram com
+CUDA. Em sete dias, o fator de 8,77 usa a MetOcean, cuja saída diferiu.
+Não se pode inferir economia para resultados iguais. Fortran e CUDA no
+mesmo executável produziram grades idênticas (v).
+
+\subsection{Capital e memória}\label{capital-e-memuxf3ria}
+
+Os
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv}{preços}
+combinam CPU e 16 GB de RAM de dezembro de 2026 (R\$ 2.999,99 e R\$
+2.508,75) com uma oferta da GPU de maio de 2025 (R\$ 12.399,90). O
+subtotal passa de R\$ 5.508,74 para R\$ 17.908,64.
+
+Com utilização igual e previsões consecutivas, o capital por unidade de
+vazão é proporcional ao preço vezes a mediana do tempo. A redução
+estimada é \(1-(17908.64/5508.74)(t_{GPU}/t_{CPU})\). Frente à NOAA foi
+de 73,9\% no caso original e 72,3\% no posterior. Frente ao Kokkos na
+CPU foi de 42,0\% no caso posterior (v). Quatro ciclos diários podem
+deixar recursos ociosos. Não estimamos retorno financeiro. Excluímos as
+demais peças, energia, refrigeração e operação.
+
+Na rodada posterior de 24 horas, os picos da soma da memória residente
+dos processos foram 335,6 MiB na NOAA, 4.725,9 na MetOcean (uma
+repetição amostrada), 1.470,3 no Kokkos CPU e 566,2 no host com CUDA. Em
+sete dias, foram 4.727,9 e 563,3 MiB na MetOcean e no host com CUDA. A
+memória da GPU usada pelo modelo atingiu 1.576 MiB em ambos os casos
+posteriores. A soma pode contar páginas compartilhadas mais de uma vez e
+a amostragem pode perder picos. Não há essas medidas no primeiro caso.
+Os 16 GB são uma hipótese de preço. Não testamos configurações menores.
+Use \texttt{python3\ pubs/preprint/component\_cost.py} e consulte os
+\href{https://github.com/h0ffmann/ww3-gpu/tree/main/notebooks/executed}{registros}.
 
 \section{Próximos passos}\label{sec:next}
 

@@ -150,6 +150,21 @@ Use `just bqdh7` for seven simulated days per member.
 
 [Worker settings and timing method](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members).
 
+## What does adding an RTX 4090 cost?
+
+(v) The GPU adds R$12,399.90 to a modeled CPU and RAM subtotal of R$5,508.74.
+Both configurations keep the i9-14900 and an assumed 16 GB of host RAM.
+At equal sustained utilization, the historical 24-hour case gives **73.9% lower
+component cost per unit throughput** against NOAA Fortran. The newer case gives
+**42.0% lower** against Kokkos CPU, the faster CPU option. These estimates
+exclude the rest of the workstation, electricity and operating costs.
+
+The newer CPU jobs peaked at 335.6 MiB (NOAA) and 1,470.3 MiB (Kokkos) of
+sampled summed resident memory. The GPU job still used 566.2 MiB on the host.
+These samples cannot establish minimum RAM. Strict regtests pending ⚠.
+[Prices, assumptions and timings](pubs/preprint/prose/052-cost.md).
+Recalculate with `python3 pubs/preprint/component_cost.py`.
+
 ## publications
 
 | What | Read |
@@ -282,7 +297,7 @@ The notebook provenance records the source and model revisions for each run.
 }
 ~~~
 
-For the benchmark methodology and the published 24-hour result, cite the
+For the 24-hour result in the aiXiv v4 abstract, cite the
 [preprint by Matheus Hoffmann, Pedro Veras Guimarães and Pedro Cruz](https://aixiv.online/abs/2611.01104).
 
 ~~~bibtex

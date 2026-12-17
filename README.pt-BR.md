@@ -154,6 +154,21 @@ Use `just bqdh7` para simular sete dias por membro.
 
 [Configuração do paralelismo e método de medição](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members) (em inglês).
 
+## Quanto custa acrescentar uma RTX 4090?
+
+(v) A placa acrescenta R$ 12.399,90 aos R$ 5.508,74 estimados para o i9-14900
+e 16 GB de RAM nas duas configurações. Com utilização sustentada igual,
+o custo dos componentes por unidade de vazão caiu **73,9%** no cenário
+original de 24 horas com Fortran da NOAA como referência. No caso mais
+recente, a redução estimada foi de **42,0%** frente ao Kokkos na CPU, a opção
+mais rápida sem GPU. A conta exclui as demais peças, a energia e a operação.
+
+Na rodada mais recente, os picos observados da soma da memória residente
+foram 335,6 MiB (NOAA), 1.470,3 MiB (Kokkos na CPU) e 566,2 MiB no host com
+GPU. As amostras não determinam a RAM mínima. Testes estritos pendentes ⚠.
+[Preços, hipóteses e tempos](pubs/preprint/prose-pt-BR/072-custo.md).
+Recalcule com `python3 pubs/preprint/component_cost.py`.
+
 ## publicações
 
 | O quê | Ler |
@@ -267,7 +282,7 @@ ABNT (NBR 6023):
 
 Para citar a versão 0.3.1 usada nos notebooks, use o [DOI dessa versão no Zenodo](https://doi.org/10.5281/zenodo.25306546). Os notebooks registram as revisões do código e do modelo de cada execução.
 
-Para citar o método e o resultado de 24 horas do artigo, use o [preprint de Matheus Hoffmann, Pedro Veras Guimarães e Pedro Cruz](https://aixiv.online/abs/2611.01104).
+Para citar o resultado de 24 horas do resumo da versão 4, use o [preprint de Matheus Hoffmann, Pedro Veras Guimarães e Pedro Cruz](https://aixiv.online/abs/2611.01104).
 
 O BibTeX está no [README em inglês](README.md#how-to-cite). Cite o WW3 separadamente, pelo manual
 do usuário do WAVEWATCH III Development Group da versão que você rodou.
