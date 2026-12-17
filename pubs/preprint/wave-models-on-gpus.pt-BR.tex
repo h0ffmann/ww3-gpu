@@ -135,7 +135,7 @@ bit, Kokkos, previsão de ondas, porte para GPU, agentes de programação},
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \fancyfoot[L]{\footnotesize\color{gray}Modelos de ondas em
-GPUs \textperiodcentered{} v7 (preprint, sem revisão por pares)}
+GPUs \textperiodcentered{} v8 (preprint, sem revisão por pares)}
 \fancyfoot[R]{\footnotesize\color{gray}rev.~\revision{} \textperiodcentered{} \thepage}
 
 \begin{document}
@@ -159,7 +159,7 @@ D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}
 {\small\itshape Orientador do primeiro autor. Universidade Federal do
 Rio de Janeiro, Brasil}\par\vspace{4pt}
 \vspace{6pt}
-{\small 2026-12-17 \textperiodcentered{} v7 (preprint, sem revisão por
+{\small 2026-12-17 \textperiodcentered{} v8 (preprint, sem revisão por
 pares) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
@@ -705,6 +705,21 @@ sete dias, o fator de 8,77 usa a MetOcean, cuja saída diferiu. Não se
 pode inferir economia para resultados iguais. Fortran e CUDA no mesmo
 executável produziram grades idênticas (v).
 
+\begin{figure}
+\centering
+\includegraphics[width=0.73\linewidth,height=\textheight,keepaspectratio,alt={Tempo de execução em 24 horas. Os círculos mostram as três repetições e os losangos mostram as medianas.}]{figures/24h-wall-time.pdf}
+\caption{Tempo de execução em 24 horas. Os círculos mostram as três
+repetições e os losangos mostram as medianas.}\label{fig:daywall}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Previsão de sete dias. Cada traço fino representa uma das dez repetições. A linha preta mostra a média aritmética. A tabela usa medianas.}]{figures/seven-day-timing.pdf}
+\caption{Previsão de sete dias. Cada traço fino representa uma das dez
+repetições. A linha preta mostra a média aritmética. A tabela usa
+medianas.}\label{fig:weektiming}
+\end{figure}
+
 \subsection{Capital e memória}\label{capital-e-memuxf3ria}
 
 Os
@@ -752,14 +767,30 @@ das durações dos kernels foi de 22,460 s (v). A propagação espacial
 respondeu por 58,3\% a 58,6\% da soma. A sobreposição impede interpretar
 a soma como duração da previsão.
 
-\textbf{Previsão CUDA independente: sem medição nos dois horizontes.} Os
-\href{https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/CUDA.md}{arquivos
-CUDA gerados} a partir de Fortran e Kokkos implementam o mesmo laço de
-sinalização de contorno, \texttt{SET\_IOBPA\_PDLIB}. Nenhum dos dois
-avança a previsão estruturada. Um passo numérico residente manteria o
-estado e os cálculos na GPU entre saídas. A CPU ainda poderia lançar
-kernels e gravar arquivos. Medir a aceleração exige um modelo completo,
-saídas iguais e repetições de ponta a ponta.
+\subsection{Medição do kernel CUDA
+puro}\label{mediuxe7uxe3o-do-kernel-cuda-puro}
+
+\begin{enumerate}
+\def\labelenumi{(\alph{enumi})}
+\setcounter{enumi}{21}
+\tightlist
+\item
+  Medimos \texttt{SET\_IOBPA\_PDLIB} na RTX 4090 com os dois arquivos
+  CUDA gerados. O Nsight Systems registrou 1,070 µs por execução na
+  versão gerada do Fortran e 1,152 µs na do Kokkos. A chamada no
+  processador, com sincronização, levou 4,675 e 4,484 µs,
+  respectivamente. Cada valor é a mediana de três médias de 20 chamadas
+  após três aquecimentos. O
+  \href{https://github.com/h0ffmann/ww3-gpu/blob/f07af2c/CUDA.md\#rtx-4090-boundary-timings}{procedimento
+  e os dados} separam as medições do dispositivo e do processador.
+\end{enumerate}
+
+As duas máscaras são idênticas. Os 9.881 indicadores coincidiram byte a
+byte e todos eram zero. A máscara não exerce o ramo ativo. Nenhum dos
+seis perfis de previsão registrou esse kernel. A comparação dos 13
+arquivos de grade do Kokkos CUDA e dos seis perfis com o Fortran do
+mesmo executável confirmou igualdade byte a byte. Esses arquivos vieram
+da previsão híbrida. O CUDA puro não gerou uma previsão.
 
 \section{Próximos passos}\label{sec:next}
 
@@ -810,8 +841,8 @@ registros de regressão. O PR 207 de manutenção inclui \texttt{eef5620},
 que reverteu uma dependência. Nenhum título indicou um PR dedicado à
 reversão.
 
-\subsection{Registros públicos e
-locais}\label{registros-puxfablicos-e-locais}
+\subsection{Registros públicos e locais na versão
+7}\label{registros-puxfablicos-e-locais-na-versuxe3o-7}
 
 \begin{longtable}[]{@{}lrrr@{}}
 \caption{\label{tbl:agents}\href{https://aixiv.online/abs/2611.01104\#process}{Arquivo
@@ -851,6 +882,11 @@ três sessões, nove pedidos receberam respostas de
 quarta, um pedido recebeu resposta de \texttt{glm-5.4}. Essas
 observações locais ⚠ não estabelecem autoria do código. Excluímos essas
 quatro sessões da tabela e do arquivo público.
+
+Na versão 8, o arquivo público passou a 43 registros (v). Aos dez da
+tabela somaram-se oito exportações do Claude Web, 21 trechos do Codex e
+quatro do OpenCode, inclusive três do DeepSeek V4.1 Flash. Os trechos
+omitem dados privados e outros projetos.
 
 O inventário local conta arquivos do projeto com atividade de usuário e
 assistente, inclusive subagentes, e uma exportação do OpenCode.
