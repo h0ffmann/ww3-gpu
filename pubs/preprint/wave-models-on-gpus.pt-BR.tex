@@ -135,8 +135,7 @@ bit, Kokkos, previsão de ondas, porte para GPU, agentes de programação},
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \fancyfoot[L]{\footnotesize\color{gray}Modelos de ondas em
-GPUs \textperiodcentered{} revisão em preparação (preprint, sem revisão
-por pares)}
+GPUs \textperiodcentered{} v5 (preprint, sem revisão por pares)}
 \fancyfoot[R]{\footnotesize\color{gray}rev.~\revision{} \textperiodcentered{} \thepage}
 
 \begin{document}
@@ -160,28 +159,27 @@ D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}
 {\small\itshape Orientador do primeiro autor. Universidade Federal do
 Rio de Janeiro, Brasil}\par\vspace{4pt}
 \vspace{6pt}
-{\small 2026-12-17 \textperiodcentered{} revisão em preparação
-(preprint, sem revisão por
+{\small 2026-12-17 \textperiodcentered{} v5 (preprint, sem revisão por
 pares) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
 \begin{quote}
-\small\textbf{Resumo.} No caso de 24 horas com vento de 10 m/s, o uso da
-RTX 4090 com Kokkos reduziu a mediana de 31,180 s na CPU para 5,560 s.
-Com utilização igual, estimamos redução de 42,0\% no custo dos
-componentes por unidade de vazão. Medimos a aceleração em GPU de
-previsões espectrais de ondas com o WAVEWATCH III. Para o primeiro
-membro de 24 horas com vento de 8 m/s, em uma grade de 241 × 41 pontos
-com resolução de 0,25°, a mediana do tempo de execução de
-\texttt{ww3\_shel} em três rodadas foi de 6,020 s com Kokkos CUDA
-residente em uma NVIDIA GeForce RTX 4090 e de 75,020 s com o Fortran da
-NOAA e 32 threads OpenMP em um Intel Core i9-14900, uma aceleração de
-12,46 vezes (v). Os executáveis concordaram em todos os campos numéricos
-comuns desse membro. A comparação de tempos dos cinco membros e os
-testes estritos da matriz de regressão estão pendentes ⚠. O trabalho
-teve coorientação no LabECO, UFSC.
-\href{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md}{Comandos,
-tempos medidos e comparação das saídas}.
+\small\textbf{Resumo.} Medimos a execução do WAVEWATCH III em uma grade
+no Intel Core i9-14900 com 32 CPUs lógicas e uma NVIDIA RTX 4090. Para
+24 horas, 241 × 41 pontos e vento de 10 m/s, as medianas de três rodadas
+foram 65,151 s no Fortran da NOAA, 31,180 s no Kokkos OpenMP e 5,560 s
+no Kokkos CUDA híbrido. Com a GPU, a vazão do Kokkos foi 5,61 vezes
+maior. Os picos observados de memória residente no host foram 1.470,3
+MiB no Kokkos CPU e 566,2 MiB com CUDA. Com utilização igual, 16 GB de
+RAM em ambos os cenários e um preço histórico da GPU, o capital estimado
+em componentes por unidade de vazão caiu 42,0\%. As estimativas
+anteriores de 12,46 vezes e 73,9\% usaram o Fortran da NOAA e vento de 8
+m/s. Para sete dias, as medianas de dez rodadas foram 219,885 s no
+Fortran da MetOcean e 25,085 s no CUDA híbrido (8,77 vezes). As grades
+nativas diferiram, portanto não estimamos economia para saídas
+equivalentes em sete dias. No mesmo executável, os arquivos de grade do
+Fortran e do CUDA coincidiram. Faltam os testes completos de regressão.
+Excluímos outros componentes e custos operacionais.
 
 \textbf{Palavras-chave:} WAVEWATCH III; reprodutibilidade bit a
 bit; Kokkos; previsão de ondas; porte para GPU; agentes de programação.
@@ -855,20 +853,11 @@ em partes que rodam um ponto de mar por faixa vetorial (commit
 saída desse commit foram idênticos byte a byte ao Fortran do mesmo
 executável nos casos \texttt{smoke} e \texttt{full}.
 
-Cada repositório publica as regras, as skills e os hooks dos agentes no
-arquivo \texttt{AGENTS.md} e no diretório \texttt{.claude/}. Cada número
-deste texto vem de um arquivo de um repositório, no commit que o texto
-nomeia. Nada foi executado para este texto. Cada afirmação foi conferida
-em 2026-11-11 contra a fonte e o commit que ela nomeia; um ⚠ marca uma
-afirmação que não foi conferida numa fonte primária. A física do WW3 é
-usada sem mudança; WAVEWATCH III é marca registrada da NOAA.
-
-\textbf{Aviso.} Hoje, os dois repositórios estão configurados para o
-Claude Code. Os autores vão continuar o trabalho para qualquer agente de
-programação conseguir usar o ww3-gpu e o chaceon. Esse trabalho inclui
-agentes que rodam modelos locais com o Ollama. O trabalho não está
-completo, e este texto não afirma resultados para outros agentes nem
-para modelos locais.
+Claude Code, Codex, Qwen Code e OpenCode auxiliaram o projeto sob
+supervisão humana. A revisão de dezembro usa rodadas arquivadas e
+recalcula os custos dos componentes com ofertas datadas. A contagem de
+sessões não mede esforço humano, precisão do modelo nem número de
+experimentos independentes. WAVEWATCH III é marca registrada da NOAA.
 
 \section*{Referências}\label{referuxeancias}
 \addcontentsline{toc}{section}{Referências}
