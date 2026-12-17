@@ -122,8 +122,8 @@
   pdftitle={Wave models on GPUs},
   pdfauthor={Matheus Hoffmann; Pedro Veras Guimarães, PhD; Pedro Cruz,
 D.Sc.},
-  pdfkeywords={WAVEWATCH III, bit-for-bit
-reproducibility, Kokkos, wave forecasting, GPU porting, coding agents},
+  pdfkeywords={WAVEWATCH III, bit-for-bit reproducibility, Kokkos, wave
+forecasting, GPU porting, coding agents},
   colorlinks=true, linkcolor=fabric, citecolor=fabric, urlcolor=fabric,
   pdfcreator={Paper Fabric (pandoc + XeLaTeX)}}
 \urlstyle{same}
@@ -135,7 +135,7 @@ reproducibility, Kokkos, wave forecasting, GPU porting, coding agents},
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \fancyfoot[L]{\footnotesize\color{gray}Wave models on
-GPUs \textperiodcentered{} revision draft (preprint, not peer reviewed)}
+GPUs \textperiodcentered{} v5 (preprint, not peer reviewed)}
 \fancyfoot[R]{\footnotesize\color{gray}rev.~\revision{} \textperiodcentered{} \thepage}
 
 \begin{document}
@@ -143,7 +143,8 @@ GPUs \textperiodcentered{} revision draft (preprint, not peer reviewed)}
 \begin{center}
 {\LARGE\bfseries Wave models on GPUs\par}
 \vspace{4pt}
-{\large A 24-hour WAVEWATCH III benchmark with resident Kokkos CUDA\par}
+{\large WAVEWATCH III forecast timings and the component cost of adding
+an RTX 4090\par}
 \vspace{12pt}
 {\large Matheus
 Hoffmann}\,\href{https://orcid.org/0009-0009-1056-7661}{\footnotesize\color{fabric}ORCID 0009-0009-1056-7661}\\
@@ -158,21 +159,27 @@ D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}
 {\small\itshape Advisor of the first author. Universidade Federal do Rio
 de Janeiro, Brazil}\par\vspace{4pt}
 \vspace{6pt}
-{\small 5 December 2026 \textperiodcentered{} revision draft (preprint,
-not peer reviewed) \textperiodcentered{} rev.~\revision\par}
+{\small 17 December 2026 \textperiodcentered{} v5 (preprint, not peer
+reviewed) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
 \begin{quote}
-\small\textbf{Abstract.} We measure GPU acceleration of WAVEWATCH III spectral wave forecasts.
-For the first 24-hour wind member on a 241 × 41 grid at 0.25°, median
-\texttt{ww3\_shel} wall time over three runs was 6.020 s with resident
-Kokkos CUDA on one NVIDIA GeForce RTX 4090 and 75.020 s with NOAA
-Fortran using 32 OpenMP threads on an Intel Core i9-14900, a 12.46×
-speedup (v). The builds agreed on all common numeric fields for this
-member. The full five-member timing comparison and strict matrix
-regression test are pending ⚠. The work was co-advised at LabECO, UFSC.
-\href{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md}{Benchmark
-commands, raw timings and output agreement}.
+\small\textbf{Abstract.} We timed the single-grid WAVEWATCH III forecast
+program on an Intel Core i9-14900 with 32 logical CPUs and an NVIDIA RTX
+4090. For a 24-hour forecast on a 241 × 41 grid with 10 m/s wind, median
+wall time over three runs was 65.151 s for NOAA Fortran, 31.180 s for
+Kokkos OpenMP and 5.560 s for hybrid Kokkos CUDA. Adding the GPU to the
+Kokkos setup gave 5.61× the CPU throughput. Sampled job resident memory
+on the host peaked at 1,470.3 MiB for Kokkos CPU and 566.2 MiB for CUDA.
+With equal sustained utilization, an assumed 16 GB of host RAM in both
+configurations and a historical GPU price, modeled component capital per
+unit throughput fell by 42.0\%. The earlier 12.46× and 73.9\% estimates
+used NOAA Fortran and 8 m/s wind. For seven days, ten-run medians were
+219.885 s for MetOcean Fortran and 25.085 s for hybrid CUDA (8.77×).
+Their native grid outputs differed, so we infer no equivalent-output
+savings for seven days. The same executable's Fortran and CUDA grid
+files matched. Full regression testing remains pending. These estimates
+exclude other components and operating costs.
 
 \textbf{Keywords:} WAVEWATCH III; bit-for-bit
 reproducibility; Kokkos; wave forecasting; GPU porting; coding agents.
@@ -441,6 +448,12 @@ Identical through a GPU API & none & \emph{spirv}: the same files from
 SPIR-V on CPU Vulkan; 5 189 lines \\
 Identical on a real GPU & \emph{gpu}: none & \emph{cuda}: none \\
 \end{longtable}
+
+By 17 December 2026 the
+\href{https://github.com/h0ffmann/ww3-gpu/blob/7d4ce1a/site/data/port_score.tsv}{updated
+inventory} recorded 344 translated routines, 91 wired and 28 with
+regression evidence out of 1,023 (v). These counts describe the port as
+a whole. They do not certify a specific forecast run.
 
 \section{What each project found}\label{sec:found}
 
@@ -718,6 +731,69 @@ measured GPU run. Its reference is the MetOcean line of WW3, while the
 Fortran path in ww3-gpu comes from NOAA-EMC. The comparison of the two
 ports pairs routines by name.
 
+\section{The cost of adding an RTX
+4090}\label{the-cost-of-adding-an-rtx-4090}
+
+The original forecast compared two changes together, from NOAA Fortran
+to Kokkos and from CPU to hybrid execution. To assess the GPU purchase,
+we also compare Kokkos OpenMP and Kokkos CUDA on the same i9-14900 host.
+The CPU still runs the Fortran driver. All runs below use 32 logical
+CPUs and a 241 × 41 grid. Entries are median model seconds over three
+runs for 24 hours and ten for seven days (v). Strict regression tests at
+these revisions remain pending ⚠.
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\toprule\noalign{}
+Horizon and wind & NOAA & MetOcean & Kokkos CPU & Kokkos CUDA \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+24 h, 8 m/s & 75.020 & 136.990 & 42.630 & 6.020 \\
+24 h, 10 m/s & 65.151 & 108.730 & 31.180 & 5.560 \\
+168 h, 10 m/s & n/a & 219.885 & n/a & 25.085 \\
+\end{longtable}
+
+The
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md}{first
+case} gave 12.46× against NOAA. In the
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/speedups.ipynb}{later
+runs} the 24-hour ratios were 11.72× against NOAA and 5.61× against
+Kokkos CPU. Their native grids matched CUDA. The seven-day ratio of
+8.77× uses MetOcean, whose native grid differed. It cannot establish
+equivalent-output savings. The same executable's Fortran and CUDA grids
+agreed (v).
+
+\subsection{Capital and memory}\label{capital-and-memory}
+
+The
+\href{https://github.com/h0ffmann/ww3-gpu/blob/main/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv}{price
+snapshot} combines December 2026 CPU and 16 GB RAM offers (R\$2,999.99
+and R\$2,508.75) with a May 2025 GPU offer (R\$12,399.90). The modeled
+subtotal rises from R\$5,508.74 to R\$17,908.64. These prices were
+observed on different dates.
+
+For equal utilization and repeated serial forecasts, capital per unit
+throughput is proportional to component price times median runtime. The
+estimated reduction is \(1-(17908.64/5508.74)(t_{GPU}/t_{CPU})\). It is
+73.9\% for the original NOAA comparison, 72.3\% for the later NOAA
+comparison and 42.0\% for the later Kokkos CPU comparison (v). A fixed
+four-cycle schedule may leave capacity idle. No reduction in bills or
+payback period follows. Other parts, power, cooling and operations are
+excluded.
+
+Sampled peak summed job resident memory in the later 24-hour runs was
+335.6 MiB for NOAA, 4,725.9 for MetOcean (one timed repeat sampled),
+1,470.3 for Kokkos CPU and 566.2 for CUDA on the host. Seven-day peaks
+were 4,727.9 and 563.3 MiB for MetOcean and CUDA. Model GPU memory
+peaked at 1,576 MiB in both later cases. Sums can count shared pages
+twice and sampling can miss peaks. The original run lacks these
+measurements. The common 16 GB allowance is a pricing assumption.
+Smaller memory configurations were not benchmarked. Recompute with
+\texttt{python3\ pubs/preprint/component\_cost.py} and see the
+\href{https://github.com/h0ffmann/ww3-gpu/tree/main/notebooks/executed}{measurement
+records}.
+
 \section{Next steps}\label{sec:next}
 
 The authors plan four steps:
@@ -754,19 +830,12 @@ that run one sea point per vector lane (ww3-gpu commit \texttt{9cef132},
 841 lines added). Its output files were byte-identical to the Fortran of
 the same executable on the \texttt{smoke} and \texttt{full} cases.
 
-Each repository publishes the rules, skills and hooks of its agents in
-its \texttt{AGENTS.md} file and its \texttt{.claude/} directory. Every
-number in this note comes from a file of a repository at the commit that
-the note names. Nothing was run for this note. Each claim was checked on
-2026-11-11 against the source and the commit that it names; a ⚠ marks a
-claim that was not checked against a primary source. The physics of WW3
-is used without change; WAVEWATCH III is a registered trademark of NOAA.
-
-\textbf{Disclaimer.} Today, both repositories are set up for Claude
-Code. The authors will continue to work so that any coding agent can use
-ww3-gpu and chaceon. This includes agents that run local models with
-Ollama. This work is not complete, and this note does not claim results
-for other agents or for local models.
+Claude Code, Codex, Qwen Code and OpenCode assisted with the project
+under human supervision. The December revision uses archived benchmark
+runs and recomputes component estimates from dated offers. Session
+counts do not measure human effort, model accuracy or the number of
+independent experiments. WAVEWATCH III is a registered trademark of
+NOAA.
 
 \section*{References}\label{references}
 \addcontentsline{toc}{section}{References}

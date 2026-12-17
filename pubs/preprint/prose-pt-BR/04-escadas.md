@@ -17,3 +17,8 @@ execução vêm de um perfil (`bench_small`, 120 × 80 pontos, 12 h, uma thread,
 Em 2026-10-17, o mesmo registro tinha 310, 60 e 10 rotinas, com as mesmas frações até uma casa
 decimal: rotinas entraram no registro depois dessa data. As contagens do chaceon vêm de
 `just port-summary`. {#tbl:ladders}
+
+Em 17 de dezembro de 2026, o [inventário atualizado](https://github.com/h0ffmann/ww3-gpu/blob/7d4ce1a/site/data/port_score.tsv)
+registrava 344 rotinas traduzidas, 91 conectadas e 28 com evidências de
+testes de regressão entre 1.023 (v). As contagens descrevem o porte como
+um todo. Elas não certificam uma previsão específica.
