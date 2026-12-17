@@ -20,22 +20,13 @@ PATHS = {
 
 
 def compare_forecasts(folder: Path, repeats: int) -> pl.DataFrame:
-    timing = pl.read_csv(folder / "summary.tsv", separator="\t", comment_prefix="#")
     allocation = pl.read_csv(folder / "runtime-allocation.csv")
-    measured: dict[str, list[float]] = {}
-    for row in timing.iter_rows(named=True):
-        samples = [float(value) for value in row["runs s"].split()]
-        if len(samples) != repeats or not all(isfinite(x) and x > 0 for x in samples):
-            raise ValueError(f"Invalid repeats for {row['build']}")
-        if not isclose(median(samples), row["median s"], abs_tol=0.00051):
-            raise ValueError(f"Median disagrees with summary for {row['build']}")
-        measured[row["build"]] = samples
-
     full_host = allocation["affinity vCPUs"].min() == 32
-    reference = min(median(measured[name]) for name in (NOAA, METOCEAN) if name in measured)
+    timing = checked_timings(folder / "summary.tsv", repeats)
+    reference = min((timing[key] for key in (NOAA, METOCEAN) if key in timing), key=median)
     rows = []
     for name, execution in PATHS.items():
-        values = measured.get(name)
+        values = timing.get(name)
         rows.append({
             "Runtime": name,
             "Execution": execution,
@@ -43,7 +34,7 @@ def compare_forecasts(folder: Path, repeats: int) -> pl.DataFrame:
             "Min (s)": min(values) if values else None,
             "Median (s)": median(values) if values else None,
             "Max (s)": max(values) if values else None,
-            "Speedup": reference / median(values) if values and full_host else None,
+            "Speedup": round(median(reference) / median(values), 2) if values and full_host else None,
         })
     return (
         pl.DataFrame(rows)
@@ -67,3 +58,57 @@ def resource_peaks(folder: Path) -> pl.DataFrame:
 
 def grid_comparisons(folder: Path) -> pl.DataFrame:
     return pl.read_csv(folder / "grid-validation.tsv", separator="\t")
+
+
+def checked_timings(path: Path, repeats: int) -> dict[str, list[float]]:
+    measured: dict[str, list[float]] = {}
+    data = pl.read_csv(path, separator="\t", comment_prefix="#")
+    if data["build"].n_unique() != data.height:
+        raise ValueError("Expected one summary row per runtime")
+    for row in data.iter_rows(named=True):
+        times = [float(item) for item in row["runs s"].split()]
+        if len(times) != repeats or not all(isfinite(t) and t > 0 for t in times):
+            raise ValueError(f"Invalid timing samples in {path}")
+        if not isclose(median(times), row["median s"], abs_tol=0.00051):
+            raise ValueError(f"Median mismatch in {path}")
+        measured[row["build"]] = times
+    return measured
+
+
+def speedup_table(path: Path, baseline: str, repeats: int) -> pl.DataFrame:
+    """Compare wall times within one horizon and configuration."""
+    measured = checked_timings(path, repeats)
+    reference = median(measured[baseline])
+    data = pl.DataFrame({
+        "build": list(measured),
+        "median s": [median(times) for times in measured.values()],
+    })
+    elapsed = pl.col("median s")
+    return data.select(
+        "build", "median s",
+        (reference / elapsed).round(2).alias("speedup ×"),
+        (reference - elapsed).round(3).alias("seconds saved"),
+        ((1 - elapsed / reference) * 100).round(2).alias("time saved %"),
+    )
+
+
+def fortran_baselines(path: Path, repeats: int) -> pl.DataFrame:
+    """Rank only Fortran builds timed against the same resident GPU member."""
+    measured = checked_timings(path, repeats)
+    names = sorted(
+        (name for name in (NOAA, METOCEAN) if name in measured),
+        key=lambda name: median(measured[name]),
+    )
+    ranks = ["Only timed baseline"]
+    if len(names) == 2:
+        ranks = ["Fastest", "Slowest"]
+        if median(measured[names[0]]) == median(measured[names[1]]):
+            ranks = ["Tie", "Tie"]
+    gpu = median(measured[CUDA])
+    return pl.DataFrame({
+        "Fortran": names,
+        "Rank": ranks,
+        "CPU median (s)": [median(measured[name]) for name in names],
+        "CUDA median (s)": [gpu] * len(names),
+        "Speedup ×": [round(median(measured[name]) / gpu, 2) for name in names],
+    })

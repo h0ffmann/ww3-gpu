@@ -1,0 +1,18 @@
+ww3-quarter-degree-168h
+  WAVEWATCH III calculating for 2020/01/01 00:00:00 UTC at 00:27:45
+  WAVEWATCH III calculating for 2020/01/02 00:00:00 UTC at 00:29:28
+  WAVEWATCH III calculating for 2020/01/03 00:00:00 UTC at 00:29:53
+  WAVEWATCH III calculating for 2020/01/04 00:00:00 UTC at 00:30:14
+  WAVEWATCH III calculating for 2020/01/05 00:00:00 UTC at 00:30:34
+  WAVEWATCH III calculating for 2020/01/06 00:00:00 UTC at 00:30:50
+  WAVEWATCH III calculating for 2020/01/07 00:00:00 UTC at 00:31:04
+  WAVEWATCH III calculating for 2020/01/08 00:00:00 UTC at 00:31:20
+ww3-gpu-quarter-degree-168h-cuda/kokkos
+  WAVEWATCH III calculating for 2020/01/01 00:00:00 UTC at 23:33:15
+  WAVEWATCH III calculating for 2020/01/02 00:00:00 UTC at 23:33:20
+  WAVEWATCH III calculating for 2020/01/03 00:00:00 UTC at 23:33:24
+  WAVEWATCH III calculating for 2020/01/04 00:00:00 UTC at 23:33:27
+  WAVEWATCH III calculating for 2020/01/05 00:00:00 UTC at 23:33:30
+  WAVEWATCH III calculating for 2020/01/06 00:00:00 UTC at 23:33:34
+  WAVEWATCH III calculating for 2020/01/07 00:00:00 UTC at 23:33:36
+  WAVEWATCH III calculating for 2020/01/08 00:00:00 UTC at 23:33:39
