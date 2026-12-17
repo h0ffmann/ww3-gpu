@@ -167,7 +167,9 @@ def analyse_timings(run: RunFiles) -> TimingAnalysis:
     np.testing.assert_allclose(timings["median"].to_numpy(), timings["median s"].to_numpy(),
                                atol=0.00051, rtol=0)
     columns = ["build", "source revision", "repeats", "median", "min", "max"]
-    if NOAA in timings["build"]:
+    baseline_threads = "# NOAA: switch_lab_ompg, 32 threads"
+    full_baseline = run.run_dir is None or baseline_threads in run.timing_path.read_text().splitlines()
+    if NOAA in timings["build"] and full_baseline:
         baseline = timings.filter(pl.col("build") == NOAA)["median"].item()
         timings = timings.with_columns((baseline / pl.col("median")).alias("speedup_vs_noaa"))
         columns.append("speedup_vs_noaa")
@@ -285,7 +287,8 @@ def plot_timings(run: RunFiles, analysis: TimingAnalysis, labels: dict[str, str]
                         textcoords="offset points", va="center")
         ax.set_xlim(0, max(float(row.max()) for row in analysis.samples) * 1.35)
         save_figure(fig, run.output_dir, "24h-wall-time")
-        plot_speedup(run, timings, labels)
+        if "speedup_vs_noaa" in timings.columns:
+            plot_speedup(run, timings, labels)
 
 
 def plot_speedup(run: RunFiles, timings: pl.DataFrame, labels: dict[str, str]) -> None:
