@@ -3,29 +3,16 @@
 |                         | ww3-gpu (C++/Kokkos)                                                  | chaceon (Rust)                                   |
 |:---------------------|:---------------------------------------|:-------------------------------------|
 | Forma                   | Dentro do WW3: o Fortran chama C++ por um shim `bind(C)`, uma flag para cada rotina | Substitui o WW3: nenhum Fortran num processo do chaceon |
-| Referência do WW3        | WW3 da MetOcean `7.14.mos-92e2cf6` [@metoceanww3] | WW3 da MetOcean `7.14.mos-92e2cf6` [@metoceanww3] |
+| Referência | NOAA WW3, derivação `cd057c92` | MetOcean `92e2cf66` [@metoceanww3] |
 | Paridade na CPU contra  | o caminho Fortran do mesmo executável                                 | uma referência compilada em separado             |
 | Alvos de dispositivo    | Kokkos 5.2.2, backend CUDA (`sm_89`); OpenMP na CPU                   | rust-gpu (SPIR-V, Vulkan) e Rust-CUDA (PTX)      |
-| Espectro residente no dispositivo | sim, no backend OpenMP                                      | sim, em SPIR-V no Vulkan de CPU (lavapipe)       |
-| Tamanho do porte        | 62.257 linhas de C++, 355 arquivos (2026-10-14)                       | 29.229 linhas de porte em Rust, 5.936 linhas de ferramentas |
+| Espectro residente | Kokkos CUDA (RTX 4090) | SPIR-V (lavapipe, CPU) |
+| Código analisado | 75.140 linhas C++ em 380 arquivos | Rust, `89a11e46` |
 | Métodos formais         | consultas SMT, varreduras exaustivas                                  | uma prova em Lean 4 sobre a divisão de `f32`     |
 | Licença                 | MIT, kernels em LGPL-3.0                                              | MPL-2.0                                          |
 
-: Os dois portes. Fontes: chaceon `docs/WW3_GPU_PARITY_202611.md` (2026-11-09) e `README.md` em
-`0c098fe` [@chaceon]; ww3-gpu `kokkos/PORT_STATUS.md` em `58167d7` [@ww3gpu]. {#tbl:shapes}
-
-| Métrica                     | ww3-gpu                         | chaceon                         |
-|:----------------------------|:--------------------------------|:--------------------------------|
-| Repositório criado          | 2026-09-12, 01h31 UTC           | 2026-10-23, 03h58 UTC           |
-| Primeiro commit no `main`   | 2026-09-11, 13h47 UTC, `b43a6d3` | 2026-10-23, 03h58 UTC, `3bad31a` |
-| Último commit no `main`     | 2026-11-11, 03h16 UTC, `efc0211` | 2026-11-09, 08h53 UTC, `0c098fe` |
-| Último push, qualquer branch | 2026-11-11, 03h31 UTC          | 2026-11-09, 08h53 UTC           |
-| Commits no `main`           | 800                             | 110                             |
-
-: Os dois repositórios. Fonte: a API REST do GitHub (`repos/h0ffmann/<repo>` para `created_at` e
-`pushed_at`, `commits?sha=main` para os commits), lida em 2026-11-11 às 03h35 UTC. O primeiro
-commit do ww3-gpu é mais antigo que o repositório porque o commit foi feito antes do primeiro
-push. {#tbl:repos}
+: Arquitetura dos dois portes [@ww3gpu; @chaceon]. A coluna Rust descreve o
+projeto paralelo. As medições de previsão cobrem apenas o WW3. {#tbl:shapes}
 
 A rota Kokkos mantém todos os programas do WW3 e substitui uma rotina de cada vez. Por isso, um
 regtest consegue isolar o efeito de uma rotina. A rota Rust precisa reconstruir os programas, os

@@ -19,17 +19,10 @@ O sucessor do WW3 também está em desenvolvimento. A NCEP Office Note 525 [@on5
 construir o sucessor como um modelo novo, num repositório novo (seção 3.3 do relatório). A seção
 3.4.4 do relatório seleciona uma "abordagem dupla": o C++ é a linguagem inicial de
 desenvolvimento, e o Rust é testado em paralelo ou depois do desenvolvimento em C++, conforme os
-recursos. A mesma seção aceita o Fortran "somente como linguagem de solver" (tradução nossa). O repositório do WAVEWATCH IV [@ww4]
-está em pré-alfa: em 2026-11-11, o branch `develop` tinha 40 commits, de 2025-11-17 a 2026-10-16
-(`875f49a`). Os 97 arquivos-fonte do WAVEWATCH IV são C++ (66 `.cpp`, 31 `.h`), e nenhum kernel
-de física do WW3 está no repositório ainda.
+recursos. A mesma seção aceita o Fortran "somente como linguagem de solver" (tradução nossa). Distinguimos esse modelo futuro [@ww4] do WW3 medido aqui.
 
-Por isso, os kernels centrais do modelo de ondas continuam em Fortran por alguns anos ⚠. Esse é o
-primeiro motivo para o primeiro autor continuar a manter o ww3-gpu e o chaceon. Os dois projetos
-fazem os kernels Fortran do WW3 rodarem em GPU agora, sem mudança nos bits.
-
-Este texto parte desse resultado e faz uma pergunta mais estreita. Um agente consegue portar um
-modelo espectral de ondas e dar os bits do próprio Fortran? Os dois portes abaixo não têm etapa
-em C, e a referência dos dois portes é o Fortran. Os dois portes também usam duas práticas que o
-FESOM2 relata: tradução estritamente literal e, para cada afirmação sobre o Fortran, um
-`file:line` com o valor literal lido ali.
+Ikuyajolu et al. [@ikuyajolu2023] levaram para GPUs os termos fonte da ação
+de ondas do WW3 v6.07. Medimos o tempo do programa de grade única quando a
+GPU executa rotinas selecionadas e a CPU mantém o controle em Fortran.
+Verificamos também se os bytes da saída coincidem com os de uma compilação
+específica do Fortran.

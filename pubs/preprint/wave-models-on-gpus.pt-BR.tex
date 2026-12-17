@@ -135,7 +135,7 @@ bit, Kokkos, previsão de ondas, porte para GPU, agentes de programação},
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
 \fancyfoot[L]{\footnotesize\color{gray}Modelos de ondas em
-GPUs \textperiodcentered{} v5 (preprint, sem revisão por pares)}
+GPUs \textperiodcentered{} v6 (preprint, sem revisão por pares)}
 \fancyfoot[R]{\footnotesize\color{gray}rev.~\revision{} \textperiodcentered{} \thepage}
 
 \begin{document}
@@ -159,7 +159,7 @@ D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}
 {\small\itshape Orientador do primeiro autor. Universidade Federal do
 Rio de Janeiro, Brasil}\par\vspace{4pt}
 \vspace{6pt}
-{\small 2026-12-17 \textperiodcentered{} v5 (preprint, sem revisão por
+{\small 2026-12-17 \textperiodcentered{} v6 (preprint, sem revisão por
 pares) \textperiodcentered{} rev.~\revision\par}
 \end{center}
 
@@ -196,15 +196,11 @@ ReNOMO começou em 2023, com a chamada CNPq/MCTI/Finep 062/2022. Mais de
 100 pesquisadores de 31 instituições brasileiras participam da rede
 \citeproc{ref-renomo}{{[}2{]}}.
 
-O sistema precisa rodar o modelo de ondas a cada ciclo de previsão, e o
-tempo de execução do WW3 limita o ciclo. O sistema também planeja forçar
-o modelo de ondas com mais de um modelo de vento: o IFS do ECMWF, o GFS
-do NCEP e o WeatherNext do Google ⚠. Cada modelo de vento acrescenta uma
-execução completa do WW3, e por isso um conjunto de modelos de vento
-multiplica o custo do ciclo. Um WW3 mais rápido em GPU, com os mesmos
-bits, torna essas execuções viáveis sem mudança na previsão. O ww3-gpu e
-o chaceon trabalham para chegar a esse WW3. O caso medido está descrito
-na Seção~\ref{sec:limits}.
+Cada membro de vento exige outra simulação de ondas. Isolamos um membro
+com vento uniforme. Medimos o programa de previsão de grade única,
+\texttt{ww3\_shel}. Excluímos a obtenção dos ventos, o preparo da grade,
+a compilação, a conversão dos arquivos e os gráficos. As rodadas não
+determinam o custo ou a precisão do sistema operacional.
 
 \section{Contexto: um modelo oceânico portado por um modelo de
 linguagem}\label{sec:context}
@@ -237,24 +233,14 @@ modelo novo, num repositório novo (seção 3.3 do relatório). A seção
 linguagem inicial de desenvolvimento, e o Rust é testado em paralelo ou
 depois do desenvolvimento em C++, conforme os recursos. A mesma seção
 aceita o Fortran ``somente como linguagem de solver'' (tradução nossa).
-O repositório do WAVEWATCH IV \citeproc{ref-ww4}{{[}5{]}} está em
-pré-alfa: em 2026-11-11, o branch \texttt{develop} tinha 40 commits, de
-2025-11-17 a 2026-10-16 (\texttt{875f49a}). Os 97 arquivos-fonte do
-WAVEWATCH IV são C++ (66 \texttt{.cpp}, 31 \texttt{.h}), e nenhum kernel
-de física do WW3 está no repositório ainda.
+Distinguimos esse modelo futuro \citeproc{ref-ww4}{{[}5{]}} do WW3
+medido aqui.
 
-Por isso, os kernels centrais do modelo de ondas continuam em Fortran
-por alguns anos ⚠. Esse é o primeiro motivo para o primeiro autor
-continuar a manter o ww3-gpu e o chaceon. Os dois projetos fazem os
-kernels Fortran do WW3 rodarem em GPU agora, sem mudança nos bits.
-
-Este texto parte desse resultado e faz uma pergunta mais estreita. Um
-agente consegue portar um modelo espectral de ondas e dar os bits do
-próprio Fortran? Os dois portes abaixo não têm etapa em C, e a
-referência dos dois portes é o Fortran. Os dois portes também usam duas
-práticas que o FESOM2 relata: tradução estritamente literal e, para cada
-afirmação sobre o Fortran, um \texttt{file:line} com o valor literal
-lido ali.
+Ikuyajolu et al. \citeproc{ref-ikuyajolu2023}{{[}6{]}} levaram para GPUs
+os termos fonte da ação de ondas do WW3 v6.07. Medimos o tempo do
+programa de grade única quando a GPU executa rotinas selecionadas e a
+CPU mantém o controle em Fortran. Verificamos também se os bytes da
+saída coincidem com os de uma compilação específica do Fortran.
 
 \section{Por que bit a bit}\label{sec:why}
 
@@ -278,11 +264,10 @@ darem bytes diferentes no mesmo arquivo.
   >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2200}}
   >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4000}}
   >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3800}}@{}}
-\caption{\label{tbl:shapes}Os dois portes. Fontes: chaceon
-\texttt{docs/WW3\_GPU\_PARITY\_202611.md} (2026-11-09) e
-\texttt{README.md} em \texttt{0c098fe} \citeproc{ref-chaceon}{{[}6{]}};
-ww3-gpu \texttt{kokkos/PORT\_STATUS.md} em \texttt{58167d7}
-\citeproc{ref-ww3gpu}{{[}7{]}}.}\tabularnewline
+\caption{\label{tbl:shapes}Arquitetura dos dois portes
+\citeproc{ref-ww3gpu}{{[}7{]}}, \citeproc{ref-chaceon}{{[}8{]}}. A
+coluna Rust descreve o projeto paralelo. As medições de previsão cobrem
+apenas o WW3.}\tabularnewline
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -306,62 +291,18 @@ chaceon (Rust)
 Forma & Dentro do WW3: o Fortran chama C++ por um shim \texttt{bind(C)},
 uma flag para cada rotina & Substitui o WW3: nenhum Fortran num processo
 do chaceon \\
-Referência do WW3 & WW3 da MetOcean \texttt{7.14.mos-92e2cf6}
-\citeproc{ref-metoceanww3}{{[}8{]}} & WW3 da MetOcean
-\texttt{7.14.mos-92e2cf6} \citeproc{ref-metoceanww3}{{[}8{]}} \\
+Referência & NOAA WW3, derivação \texttt{cd057c92} & MetOcean
+\texttt{92e2cf66} \citeproc{ref-metoceanww3}{{[}9{]}} \\
 Paridade na CPU contra & o caminho Fortran do mesmo executável & uma
 referência compilada em separado \\
 Alvos de dispositivo & Kokkos 5.2.2, backend CUDA (\texttt{sm\_89});
 OpenMP na CPU & rust-gpu (SPIR-V, Vulkan) e Rust-CUDA (PTX) \\
-Espectro residente no dispositivo & sim, no backend OpenMP & sim, em
-SPIR-V no Vulkan de CPU (lavapipe) \\
-Tamanho do porte & 62.257 linhas de C++, 355 arquivos (2026-10-14) &
-29.229 linhas de porte em Rust, 5.936 linhas de ferramentas \\
+Espectro residente & Kokkos CUDA (RTX 4090) & SPIR-V (lavapipe, CPU) \\
+Código analisado & 75.140 linhas C++ em 380 arquivos & Rust,
+\texttt{89a11e46} \\
 Métodos formais & consultas SMT, varreduras exaustivas & uma prova em
 Lean 4 sobre a divisão de \texttt{f32} \\
 Licença & MIT, kernels em LGPL-3.0 & MPL-2.0 \\
-\end{longtable}
-
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3053}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3474}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3474}}@{}}
-\caption{\label{tbl:repos}Os dois repositórios. Fonte: a API REST do
-GitHub (\texttt{repos/h0ffmann/\textless{}repo\textgreater{}} para
-\texttt{created\_at} e \texttt{pushed\_at}, \texttt{commits?sha=main}
-para os commits), lida em 2026-11-11 às 03h35 UTC. O primeiro commit do
-ww3-gpu é mais antigo que o repositório porque o commit foi feito antes
-do primeiro push.}\tabularnewline
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Métrica
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-ww3-gpu
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-chaceon
-\end{minipage} \\
-\midrule\noalign{}
-\endfirsthead
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Métrica
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-ww3-gpu
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-chaceon
-\end{minipage} \\
-\midrule\noalign{}
-\endhead
-\bottomrule\noalign{}
-\endlastfoot
-Repositório criado & 2026-09-12, 01h31 UTC & 2026-10-23, 03h58 UTC \\
-Primeiro commit no \texttt{main} & 2026-09-11, 13h47 UTC,
-\texttt{b43a6d3} & 2026-10-23, 03h58 UTC, \texttt{3bad31a} \\
-Último commit no \texttt{main} & 2026-11-11, 03h16 UTC, \texttt{efc0211}
-& 2026-11-09, 08h53 UTC, \texttt{0c098fe} \\
-Último push, qualquer branch & 2026-11-11, 03h31 UTC & 2026-11-09, 08h53
-UTC \\
-Commits no \texttt{main} & 800 & 110 \\
 \end{longtable}
 
 A rota Kokkos mantém todos os programas do WW3 e substitui uma rotina de
@@ -371,17 +312,17 @@ laço de tempo antes de comparar uma execução inteira. Depois disso,
 nenhum Fortran sobra para dividir estado com o porte.
 
 O registro de progresso do ww3-gpu para a NOAA
-\citeproc{ref-noaarecord}{{[}9{]}} guarda os resultados de CPU do
+\citeproc{ref-noaarecord}{{[}10{]}} guarda os resultados de CPU do
 runtime ww3-gpu inteiro, com o espectro residente, e os limites desses
 resultados. O porte da DIA também está publicado sozinho, como
-ww3-dia-gpu-v2 \citeproc{ref-diagpuv2}{{[}10{]}}. O repositório
+ww3-dia-gpu-v2 \citeproc{ref-diagpuv2}{{[}11{]}}. O repositório
 ww3-dia-gpu-v2 compara o porte com um kernel CUDA anterior da mesma
 rotina.
 
 A Figura~\ref{fig:runtimes} mostra os seis runtimes de
 \texttt{scripts/ww3-gpu.sh}. A referência do projeto é o WAVEWATCH III
 \texttt{7.14.mos-92e2cf6} da MetOcean, no commit \texttt{92e2cf66}
-\citeproc{ref-metoceanww3}{{[}8{]}}. O comando \texttt{-\/-ww3} compila
+\citeproc{ref-metoceanww3}{{[}9{]}}. O comando \texttt{-\/-ww3} compila
 essa versão. O \texttt{-\/-chaceon\ -\/-cpu} compara seus resultados com
 essa versão, compilada com o switch do chaceon. O comando
 \texttt{-\/-ww3-gpu} roda o porte Kokkos em OpenMP ou CUDA. Os testes
@@ -405,63 +346,35 @@ executável. Desenho do Archify a partir de
 
 \section{Escadas de evidência}\label{sec:ladders}
 
-Cada projeto dá nome aos próprios degraus. Um degrau num registro não é
-a mesma evidência que um degrau no outro registro.
+O retrato de 17 de dezembro do ramo \texttt{main} em \texttt{caefbd3}
+registra 1.023 rotinas do WW3. As linhas se sobrepõem. Uma tradução pode
+existir antes da integração e uma rotina integrada pode ainda não ter
+teste de regressão.
 
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2400}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3800}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3800}}@{}}
-\caption{\label{tbl:ladders}Degraus de evidência. As contagens do
-ww3-gpu são as do \texttt{kokkos/PORT\_STATUS.md} no commit
-\texttt{58167d7} (2026-11-11), escritas por
-\texttt{scripts/port\_score.py\ -\/-write}. As frações do tempo de
-execução vêm de um perfil (\texttt{bench\_small}, 120 × 80 pontos, 12 h,
-uma thread, gprof, 2026-10-14). Em 2026-10-17, o mesmo registro tinha
-310, 60 e 10 rotinas, com as mesmas frações até uma casa decimal:
-rotinas entraram no registro depois dessa data. As contagens do chaceon
-vêm de \texttt{just\ port-summary}.}\tabularnewline
+\begin{longtable}[]{@{}lrr@{}}
+\caption{\label{tbl:ladders}Inventário Kokkos (v). Execute
+\texttt{python3\ scripts/port\_score.py\ -\/-check} e consulte
+\texttt{site/data/port\_score.tsv} na revisão indicada
+\citeproc{ref-ww3gpu}{{[}7{]}}.}\tabularnewline
 \toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Degrau
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-ww3-gpu
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-chaceon
-\end{minipage} \\
+Evidência & Rotinas & Fração das linhas Fortran \\
 \midrule\noalign{}
 \endfirsthead
 \toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-Degrau
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-ww3-gpu
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-chaceon
-\end{minipage} \\
+Evidência & Rotinas & Fração das linhas Fortran \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-O código existe & \emph{translated}: 316 rotinas, 26,2 \% das linhas de
-Fortran & \emph{translated}: o Rust existe, sem cobertura completa \\
-Uma execução chama o código & \emph{ported}: 72 rotinas, 99,3 \% do
-tempo de execução medido & \emph{routine}: toda chamada capturada é
-idêntica bit a bit no host e em SPIR-V \\
-Execuções inteiras idênticas, CPU & \emph{regtested}: 14 rotinas, 48,6
-\% do tempo de execução & \emph{host}: execuções inteiras idênticas por
-\texttt{cmp}; 10.080 linhas \\
-Idêntico por uma API de GPU & nenhum & \emph{spirv}: os mesmos arquivos
-a partir de SPIR-V no Vulkan de CPU; 5.189 linhas \\
-Idêntico numa GPU real & \emph{gpu}: nenhum & \emph{cuda}: nenhum \\
+Tradução em C++ disponível & 344 & 29,34\% \\
+Chamada pelo WW3 & 91 & 9,11\% \\
+Evidência de regressão registrada & 28 & 3,77\% \\
 \end{longtable}
 
-Em 17 de dezembro de 2026, o
-\href{https://github.com/h0ffmann/ww3-gpu/blob/7d4ce1a/site/data/port_score.tsv}{inventário
-atualizado} registrava 344 rotinas traduzidas, 91 conectadas e 28 com
-evidências de testes de regressão entre 1.023 (v). As contagens
-descrevem o porte como um todo. Elas não certificam uma previsão
-específica.
+As 28 rotinas representam 99,2\% do tempo próprio de um perfil anterior
+com uma thread na grade de 120 × 80. Essa fração não mede o tempo de
+atividade da RTX 4090 nas previsões. Uma rotina pode usar os dois
+processadores e o trabalho da CPU e da GPU pode se sobrepor.
 
 \section{O que cada projeto encontrou}\label{sec:found}
 
@@ -498,7 +411,7 @@ Fortran, porque o Fortran não tem semântica formal utilizável.
 
 \textbf{Por que o ww3-gpu ainda não tem prova, e o que vem depois.}
 Nesta primeira fase, o ww3-gpu não adotou assistente de prova
-\citeproc{ref-adr0001}{{[}11{]}}. Há quatro motivos:
+\citeproc{ref-adr0001}{{[}12{]}}. Há quatro motivos:
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
@@ -526,19 +439,20 @@ Sem prova, a evidência do porte da DIA é um conjunto de execuções. No
 commit \texttt{80644ba9} do fork, 310 entradas da matriz de regressão do
 WW3 selecionam a DIA (Tabela~\ref{tbl:regtests}). 125 dessas entradas
 rodaram, no commit \texttt{6d1bcdfe} do fork: as 100 entradas seriais
-\citeproc{ref-matrixserial}{{[}12{]}} e 25 das 50 entradas OpenMP
-\citeproc{ref-matrixomp}{{[}13{]}}. As outras 25 entradas OpenMP rodam o
-\texttt{ww3\_multi} com três grades, e o porte recusa esse caso. Nenhuma
-entrada MPI ou híbrida rodou. Em cada uma das 125 entradas, a saída é
-idêntica byte a byte à DIA em Fortran do mesmo executável. A seção 1 do
-kernel também passou por uma varredura das \(2^{32}\) entradas
-\texttt{float32}, com 0 diferenças \citeproc{ref-adr0001}{{[}11{]}}. Por
-isso, os testes do próprio modelo validam o porte da DIA em 125 de 310
-entradas, e não em toda entrada que chama o porte. Essa validação não é
-uma prova formal, e este texto não chama a validação de prova.
+\citeproc{ref-matrixserial}{{[}13{]}} e 25 das 50 entradas OpenMP
+\citeproc{ref-matrixomp}{{[}14{]}}. As outras 25 entradas OpenMP rodam o
+\texttt{ww3\_multi} com três grades, e o porte recusa esse caso. A
+experiência de outubro excluiu entradas MPI e híbridas. Em cada uma das
+125 entradas, a saída é idêntica byte a byte à DIA em Fortran do mesmo
+executável. A seção 1 do kernel também passou por uma varredura das
+\(2^{32}\) entradas \texttt{float32}, com 0 diferenças
+\citeproc{ref-adr0001}{{[}12{]}}. Por isso, os testes do próprio modelo
+validam o porte da DIA em 125 de 310 entradas, e não em toda entrada que
+chama o porte. Essa validação não é uma prova formal, e este texto não
+chama a validação de prova.
 
 Uma primeira camada formal já existe ao lado dos portes. O pacote Lean 4
-\texttt{ocean-waves} \citeproc{ref-oceanwaves}{{[}14{]}} enuncia a
+\texttt{ocean-waves} \citeproc{ref-oceanwaves}{{[}15{]}} enuncia a
 equação de balanço de ação discretizada e prova estas propriedades, sem
 \texttt{sorry} e sem \texttt{axiom}:
 
@@ -577,7 +491,7 @@ O Vulkan permite um erro de 2,5 ULP na divisão \texttt{OpFDiv} de
 quociente corretamente arredondado, e a divisão do Fortran devolve. O
 chaceon reescreve cada divisão \(a/b\) de \texttt{f32}: o chaceon alarga
 \(a\) e \(b\) para \texttt{f64}, divide e arredonda o resultado para
-\texttt{f32} \citeproc{ref-chaceonlean}{{[}15{]}}. A afirmação é esta: o
+\texttt{f32} \citeproc{ref-chaceonlean}{{[}16{]}}. A afirmação é esta: o
 resultado é o quociente \texttt{f32} corretamente arredondado quando a
 divisão em \texttt{f64} tem erro relativo de no máximo
 \(\tfrac{5}{2}\cdot 2^{-52}\), para um quociente na faixa normal.
@@ -638,10 +552,10 @@ esses fatos sobre \(\mathbb{Q}\), nos teoremas \texttt{no\_tie},
 \texttt{margin}, \texttt{same\_side} e \texttt{rounds\_same}. O registro
 do chaceon diz que o arquivo compila sem \texttt{sorry} e que cada
 teorema usa só os axiomas \texttt{propext}, \texttt{Classical.choice} e
-\texttt{Quot.sound} \citeproc{ref-chaceonlean}{{[}15{]}}. Essa
+\texttt{Quot.sound} \citeproc{ref-chaceonlean}{{[}16{]}}. Essa
 compilação não foi repetida para este texto.
 
-O fato tem estes limites \citeproc{ref-chaceonlean}{{[}15{]}}:
+O fato tem estes limites \citeproc{ref-chaceonlean}{{[}16{]}}:
 
 \begin{itemize}
 \tightlist
@@ -713,14 +627,14 @@ Regtests selecionados do ww3-gpu & 5, e o par \texttt{ww3\_ts1} & 0,7
 \% \\
 \end{longtable}
 
-Uma execução das 310 entradas \texttt{NL1} leva dias. O conjunto
-selecionado leva de uma a três horas numa estação de trabalho (Intel
-i9-14900, 32 threads de hardware); esse tempo é uma estimativa, e não
-uma medida ⚠. Por isso, uma execução da matriz completa não consegue
-acompanhar cada commit. O ww3-gpu roda o conjunto selecionado como
-proteção e adia a matriz completa para uma fase de validação. Até essa
-fase, um argumento estático sustenta a paridade de bits: o GIMPLE em
-\texttt{-O3} ou a desmontagem dos dois compiladores.
+O registro de dezembro \citeproc{ref-noaarecord}{{[}10, Seç. 5{]}}
+relata zero diferenças em três seleções (v). O OpenMP com uma thread
+cobriu 104 entradas e quatro verificações do controlador (2.317
+comparações, \texttt{a63f08e} com mudanças locais). O CUDA cobriu 41
+entradas (946 comparações, \texttt{5083a44}). O CUDA residente cobriu
+sete entradas e quatro verificações (190 comparações, \texttt{f31d181}).
+As seleções se sobrepõem. Esses testes anteriores não certificam as
+revisões das previsões posteriores.
 
 \section{Execução do caso completo em CUDA e limites}\label{sec:limits}
 
@@ -731,7 +645,7 @@ integrou os termos fonte e calculou a propagação em lotes, com o
 espectro residente na GPU. Também calculou na GPU a altura significativa
 de onda. Medimos o tempo de execução do \texttt{ww3\_shel} e tomamos a
 mediana de três execuções por versão
-\citeproc{ref-fullmodeltiming}{{[}16{]}}.
+\citeproc{ref-fullmodeltiming}{{[}17{]}}.
 
 O CUDA residente levou 2,29 s, e o Kokkos OpenMP levou 13,89 s na
 estação de trabalho compartilhada. O Fortran do MetOcean WW3 7.14.mos,
@@ -740,15 +654,10 @@ entre os tempos foi de 25,47 (v). Esse valor vale para as versões, o
 equipamento e o caso testados. O Fortran do NOAA WW3 7.14 com OpenMP
 levou 27,75 s. A razão entre esse tempo e o do CUDA foi de 12,12 (v).
 Faltam medir a aceleração na previsão operacional e a contribuição de
-cada otimização ⚠ \citeproc{ref-fullmodeltiming}{{[}16{]}}.
+cada otimização ⚠ \citeproc{ref-fullmodeltiming}{{[}17{]}}.
 
-A saída de grade e o arquivo NetCDF foram idênticos byte a byte à saída
-Fortran do mesmo executável em todas as repetições com CUDA (v). A
-matriz estrita de testes de regressão está pendente na revisão usada
-para medir os tempos ⚠ \citeproc{ref-fullmodeltiming}{{[}16{]}}. O
-chaceon ainda não tem execução medida em GPU. Sua referência é a linha
-MetOcean do WW3, enquanto o caminho Fortran do ww3-gpu vem da NOAA-EMC.
-A comparação dos dois portes associa as rotinas pelo nome.
+A experiência de previsão a seguir usa outra grade e outra configuração
+paralela.
 
 \section{Custo de acrescentar uma RTX
 4090}\label{custo-de-acrescentar-uma-rtx-4090}
@@ -757,6 +666,17 @@ Comparamos Kokkos OpenMP e Kokkos CUDA híbrido no mesmo i9-14900 com 32
 CPUs lógicas. Nos dois casos, a CPU executa o controle em Fortran. A RTX
 4090 executa os kernels CUDA selecionados. A previsão usa uma grade de
 241 × 41 pontos e vento de 10 m/s. Faltam os testes estritos ⚠.
+
+A
+\href{https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/notebooks/executed/local-24h-32vcpu/summary.tsv}{rodada
+de 24 horas} usou o controlador \texttt{159f6949} e a
+\href{https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/notebooks/executed/local-seven-day/summary.tsv}{de
+sete dias} usou \texttt{9c28e92f}. A NOAA usou 32 threads OpenMP
+(\texttt{c0eacbc4}), a MetOcean 32 processos MPI (\texttt{92e2cf66}) e o
+Kokkos 32 threads na CPU (\texttt{cd057c92}). Só a MetOcean e o CUDA
+rodaram por sete dias. A NOAA foi mais rápida que a MetOcean em 24
+horas. A razão de sete dias não mede a mudança de aceleração frente à
+NOAA. A grade da MetOcean diferiu nos dois horizontes.
 
 \begin{longtable}[]{@{}lrrrr@{}}
 \caption{\label{tbl:forecast}Mediana do tempo em segundos para três
@@ -777,7 +697,7 @@ Horizonte e vento & NOAA & MetOcean & Kokkos CPU & Kokkos CUDA \\
 \end{longtable}
 
 No
-\href{https://github.com/h0ffmann/ww3-gpu/blob/main/notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb}{notebook
+\href{https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/notebooks/executed/local-24h-32vcpu/24h-32vcpu-analysis.ipynb}{notebook
 de 24 horas}, o CUDA híbrido foi 5,61 vezes mais rápido que o Kokkos
 OpenMP (31,180/5,560) e 11,72 vezes mais rápido que o Fortran da NOAA
 (65,151/5,560). Os arquivos nativos da grade coincidiram com CUDA. Em
@@ -788,7 +708,7 @@ executável produziram grades idênticas (v).
 \subsection{Capital e memória}\label{capital-e-memuxf3ria}
 
 Os
-\href{https://github.com/h0ffmann/ww3-gpu/blob/main/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv}{preços}
+\href{https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/pubs/preprint/methodology-sample/brazil-kabum-price-snapshot.tsv}{preços}
 combinam CPU e 16 GB de RAM de dezembro de 2026 (R\$ 2.999,99 e R\$
 2.508,75) com uma oferta da GPU de maio de 2025 (R\$ 12.399,90). O
 subtotal passa de R\$ 5.508,74 para R\$ 17.908,64.
@@ -807,55 +727,101 @@ repetição amostrada), 1.470,3 no Kokkos CPU e 566,2 no host com CUDA. Em
 sete dias, foram 4.727,9 e 563,3 MiB na MetOcean e no host com CUDA. A
 memória da GPU usada pelo modelo atingiu 1.576 MiB em ambos os casos
 posteriores. A soma pode contar páginas compartilhadas mais de uma vez e
-a amostragem pode perder picos. Não há essas medidas no primeiro caso.
-Os 16 GB são uma hipótese de preço. Não testamos configurações menores.
-Use \texttt{python3\ pubs/preprint/component\_cost.py} e consulte os
-\href{https://github.com/h0ffmann/ww3-gpu/tree/main/notebooks/executed}{registros}.
+a amostragem pode perder picos. Os 16 GB são uma hipótese de preço. Não
+testamos configurações menores. Use
+\texttt{python3\ pubs/preprint/component\_cost.py} e consulte os
+\href{https://github.com/h0ffmann/ww3-gpu/tree/caefbd3/notebooks/executed}{registros}.
 
 \section{Próximos passos}\label{sec:next}
 
-Os autores planejam quatro passos:
+A próxima comparação exige uma rodada da NOAA de sete dias com os mesmos
+dados e horários de saída. Para localizar a diferença da MetOcean,
+compare os campos decodificados e os cabeçalhos em separado. Repita os
+testes do WW3 nas revisões cronometradas antes de generalizar a
+paridade. Ainda não medimos uma previsão inteira na GPU. Os kernels CUDA
+isolados não substituem o controle em Fortran.
 
-\begin{enumerate}
-\def\labelenumi{\arabic{enumi}.}
-\tightlist
-\item
-  Retomar o desenvolvimento do ww3-gpu e do chaceon numa NVIDIA RTX
-  4090.
-\item
-  Rodar os testes de regressão selecionados numa NVIDIA H100 da UFSC.
-\item
-  Alinhar o fork Kokkos à referência WAVEWATCH III da MetOcean,
-  \texttt{7.14.mos-92e2cf6}.
-\item
-  Publicar a versão 1.0.0 do ww3-gpu e do chaceon antes de fevereiro de
-  2027.
-\end{enumerate}
+\section{Mudanças integradas e assistência de IA}\label{sec:ai}
 
-Esses passos são planos, e não resultados ⚠. O primeiro autor
-supervisiona cada execução em GPU, como as regras do ww3-gpu exigem.
+Classificamos os 378 pedidos de integração (PRs) aceitos até 07:10:18
+UTC de 17 de dezembro de 2026. Em \texttt{caefbd3}, o histórico de
+\texttt{main} contém 375 dessas integrações. Três PRs de documentação
+entraram em ramos intermediários. A ancestralidade não informa se cada
+alteração permaneceu.
 
-\section{Uso de IA}\label{sec:ai}
+\begin{longtable}[]{@{}lrr@{}}
+\caption{\label{tbl:changes}PRs por título (v). Execute
+\texttt{python3\ pubs/preprint/evidence.py} no
+\href{https://github.com/h0ffmann/ww3-gpu/pull/496}{repositório}.}\tabularnewline
+\toprule\noalign{}
+Finalidade principal & Total & No histórico de main \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+Finalidade principal & Total & No histórico de main \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+docs & 131 & 128 \\
+feat & 71 & 71 \\
+chore & 53 & 53 \\
+test & 50 & 50 \\
+fix & 26 & 26 \\
+perf & 22 & 22 \\
+build & 18 & 18 \\
+ci & 7 & 7 \\
+revert & 0 & 0 \\
+refactor & 0 & 0 \\
+\end{longtable}
 
-Agentes de programação Claude (Anthropic) produziram o código C++/Kokkos
-e Rust, os shims, os scripts de comparação, as investigações e rascunhos
-deste texto. Os agentes trabalharam sob a direção do primeiro autor, nos
-dois repositórios. Pedro Cruz, D.Sc. (UFRJ), é o orientador e Pedro
-Veras Guimarães, PhD (UFSC), é o coorientador do primeiro autor.
+Usamos 130 prefixos explícitos e atribuímos uma finalidade principal aos
+outros 248 títulos. Essa decisão é subjetiva. Testes incluem medições e
+registros de regressão. O PR 207 de manutenção inclui \texttt{eef5620},
+que reverteu uma dependência. Nenhum título indicou um PR dedicado à
+reversão.
 
-A maior parte dos commits veio do Claude Opus. Na experiência do
-primeiro autor, o Claude Sonnet também portou uma quantidade grande de
-código sem erros grosseiros ⚠. Um exemplo é a divisão do \texttt{W3SDS4}
-em partes que rodam um ponto de mar por faixa vetorial (commit
-\texttt{9cef132} do ww3-gpu, 841 linhas acrescentadas). Os arquivos de
-saída desse commit foram idênticos byte a byte ao Fortran do mesmo
-executável nos casos \texttt{smoke} e \texttt{full}.
+\subsection{Registros públicos e
+locais}\label{registros-puxfablicos-e-locais}
 
-Claude Code, Codex, Qwen Code e OpenCode auxiliaram o projeto sob
-supervisão humana. A revisão de dezembro usa rodadas arquivadas e
-recalcula os custos dos componentes com ofertas datadas. A contagem de
-sessões não mede esforço humano, precisão do modelo nem número de
-experimentos independentes. WAVEWATCH III é marca registrada da NOAA.
+\begin{longtable}[]{@{}lrrr@{}}
+\caption{\label{tbl:agents}\href{https://aixiv.online/abs/2611.01104\#process}{Arquivo
+do aiXiv} em 17 de dezembro de 2026 (v). Use o mesmo comando para
+conferir.}\tabularnewline
+\toprule\noalign{}
+Agente & Arquivos locais ⚠ & Registros públicos & Turnos públicos \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+Agente & Arquivos locais ⚠ & Registros públicos & Turnos públicos \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Claude Code & 795 & 5 & 229 \\
+Codex & 47 & 2 & 175 \\
+Qwen Code & 10 & 3 & 12 \\
+OpenCode & 1 & 0 & 0 \\
+\end{longtable}
+
+Os registros do Claude Code cobrem a estrutura do projeto, a referência
+do modelo, a cobertura do porte, a aritmética CUDA e o manuscrito. Os do
+Codex cobrem a interface Python e a comparação de tempos. Os do Qwen
+Code cobrem o relatório de progresso, termos fonte em grades não
+estruturadas e a revisão de MPI. O arquivo identifica os modelos
+\texttt{claude-opus-5-5}, \texttt{gpt-6.2-sol}, \texttt{qwen3.8-flash} e
+\texttt{qwen4-max}. Usamos o agente indicado, pois os registros do Qwen
+também usam o formato do Claude Code. O OpenCode tem apenas uma
+exportação local. Sua contribuição não pode ser aferida pelos registros
+públicos.
+
+O inventário local conta arquivos do projeto com atividade de usuário e
+assistente, inclusive subagentes, e uma exportação do OpenCode.
+Excluímos sessões de vários projetos. Pode haver sobreposição entre os
+conjuntos. A amostra pública é incompleta. Arquivos e turnos não medem
+horas de engenharia, experimentos independentes ou a fração de código de
+cada agente. O primeiro autor conduziu o trabalho com orientação de
+Pedro Cruz (UFRJ) e coorientação de Pedro Veras Guimarães (UFSC).
 
 \section*{Referências}\label{referuxeancias}
 \addcontentsline{toc}{section}{Referências}
@@ -893,41 +859,49 @@ MD, Office Note 525, 2025. doi:
 \CSLRightInline{NOAA Environmental Modeling Center, \emph{{WAVEWATCH
 IV}}. (2026). Disponível em: \url{https://github.com/NOAA-EMC/WW4}}
 
-\bibitem[\citeproctext]{ref-chaceon}
+\bibitem[\citeproctext]{ref-ikuyajolu2023}
 \CSLLeftMargin{{[}6{]} }%
-\CSLRightInline{M. Hoffmann, \emph{{chaceon}: a {Rust} port of
-{WAVEWATCH III}}. (2026). Disponível em:
-\url{https://github.com/h0ffmann/chaceon}}
+\CSLRightInline{O. J. Ikuyajolu, L. Van Roekel, S. R. Brus, E. E.
+Thomas, Y. Deng, e S. Sreepathi, {``Porting the {WAVEWATCH III} (v6.07)
+wave action source terms to {GPU}''}, \emph{Geoscientific Model
+Development}, vol. 16, p. 1445--1458, 2023, doi:
+\href{https://doi.org/10.5194/gmd-16-1445-2023}{10.5194/gmd-16-1445-2023}.}
 
 \bibitem[\citeproctext]{ref-ww3gpu}
 \CSLLeftMargin{{[}7{]} }%
 \CSLRightInline{M. Hoffmann, \emph{{WW3 GPU Lab}: agentic coding and
 agentic research on a bit-for-bit {GPU} port of {WAVEWATCH III}}.
 (2026). doi:
-\href{https://doi.org/10.5281/zenodo.23221351}{10.5281/zenodo.23221351}.}
+\href{https://doi.org/10.5281/zenodo.25306546}{10.5281/zenodo.25306546}.}
+
+\bibitem[\citeproctext]{ref-chaceon}
+\CSLLeftMargin{{[}8{]} }%
+\CSLRightInline{M. Hoffmann, \emph{{chaceon}: a {Rust} port of
+{WAVEWATCH III}}. (2026). Disponível em:
+\url{https://github.com/h0ffmann/chaceon}}
 
 \bibitem[\citeproctext]{ref-metoceanww3}
-\CSLLeftMargin{{[}8{]} }%
+\CSLLeftMargin{{[}9{]} }%
 \CSLRightInline{MetOcean, \emph{{WAVEWATCH III} MetOcean release}.
 Disponível em:
 \url{https://github.com/metocean/WW3/tree/7.14.mos-92e2cf6}}
 
 \bibitem[\citeproctext]{ref-noaarecord}
-\CSLLeftMargin{{[}9{]} }%
+\CSLLeftMargin{{[}10{]} }%
 \CSLRightInline{M. Hoffmann, {``A bit-identical {Kokkos} runtime for
-{WAVEWATCH III}: {CPU} results and five speed-ups''}. ww3-gpu,
-\texttt{docs/NOAA\_PROGRESS\_RECORD\_202610.md}, commit 58167d7, outubro
-de 2026. Disponível em:
-\url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/NOAA_PROGRESS_RECORD_202610.md}}
+{WAVEWATCH III}: 24-hour results on four builds''}. ww3-gpu,
+\texttt{docs/NOAA\_PROGRESS\_RECORD\_202612.md}, commit caefbd3,
+dezembro de 2026. Disponível em:
+\url{https://github.com/h0ffmann/ww3-gpu/blob/caefbd3/docs/NOAA_PROGRESS_RECORD_202612.md}}
 
 \bibitem[\citeproctext]{ref-diagpuv2}
-\CSLLeftMargin{{[}10{]} }%
+\CSLLeftMargin{{[}11{]} }%
 \CSLRightInline{M. Hoffmann, \emph{{ww3-dia-gpu-v2}: the whole {W3SNL1},
 inside {WAVEWATCH III}, bit for bit}. (2026). Disponível em:
 \url{https://github.com/h0ffmann/ww3-dia-gpu-v2/tree/32aa2ef}}
 
 \bibitem[\citeproctext]{ref-adr0001}
-\CSLLeftMargin{{[}11{]} }%
+\CSLLeftMargin{{[}12{]} }%
 \CSLRightInline{M. Hoffmann, {``{ADR-0001}: no proof language for the
 {GPU} port; {SMT} queries and exhaustive sweeps instead''}. ww3-gpu,
 \texttt{docs/ADRs/ADR-0001-proof-language.md}, commit 58167d7, outubro
@@ -935,7 +909,7 @@ de 2026. Disponível em:
 \url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/ADRs/ADR-0001-proof-language.md}}
 
 \bibitem[\citeproctext]{ref-matrixserial}
-\CSLLeftMargin{{[}12{]} }%
+\CSLLeftMargin{{[}13{]} }%
 \CSLRightInline{M. Hoffmann, {``The {Kokkos} {DIA} against the {Fortran}
 {DIA} on every serial {NL1} entry of the {WW3} regression matrix:
 results of 2026-10-15''}. ww3-gpu,
@@ -944,7 +918,7 @@ de 2026. Disponível em:
 \url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/data/hoff_matrix_2026-10-15.tsv}}
 
 \bibitem[\citeproctext]{ref-matrixomp}
-\CSLLeftMargin{{[}13{]} }%
+\CSLLeftMargin{{[}14{]} }%
 \CSLRightInline{M. Hoffmann, {``The {OpenMP} entries of the regtest
 matrix: 25 of 25 byte-identical, with nesting allowed''}. ww3-gpu,
 \texttt{docs/log/2026-10-15-hoff-matrix-omp.md}, commit 58167d7, outubro
@@ -952,13 +926,13 @@ de 2026. Disponível em:
 \url{https://github.com/h0ffmann/ww3-gpu/blob/58167d7/docs/log/2026-10-15-hoff-matrix-omp.md}}
 
 \bibitem[\citeproctext]{ref-oceanwaves}
-\CSLLeftMargin{{[}14{]} }%
+\CSLLeftMargin{{[}15{]} }%
 \CSLRightInline{M. Hoffmann, \emph{Ocean waves: the physics of a
 spectral wave model in {Lean} 4}. (2026). Disponível em:
 \url{https://github.com/h0ffmann/proof/tree/b863c15/ocean-waves}}
 
 \bibitem[\citeproctext]{ref-chaceonlean}
-\CSLLeftMargin{{[}15{]} }%
+\CSLLeftMargin{{[}16{]} }%
 \CSLRightInline{M. Hoffmann, {``Lean in chaceon: what it is here, and
 what it is not''}. chaceon, \texttt{docs/LEAN\_202610.md} and
 \texttt{lean/Chaceon/Division.lean}, commit 0c098fe, outubro de 2026.
@@ -966,7 +940,7 @@ Disponível em:
 \url{https://github.com/h0ffmann/chaceon/blob/0c098fe/docs/LEAN_202610.md}}
 
 \bibitem[\citeproctext]{ref-fullmodeltiming}
-\CSLLeftMargin{{[}16{]} }%
+\CSLLeftMargin{{[}17{]} }%
 \CSLRightInline{M. Hoffmann, {``{WAVEWATCH III} 7.14 Full-Model
 Timing''}. dezembro de 2026. Disponível em:
 \url{https://github.com/h0ffmann/ww3-gpu/blob/main/docs/WW3_FULL_MODEL_TIMING_202612.md}}

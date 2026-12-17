@@ -14,8 +14,4 @@ separate CUDA runtime ratio of 12.12 (v).
 The result leaves the operational forecast speed-up and the contribution of each
 optimization open ⚠ [@fullmodeltiming].
 
-The grid output and its NetCDF file were byte-identical to the same executable's
-Fortran output across all CUDA repetitions (v). A strict matrix replay at the timing
-revision is pending ⚠ [@fullmodeltiming]. chaceon has no measured GPU run. Its
-reference is the MetOcean line of WW3, while the Fortran path in ww3-gpu comes from
-NOAA-EMC. The comparison of the two ports pairs routines by name.
+The following forecast experiment uses a different grid and parallel configuration.

@@ -15,8 +15,10 @@ WW3's regression tests are the only judge of the Kokkos port, and they are large
 from `just ww3-gpu-matrix-list`. The count of all entries is the number of lines that
 `matrix.base` writes, and a machine section can disable some of them. {#tbl:regtests}
 
-One run of the 310 `NL1` entries takes days. The selected set takes one to three hours on one
-workstation (Intel i9-14900, 32 hardware threads); this time is an estimate, not a measurement ⚠.
-Thus a full matrix run cannot follow each commit. ww3-gpu runs the selected set as a guardrail,
-and it postpones the full matrix to a validation phase. Until then, a static argument supports bit
-parity: the `-O3` GIMPLE or the disassembly of both compilers.
+The December replay [@noaarecord, sec. 5] reports zero file differences
+in three selections (v). OpenMP with one thread covered 104 model entries
+and four driver checks (2,317 comparisons, `a63f08e` with local edits).
+CUDA covered 41 entries (946 comparisons, `5083a44`). The resident CUDA
+selection covered seven entries plus four checks (190 comparisons,
+`f31d181`). The selections overlap. These are earlier runs and cannot
+certify the later forecast revisions.

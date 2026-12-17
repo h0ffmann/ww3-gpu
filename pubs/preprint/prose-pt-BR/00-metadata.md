@@ -12,7 +12,7 @@ author:
     orcid: 0000-0002-2019-133X
     affiliation: Orientador do primeiro autor. Universidade Federal do Rio de Janeiro, Brasil
 date: "2026-12-17"
-version: "v5 (preprint, sem revisão por pares)"
+version: "v6 (preprint, sem revisão por pares)"
 lang: pt-BR
 babel: brazilian
 abstract-title: Resumo

@@ -42,7 +42,7 @@ Sem prova, a evidência do porte da DIA é um conjunto de execuções. No commit
 310 entradas da matriz de regressão do WW3 selecionam a DIA (@tbl:regtests). 125 dessas entradas
 rodaram, no commit `6d1bcdfe` do fork: as 100 entradas seriais [@matrixserial] e 25 das 50
 entradas OpenMP [@matrixomp]. As outras 25 entradas OpenMP rodam o `ww3_multi` com três grades, e
-o porte recusa esse caso. Nenhuma entrada MPI ou híbrida rodou. Em cada uma das 125 entradas, a
+o porte recusa esse caso. A experiência de outubro excluiu entradas MPI e híbridas. Em cada uma das 125 entradas, a
 saída é idêntica byte a byte à DIA em Fortran do mesmo executável. A seção 1 do kernel também
 passou por uma varredura das $2^{32}$ entradas `float32`, com 0 diferenças [@adr0001]. Por isso,
 os testes do próprio modelo validam o porte da DIA em 125 de 310 entradas, e não em toda entrada
