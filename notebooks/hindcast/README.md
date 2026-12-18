@@ -64,3 +64,26 @@ wind conversion, NetCDF export and validation. The OpenMP total includes
 with varying wind and significant wave height. Their native grids had different
 digests. No bitwise equivalence is claimed between MetOcean and the NOAA-based
 hybrid. The full GPU row requires an independent solver. Regtest pending ⚠.
+
+## Final 100-window comparison
+
+(v) On the i9-14900 and RTX 4090 the hybrid median was 17.470 s per
+member and the sum of model times was 1,737.190 s. MetOcean OpenMP took
+170.297 s per member at the median and 16,999.705 s in total. Its median
+cooling pause total was 48.768 s. These are serial single passes over
+different weather windows. Do not interpret their ratio as a controlled
+GPU speedup.
+
+The [audit](comparison.tsv) compares both wind input bytes and native grid
+bytes. All 100 forcing pairs matched. No native grid pair matched. The audit
+also compares coordinate arrays, masks and valid decoded values in nine
+common NetCDF fields. All nine agreed bit for bit for 96 members. Members
+4, 22, 69 and 73 differed in significant wave height, both mean periods,
+peak frequency, direction and spread. The largest absolute difference in
+significant wave height was 0.00081634521484375 m. The wind components and
+depth agreed for all members. These checks do not identify the cause.
+
+```bash
+"$py" notebooks/hindcast/compare.py build/month > build/field-comparison.tsv
+cmp build/field-comparison.tsv notebooks/hindcast/comparison.tsv
+```
