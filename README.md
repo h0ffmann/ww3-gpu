@@ -97,60 +97,26 @@ one that was not.
 
 ## full-model CPU and GPU timings
 
-(v) On an Intel Core i9-14900 and NVIDIA RTX 4090, the `full` case took **2.29 s on
-CUDA** and **13.89 s with Kokkos OpenMP**, versus **27.75 s with NOAA WW3 7.14
-Fortran**. That is **12.12×** and **2.00×** relative to the pinned NOAA OpenMP build.
-CUDA also ran **6.07×** as fast as Kokkos OpenMP. The MetOcean WW3 7.14.mos reference
-build took **58.32 s** with 24 MPI ranks, or **25.47×** the CUDA time.
+(v) On an i9-14900 with 32 logical CPUs and one RTX 4090, hybrid Kokkos
+took **5.560 s for 24 h** and **25.085 s for seven days**. Fortran still
+controls the forecast. Full GPU has no measured solver time. New seven-day
+NOAA and Kokkos CPU measurements include cooling pauses.
 
-[![Median model time for NOAA and MetOcean WW3 7.14 and the Kokkos CPU and GPU builds](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
+[![24-hour medians](docs/media/forecast-24h.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
+[![Seven-day medians](docs/media/forecast-168h.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 
-Each bar shows the median `ww3_shel` wall time from three runs. Shorter bars indicate faster
-runs. Strict regtest pending ⚠ at the timing revision. [Commands, revisions, and output checks](docs/WW3_FULL_MODEL_TIMING_202612.md).
+The [30-day workload](notebooks/30d-hindcast.ipynb) uses a different grid
+and 100 historical NOAA wind windows. Each window covers different dates.
+This tests runtime, not forecast skill.
 
-[How the CPU and GPU share the work](docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device) · [How to calculate the speedup](docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from)
+[![30-day historical windows](docs/media/forecast-720h.png)](notebooks/hindcast/README.md)
 
-### six-hour quarter-degree comparison
+[Commands and measurements](notebooks/profiling/FORECASTS.md) ·
+[Earlier experiment](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pending ⚠.
 
-[![Wall-time bars for NOAA Fortran, MetOcean Fortran, Kokkos OpenMP and resident CUDA](docs/media/quarter-degree-runtime.png)](docs/log/2026-12-06-quarter-degree-runtime-comparison.md)
-
-[Interactive Archify view](https://h0ffmann.github.io/ww3-gpu/figures/ww3-quarter-degree-runtimes/)
-
-<details open>
-<summary>How to read this figure</summary>
-
-**Takeaway.** (v) Resident CUDA took **0.51 s**. Resident Kokkos OpenMP
-took **8.06× as long** and MetOcean Fortran took **20.73× as long**.
-
-**How to read.** Each bar shows the median `ww3_shel` wall time for three runs.
-The ratio divides that build's time by the CUDA median. All four builds ran the
-same six-hour 0.25° case on a shared i9-14900 and RTX 4090 workstation.
-
-**Evidence.** The Kokkos outputs matched the Fortran path of their own executable
-(v). Strict matrix regtest pending ⚠ at the timing revision.
-[Run command, revisions and raw times](docs/log/2026-12-06-quarter-degree-runtime-comparison.md).
-
-</details>
-
-### larger quarter-degree ensemble
-
-(v) On the first 24-hour member, resident CUDA ran in **6.020 s** versus **75.020 s** for NOAA with 32 OpenMP threads, a **12.46×** speedup. [Hardware, input, raw runs and output agreement](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md).
-
-(v) **Pure CUDA kernel only.** On the RTX 4090 the generated boundary loop took 1.070 µs from Fortran and 1.152 µs from Kokkos on the device. Both returned identical all-zero flags. Neither runs a forecast. [Three-run medians, inputs and limits](CUDA.md#rtx-4090-boundary-timings).
-
-The larger case uses five independent 24-hour wind members on a
-241 × 41 grid at 0.25°. Each member uses the available CPU workers.
-NOAA Fortran uses OpenMP threads and MetOcean 7.14 uses MPI ranks.
-The comparison also runs resident Kokkos with OpenMP and CUDA.
-Grid preprocessing passed (v). Full timing run pending ⚠.
-
-```bash
-just benchmark-quarter-degree-heavy
-```
-
-Use `just bqdh7` for seven simulated days per member.
-
-[Worker settings and timing method](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members).
+**31 days of continuous rental** · R$ 3.797,23 to R$ 6.200,87 for the same
+GPU and 32 host vCPUs at illustrative rates. The full GPU cost per launch
+remains unknown.
 
 ## What does adding an RTX 4090 cost?
 
