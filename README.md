@@ -171,9 +171,11 @@ byte for byte. [24 h outputs](docs/data/metocean714-24h.tar.xz) ·
 [![24-hour medians](docs/media/gfs-metocean714-24h.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
 [![Seven-day medians](docs/media/gfs-metocean714-168h.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 
-The [30-day workload](notebooks/30d-hindcast.ipynb) uses a different grid
-and 100 historical NOAA wind windows. Each window covers different dates.
-This tests runtime, not forecast skill.
+(v) The [30-day workload](notebooks/30d-hindcast.ipynb) took **15.455 s** at
+the median on one RTX 4090 using **100% GPU**. All 100 historical NOAA windows
+matched MetOcean 7.14 on the [wind and native output hashes](notebooks/hindcast/cuda-results.tsv).
+This runtime benchmark uses a smaller 11 × 11 grid than the GFS forecasts.
+It does not assess forecast skill. Regtest pending ⚠.
 
 [![30-day historical windows](docs/media/atlantic-hindcast-720h.png)](notebooks/hindcast/README.md)
 

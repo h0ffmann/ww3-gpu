@@ -174,7 +174,15 @@ def main() -> None:
                         for name in ("ww3_grid.nml", "namelists.nml", "bathy.inp", "mask.inp",
                                      "ww3_ounf.nml", "out_grd.ww3"):
                             (export / name).symlink_to(Path("..") / name)
-                        execute(binary / "ww3_grid", export)
+                        # The exporter uses the same static bathymetry in every window.
+                        first = args.output / "cuda-001-1" / "metocean"
+                        if member == repeat == 1:
+                            execute(binary / "ww3_grid", export)
+                        else:
+                            for name in ("ww3_grid.nml", "namelists.nml", "bathy.inp", "mask.inp"):
+                                if (first / name).read_bytes() != (export / name).read_bytes():
+                                    raise ValueError(f"Changed Atlantic grid input {name}")
+                            shutil.copyfile(first / "mod_def.ww3", export / "mod_def.ww3")
                     execute(binary / "ww3_ounf", export)
                     hs = inspect(export, label == "cuda")
                     digests = [hashlib.sha256((path / name).read_bytes()).hexdigest()

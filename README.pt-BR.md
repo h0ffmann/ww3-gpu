@@ -175,9 +175,11 @@ byte a byte com a MetOcean. [Saídas de 24 h](docs/data/metocean714-24h.tar.xz) 
 [![Medianas em 24 h](docs/media/gfs-metocean714-24h-pt.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
 [![Medianas em sete dias](docs/media/gfs-metocean714-168h-pt.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 
-O [teste de 30 dias](notebooks/30d-hindcast.ipynb) usa outra grade e 100
-janelas históricas de vento da NOAA. Cada janela representa um período
-diferente. O teste mede o tempo de execução. Não avalia a qualidade da previsão.
+(v) No [teste de 30 dias](notebooks/30d-hindcast.ipynb), a mediana do **100% GPU**
+foi **15,455 s** em uma RTX 4090. Nas 100 janelas históricas da NOAA, os
+[arquivos de vento e de saída](notebooks/hindcast/cuda-results.tsv) tiveram os
+mesmos hashes que os do MetOcean 7.14. A grade de 11 × 11 é menor que a do GFS.
+O teste mede o tempo de execução. Não avalia a qualidade da previsão. Regtest pendente ⚠.
 
 [![Janelas históricas de 30 dias](docs/media/atlantic-hindcast-720h-pt.png)](notebooks/hindcast/README.md)
 
