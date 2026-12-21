@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include <cuda_runtime.h>
 #include "dispersion.cuh"
+#include "../src/ww_kokkos/prop_map3_core.hpp"
 #include "../src/fortran_iface/ww_kokkos_c.hpp"
 #include <sstream>
 
@@ -45,6 +46,7 @@ struct Grid {
   float dtmax, dtcfli, dth;
   full_case::Frequencies frequencies{};
   float depth{};
+  std::vector<int> sea_xy;
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -84,6 +86,22 @@ Grid read_grid(const std::filesystem::path& path) {
       }
       grid.mask[iy * grid.nx + ix] = mask;
     }
+  }
+  // W3IOGR:1041,1073. Validate the inverse map before using its entries
+  // for neighbor accesses on the device. The full grid has a dry perimeter.
+  const auto cells = grid.nx * grid.ny;
+  const auto* inverse = maps.data() + 4 * (grid.nsea + cells);
+  const auto* coordinates = inverse + 4 * cells;
+  grid.sea_xy.resize(2 * grid.nsea);
+  for (unsigned point = 0; point < grid.nsea; ++point) {
+    const auto x = read_word(coordinates + 4 * point);
+    const auto y = read_word(coordinates + 4 * (grid.nsea + point));
+    if (x <= 1 || x >= grid.nx || y <= 1 || y >= grid.ny ||
+        grid.mask[(y - 1) * grid.nx + x - 1] != 1 ||
+        read_word(inverse + 4 * ((x - 1) * grid.ny + y - 1)) != point + 1)
+      throw std::runtime_error("inconsistent full-case sea point map");
+    grid.sea_xy[point] = x;
+    grid.sea_xy[grid.nsea + point] = y;
   }
   if (read_word(maps.data() + maps.size() - 4) != 0)
     throw std::runtime_error("unsupported transparency tables");
@@ -284,6 +302,38 @@ __global__ void initialize_forcing(Wind wind, float depth, unsigned nsea, float*
   packet[WW_SRCE_IN_COEF] = 1.f;
 }
 
+// Match the column-major indexing used by the shared W3MAP3 arithmetic.
+struct MapView {
+  int* data;
+  int size;
+  template <int N>
+  __device__ MapView(int (&array)[N]) : data(array), size(N) {}
+  __device__ int& operator()(int i) const { return data[i]; }
+  __device__ int extent(int) const { return size; }
+};
+
+struct SeaCoordinates {
+  int values[3 * 9204];
+  __device__ int operator()(int point, int column) const { return values[point + 9204 * column]; }
+};
+
+struct PropagationMaps {
+  SeaCoordinates sea;
+  int status[9600], x[9600], y[9600], active[9600];
+  int center[9204], direction[624], frequency[600], counts[8];
+};
+
+__global__ void initialize_maps(PropagationMaps* maps) {
+  constexpr ww::prop::Map3Scalars grid{120, 80, 9204, 24, 24, 1};
+  for (int point = 0; point < grid.nsea; ++point) {
+    const int cell = (maps->sea(point, 0) - 1) * grid.ny + maps->sea(point, 1);
+    maps->sea.values[2 * grid.nsea + point] = cell;
+    maps->status[cell - 1] = 1;
+  }
+  ww::prop::w3map3_body<MapView, SeaCoordinates, MapView>(grid, maps->status, maps->sea, maps->x, maps->y, maps->active,
+                        maps->center, maps->direction, maps->frequency, maps->counts);
+}
+
 class Spectrum {
  public:
   Spectrum(const Grid& grid, Wind wind) {
@@ -292,6 +342,18 @@ class Spectrum {
     const std::size_t bytes = std::size_t{grid.nth} * grid.nk * (grid.nsea + 1) * sizeof(float);
     check(cudaMalloc(&bins_, bytes), "allocate device spectrum");
     try {
+      check(cudaMalloc(&maps_, sizeof(*maps_)), "allocate propagation maps");
+      check(cudaMemset(maps_, 0, sizeof(*maps_)), "clear propagation maps");
+      check(cudaMemcpy(maps_->sea.values, grid.sea_xy.data(), grid.sea_xy.size() * sizeof(int),
+                       cudaMemcpyHostToDevice), "upload sea coordinates");
+      initialize_maps<<<1, 1>>>(maps_);
+      check(cudaGetLastError(), "initialize propagation maps");
+      int counts[ww::prop::kMap3NCounts];
+      check(cudaMemcpy(counts, maps_->counts, sizeof(counts), cudaMemcpyDeviceToHost),
+            "read propagation map counts");
+      if (counts[6] != static_cast<int>(grid.nsea) ||
+          counts[7] != static_cast<int>((grid.nx - 4) * (grid.ny - 4)))
+        throw std::runtime_error("unexpected active or interior sea point count");
       check(cudaMemset(bins_, 0, bytes), "initialize calm spectrum");
       check(cudaMalloc(&dispersion_, sizeof(*dispersion_)), "allocate dispersion state");
       full_case::initialize_dispersion<<<1, 128>>>(grid.frequencies, grid.depth, dispersion_);
@@ -299,6 +361,7 @@ class Spectrum {
       initialize_forcing<<<(grid.nsea + 127) / 128, 128>>>(wind, grid.depth, grid.nsea, inputs_);
       check(cudaDeviceSynchronize(), "complete calm initialization");
     } catch (...) {
+      cudaFree(maps_);
       cudaFree(inputs_);
       cudaFree(dispersion_);
       cudaFree(bins_);
@@ -309,6 +372,7 @@ class Spectrum {
   Spectrum(const Spectrum&) = delete;
   Spectrum& operator=(const Spectrum&) = delete;
   ~Spectrum() {
+    cudaFree(maps_);
     cudaFree(inputs_);
     cudaFree(dispersion_);
     cudaFree(bins_);
@@ -346,6 +410,7 @@ class Spectrum {
   }
 
  private:
+  PropagationMaps* maps_ = nullptr;
   float* inputs_ = nullptr;
   float* bins_ = nullptr;
   full_case::Dispersion* dispersion_ = nullptr;
