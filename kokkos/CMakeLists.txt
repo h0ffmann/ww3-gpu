@@ -88,6 +88,28 @@ target_include_directories(ww_kokkos PUBLIC
 target_link_libraries(ww_kokkos PUBLIC Kokkos::kokkos)
 ww_apply_warnings(ww_kokkos)
 
+set(WW_SYCL_SOFTFLOAT_ROOT "" CACHE PATH "Extracted Berkeley SoftFloat 3e for experimental SYCL source terms")
+if(WW_SYCL_SOFTFLOAT_ROOT)
+  kokkos_check(DEVICES SYCL)
+  set(softfloat_gen "${CMAKE_CURRENT_BINARY_DIR}/src/sycl-softfloat")
+  set(softfloat_stage "${PROJECT_SOURCE_DIR}/../scripts/stage_sycl_softfloat.sh")
+  add_custom_command(
+      OUTPUT "${softfloat_gen}/softfloat_probe.inc" "${softfloat_gen}/platform.h"
+      COMMAND bash "${softfloat_stage}" "${WW_SYCL_SOFTFLOAT_ROOT}" "${softfloat_gen}"
+      DEPENDS "${softfloat_stage}"
+      VERBATIM)
+  add_custom_target(ww_sycl_softfloat DEPENDS
+      "${softfloat_gen}/softfloat_probe.inc" "${softfloat_gen}/platform.h")
+  add_dependencies(ww_kokkos ww_sycl_softfloat)
+  target_include_directories(ww_kokkos PRIVATE "${softfloat_gen}"
+      "${WW_SYCL_SOFTFLOAT_ROOT}/source/include" "${WW_SYCL_SOFTFLOAT_ROOT}/source/8086-SSE")
+  target_compile_definitions(ww_kokkos PRIVATE WW_SYCL_SOFTFLOAT_SRCE=1)
+  install(FILES "${WW_SYCL_SOFTFLOAT_ROOT}/COPYING.txt"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/ww_kokkos"
+      RENAME Berkeley-SoftFloat-3e.txt)
+endif()
+
+
 option(WW_NATIVE_CUDA_LAUNCHES "Experimental direct CUDA launches for the resident forecast" OFF)
 if(WW_NATIVE_CUDA_LAUNCHES)
   if(NOT Kokkos_ENABLE_CUDA)

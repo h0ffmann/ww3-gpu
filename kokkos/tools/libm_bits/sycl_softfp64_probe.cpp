@@ -5,7 +5,7 @@
 #include <iostream>
 #include <sycl/sycl.hpp>
 
-#include "softfloat_probe.inc"
+#include "srce_softfloat_ops.hpp"
 
 namespace {
 
@@ -16,7 +16,7 @@ struct Input {
 
 struct Result {
   std::uint64_t product, sum, difference, quotient, root;
-  std::uint32_t attenuation;
+  std::uint32_t attenuation, reflection;
   bool less, equal;
 };
 
@@ -73,12 +73,15 @@ int main() {
     const auto [a, b, x, y] = inputs[i];
     output[i] = {f64_mul({x}, {y}).v, f64_add({x}, {y}).v, f64_sub({x}, {y}).v,
                  f64_div({x}, {y}).v, f64_sqrt({x & 0x7fffffffffffffffULL}).v,
-                 f64_to_f32(f64_mul(f32_to_f64({a}), f32_to_f64({b}))).v,
+                 std::bit_cast<std::uint32_t>(ww::srce::softfloat_ops::attenuated_spectrum(
+                     std::bit_cast<float>(a), std::bit_cast<float>(b))),
+                 std::bit_cast<std::uint32_t>(ww::srce::softfloat_ops::reflection_length(
+                     x & 0x7fffffffffffffffULL)),
                  f64_lt({x}, {y}), f64_eq({x}, {y})};
   }).wait_and_throw();
 
   unsigned multiply = 0, add = 0, subtract = 0, divide = 0, sqrt = 0, attenuation = 0;
-  unsigned less = 0, equal = 0;
+  unsigned less = 0, equal = 0, reflection = 0;
   for (unsigned i = 0; i < sample_count; ++i) {
     const auto [a, b, x_bits, y_bits] = inputs[i];
     const double x = std::bit_cast<double>(x_bits);
@@ -92,6 +95,9 @@ int main() {
     divide += output[i].quotient != std::bit_cast<std::uint64_t>(x / y);
     sqrt += output[i].root != std::bit_cast<std::uint64_t>(std::sqrt(std::fabs(x)));
     attenuation += output[i].attenuation != std::bit_cast<std::uint32_t>(static_cast<float>(product));
+    const float length = static_cast<float>(5. * std::sqrt(std::fabs(x)) *
+                                            ww::srce::softfloat_ops::dera_radius);
+    reflection += output[i].reflection != std::bit_cast<std::uint32_t>(length);
     less += output[i].less != (x < y);
     equal += output[i].equal != (x == y);
   }
@@ -102,6 +108,6 @@ int main() {
             << " mul_diff=" << multiply << " add_diff=" << add << " sub_diff=" << subtract
             << " div_diff=" << divide << " sqrt_diff=" << sqrt
             << " widen_mul_narrow_diff=" << attenuation
-            << " less_diff=" << less << " equal_diff=" << equal << '\n';
-  return (multiply || add || subtract || divide || sqrt || attenuation || less || equal) ? 1 : 0;
+            << " reflection_diff=" << reflection << " less_diff=" << less << " equal_diff=" << equal << '\n';
+  return (multiply || add || subtract || divide || sqrt || attenuation || reflection || less || equal) ? 1 : 0;
 }

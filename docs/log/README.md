@@ -140,3 +140,4 @@ Date, author, issue/PR/WFIP.
 | 2026-12-06 | [Resident CUDA matrix validation](2026-12-06-resident-cuda-validation.md) | WFIP-0003, #416 |
 | 2026-12-06 | [Strict resident propagation parity](2026-12-06-resident-propagation-parity.md) | WFIP-0003, #400 |
 | 2026-12-06 | [Six-hour quarter-degree runtime comparison](2026-12-06-quarter-degree-runtime-comparison.md) | #429, #430 |
+| 2026-12-21 | [Software binary64 in the resident SYCL forecast](2026-12-21-resident-sycl-softfloat.md) | WFIP-0010, PR #510 |

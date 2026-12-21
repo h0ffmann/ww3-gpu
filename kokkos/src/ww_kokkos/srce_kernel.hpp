@@ -106,7 +106,7 @@ struct PointIn {
   Ic4Point ice_inputs{};
   int use_ref1 = 0, iobp = 1;
   Real clats = 0, hpfac = 0, hqfac = 0, trnx = 0, trny = 0, berg = 0;
-  double si = 0;
+  ReflectionArea si = 0;
   Real reflc[4]{};
   int refld[6]{};
   const std::int8_t* iobpd = nullptr;
@@ -192,14 +192,14 @@ struct SrcePoint {
   Real *vsic, *vdic, *ic4_work, *vsir;
   Real *vstr, *vdtr, *tr1_e, *tr1_eb, *tr1_sa;
   int *llws, *st4iw;
-  double* eb;
+  Db1Real* eb;
   Real sintail4;
 
   KOKKOS_INLINE_FUNCTION SrcePoint(const Params& p_, const Grid& g_, const st4::Params& q_,
                                    const st4::Fields& f_, const PointIn& in_, Real* spec_,
                                    const Real* wn1_, const Real* cg1_, PointScalars& o_,
                                    Real* whitecap_, Real* taubbl_, Real* tauice_, State& st_,
-                                   Real* rw, int* iw, double* dw, Real* bedform_ = nullptr)
+                                   Real* rw, int* iw, Db1Real* dw, Real* bedform_ = nullptr)
       : p(p_), g(g_), q(q_), f(f_), in(in_), spec(spec_), wn1(wn1_), cg1(cg1_), o(o_),
         whitecap(whitecap_), taubbl(taubbl_), tauice(tauice_), bedform(bedform_), st(st_),
         nk(p_.nk), nth(p_.nth), nspec(p_.nspec) {
@@ -666,9 +666,9 @@ struct SrcePoint {
       o.phice = 0;
       for (int ik = 0; ik < nk; ++ik) {
         // The exponent is REAL; Fortran promotes its result to DOUBLE PRECISION ATT.
-        const double att = (p.ic4 || p.ic1) ? dm::expf((in.ice * vdic[ik * nth]) * dtg) : 1.;
+        const Real att = (p.ic4 || p.ic1) ? dm::expf((in.ice * vdic[ik * nth]) * dtg) : Real{1};
         for (int ith = 0; ith < nth; ++ith)
-          spec[ith + ik * nth] = static_cast<Real>(att * static_cast<double>(spec2[ith + ik * nth]));
+          spec[ith + ik * nth] = attenuated_spectrum(att, spec2[ith + ik * nth]);
         const Real factor = g.dden[ik] / cg1[ik];
         const Real factor2 = ((factor * kGrav) * wn1[ik]) / g.sig[ik];
         for (int ith = 0; ith < nth; ++ith) {
@@ -740,7 +740,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_team(const TeamMember& team, const Params& p,
                                         const PointIn& in, Real* spec, const Real* wn1,
                                         const Real* cg1, PointScalars& o, Real* whitecap,
                                         Real* taubbl, Real* tauice, State& st, Real* rw,
-                                        int* iw, double* dw, Real* bedform = nullptr) {
+                                        int* iw, Db1Real* dw, Real* bedform = nullptr) {
   const SrcePoint x(p, g, q, f, in, spec, wn1, cg1, o, whitecap, taubbl, tauice, st, rw, iw, dw,
                     bedform);
   Kokkos::single(Kokkos::PerTeam(team), [&]() { x.init(); });
@@ -769,7 +769,7 @@ struct DeviceCtx {
   st4::Sds4TeamArgs sds4;
   Real* rw;
   int* iw;
-  double* dw;
+  Db1Real* dw;
   Real* spec;
   const Real* wn1;
   const Real* cg1;
@@ -911,10 +911,10 @@ KOKKOS_FUNCTION inline void srce_finish_single_std(const Params& p, const Grid& 
     tice[1] = 0;
     oc.phice = 0;
     for (int ik = 0; ik < nk; ++ik) {
-      constexpr double att = 1.;
+      constexpr Real att = 1.;
       for (int ith = 0; ith < nth; ++ith)
         spec_p[ith + ik * nth] =
-            static_cast<Real>(att * static_cast<double>(spec2_p[ith + ik * nth]));
+            attenuated_spectrum(att, spec2_p[ith + ik * nth]);
       const Real factor = g.dden[ik] / cg1_p[ik];
       const Real factor2 = ((factor * kGrav) * wn1_p[ik]) / g.sig[ik];
       for (int ith = 0; ith < nth; ++ith) {
@@ -997,11 +997,11 @@ KOKKOS_FUNCTION inline void srce_finish_single_gen(const Params& p, const Grid& 
     tice[1] = 0;
     oc.phice = 0;
     for (int ik = 0; ik < nk; ++ik) {
-      double att = 1.;
+      Real att = 1.;
       if (p.ic4 || p.ic1) att = dm::expf((ctx->ice * ctx->vdic(p)[ik * nth]) * dtg);
       for (int ith = 0; ith < nth; ++ith)
         spec_p[ith + ik * nth] =
-            static_cast<Real>(att * static_cast<double>(spec2_p[ith + ik * nth]));
+            attenuated_spectrum(att, spec2_p[ith + ik * nth]);
       const Real factor = g.dden[ik] / cg1_p[ik];
       const Real factor2 = ((factor * kGrav) * wn1_p[ik]) / g.sig[ik];
       for (int ith = 0; ith < nth; ++ith) {
@@ -1066,7 +1066,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
     const st4::Fields& f, const snl1::Config& nc, const snl1::Tables& nt, const Real* nsig,
     const snl1::TeamScratch& nw, const PointIn& in, Real* spec, const Real* wn1, const Real* cg1,
     PointScalars& o, Real* whitecap, Real* taubbl, Real* tauice, State& st, Real* rw, int* iw,
-    double* dw, Real* bedform = nullptr) {
+    Db1Real* dw, Real* bedform = nullptr) {
   using srce_detail::DeviceCtx;
   using srce_detail::mn;
   using srce_detail::mni;

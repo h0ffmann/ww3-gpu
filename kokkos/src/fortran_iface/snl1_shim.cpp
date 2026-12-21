@@ -255,10 +255,12 @@ int ww_kokkos_init(int comm_f) {
       const bool fp64 = device.has(sycl::aspect::fp64);
       std::fprintf(stderr, "ww_kokkos: SYCL Level Zero GPU: %s (fp64=%s)\n",
                    name.c_str(), fp64 ? "yes" : "no");
+#if !defined(WW_SYCL_SOFTFLOAT_SRCE)
       if (!fp64 && ww_kokkos_flag("WW_KOKKOS_SRCE") != 0) {
         set_error(WW_KOKKOS_ERR_RUNTIME, "SYCL source integration requires device FP64");
         return WW_KOKKOS_ERR_RUNTIME;
       }
+#endif
     }
 #endif
     if (!g_hook_pushed) {

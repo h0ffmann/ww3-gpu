@@ -152,7 +152,7 @@ WW3GPU_RUNS="$run_dir" OMP_NUM_THREADS=16 WW_KOKKOS_VA_COUNT=1 \
 
 No tested configuration passed bit-for-bit forecast validation on this GPU.
 
-### Integer-backed binary64 probe
+### Integer-backed binary64
 
 (v) With DPC++ 7.2.1 and driver emulation unset, the UHD 770 executed a
 [Berkeley SoftFloat 3e](https://www.jhauser.us/arithmetic/SoftFloat-3/doc/SoftFloat.html)
@@ -169,13 +169,22 @@ Run the probe with an extracted SoftFloat 3e source archive:
 CXX=clang++ bash scripts/sycl_softfp64_probe.sh /path/to/SoftFloat-3e
 ```
 
-(v) The resident source kernel still emits native binary64 operations
-for source integration, bottom friction and reflection. The probe's
-software operations have yet to replace those paths or cover the device
-math needed for exact output. The full resident command above was rerun
-with `IGC_EnableDPEmulation` and `OverrideDefaultFP64Settings` absent.
-It stopped at the FP64 gate before the device source step. Forecast
-parity with software FP64 remains unverified ⚠.
+(v) The opt-in build uses the same SoftFloat operations in the resident
+source step. This covers W3SRCE ice attenuation, REF1 reflection length
+and the basic arithmetic of DB1 depth-induced breaking. The reflection
+length also matched the CPU reference on all 65,536 samples in the probe.
+The software path stops if DB1 reaches a binary64 exponential or
+hyperbolic tangent. The native path is selected in standard builds.
+The [build and run commands](../../kokkos/README.md#software-fp64-experiment)
+unset both Intel driver emulation options.
+
+(v) With Level Zero optimization disabled, the resident preset on the
+UHD 770 passed initialization and wrote fields through forecast hour 2.
+With the default source team size of 64 the run stopped making progress.
+The Fortran control from the same executable completed all 12 hours.
+WW3 `test.comp` flagged the partial `out_grd.ww3` and `cmp` found its
+first differing byte at 115386. See the
+[research log](../log/2026-12-21-resident-sycl-softfloat.md) for commands.
 
 ## 9. Alternatives considered
 

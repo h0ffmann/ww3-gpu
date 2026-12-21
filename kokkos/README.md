@@ -472,3 +472,33 @@ Fortran control. The run fails on a byte difference. Source-term and
 resident configurations that require device double precision need a
 device that supports it or separately validated emulation.
 Full WW3 SYCL parity and runtime measurements are pending ⚠.
+
+### Software FP64 experiment
+
+Use an extracted Berkeley SoftFloat 3e source archive to build the
+opt-in source integration path. The installed Kokkos SYCL prefix must
+be on `CMAKE_PREFIX_PATH`.
+
+```bash
+softfloat_root=/path/to/SoftFloat-3e
+softfloat_build="$PWD/build/sycl-softfloat"
+cmake -S kokkos -B "$softfloat_build" -G Ninja \
+  -DCMAKE_CXX_COMPILER="$CXX" -DCMAKE_BUILD_TYPE=Release \
+  -DWW_KOKKOS_REQUIRE_SYCL=ON -DWW_KOKKOS_BUILD_TESTS=OFF \
+  -DWW_SYCL_SOFTFLOAT_ROOT="$softfloat_root"
+cmake --build "$softfloat_build"
+cmake --install "$softfloat_build" --prefix "$softfloat_build/install"
+export WW3GPU_KOKKOS_PREFIX="$softfloat_build/install"
+env -u IGC_EnableDPEmulation -u OverrideDefaultFP64Settings \
+  ONEAPI_DEVICE_SELECTOR=level_zero:gpu WW_KOKKOS_VA_COUNT=1 \
+  SYCL_PROGRAM_APPEND_COMPILE_OPTIONS=-cl-opt-disable \
+  just run --ww3-gpu full --sycl --kokkos resident
+```
+
+The compile option disables Level Zero optimization for this diagnostic.
+SoftFloat supplies binary64 arithmetic for ice attenuation, reflection
+and DB1 depth-induced breaking. The software path preserves the
+existing operation and conversion order. It stops if DB1 reaches a
+binary64 exponential or hyperbolic tangent. See the
+[validation record](../docs/WFIPs/WFIP-0010-intel-sycl.md#integer-backed-binary64)
+for the UHD 770 result.
