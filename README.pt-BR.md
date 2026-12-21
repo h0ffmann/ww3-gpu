@@ -18,6 +18,13 @@
 
 </div>
 
+> [!WARNING]
+> **O WW3 7.14 da MetOcean e a versão da NOAA no ramo `main` são incompatíveis para validação bit a bit.**
+> Use a física da MetOcean 7.14 como referência. (v) Com ventos idênticos do GFS,
+> a NOAA (`main`, `7823bd24`) e a MetOcean OpenMP (`7b9081da`, com base na versão
+> `7.14.mos-92e2cf6`) divergiram em 1.679 das 119.652 alturas de onda em 12 horas.
+> Os formatos nativos de grade também diferem. [Confira os arquivos e as revisões](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-main-versus-metocean-714).
+
 **Podemos saber mais cedo como estará o mar amanhã e obter a mesma resposta?**
 
 Imagine que um barco vai sair de manhã. O vento mudou durante a noite.

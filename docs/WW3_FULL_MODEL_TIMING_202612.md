@@ -1,5 +1,52 @@
 # WAVEWATCH III 7.14 full-model timing
 
+## NOAA main versus MetOcean 7.14
+
+(v) On 21 December 2026, two fresh 32-thread OpenMP runs used the same
+15 January 2025 00 UTC GFS winds. The first difference was at 03 UTC,
+sea point 3358 (one-based). NOAA wrote `0x3fa5b23b` and MetOcean wrote
+`0x3fa5b23c`. At 12 UTC, 405 heights differed. Across all 13 hourly grids,
+1,679 of 119,652 heights differed. Both native output files differed.
+The wind files matched byte for byte.
+
+| Source | Commit | Exact Git tag |
+|---|---|---|
+| NOAA-EMC/WW3 `main` | `7823bd245ed98df295ac8b6c437903e131101666` | None |
+| MetOcean 7.14 base | `92e2cf66af6e15ae80eb12562f2b05d4a2d75df5` | `7.14.mos-92e2cf6` |
+| [MetOcean OpenMP build](../notebooks/profiling/metocean-openmp.md) | `7b9081da834dd8804a24d8f671b16b24be475c71` | None |
+| NOAA base used in the earlier benchmark | `03adda91a1421898ac1ac4433f909e8519e13800` | None |
+
+NOAA `main` requires OMPX with OMPG for shared memory. MetOcean uses OMPG.
+Both used GNU Fortran 16.2. NOAA stores 20 slots per group
+(`model/ftn/w3odatmd.ftn:311` at `7823bd24`) and MetOcean stores 25
+(`model/src/w3odatmd.F90:324` at `7b9081da`). The comparison reads the
+wave-height records directly. It does not assume a common header length.
+The earlier count of 14 applies only to the NOAA base `03adda91`.
+
+[Download both runs, build switches, inputs and checksums](data/gfs-main-12h.tar.xz).
+From the repository root, run the following check.
+
+```bash
+case_dir=$(mktemp -d)
+tar -xJf docs/data/gfs-main-12h.tar.xz -C "$case_dir"
+(cd "$case_dir" && sha256sum -c SHA256SUMS)
+PYTHONPATH=notebooks/profiling python3 - "$case_dir" <<'PY'
+from pathlib import Path
+import sys
+from gfs_parity import heights
+root = Path(sys.argv[1])
+for name in ("wind.ww3", "out_grd.ww3", "ww3.field.nc"):
+    a, b = [(root / key / name).read_bytes() for key in ("main", "mos")]
+    print(name, "identical" if a == b else "different")
+a, b = [heights(root / key, 12) for key in ("main", "mos")]
+diff = [i for i in range(0, len(a), 4) if a[i:i+4] != b[i:i+4]]
+print(len(diff), "of", len(a)//4, "differ,", sum(i >= 12*9204*4 for i in diff), "at 12 UTC")
+if diff:
+    i = diff[0]
+    print(i//4//9204, i//4%9204+1, a[i:i+4].hex(), b[i:i+4].hex())
+PY
+```
+
 ## GFS output checks
 
 (v) On 2026-12-21 the 12-hour GFS case used 32 OpenMP threads on an

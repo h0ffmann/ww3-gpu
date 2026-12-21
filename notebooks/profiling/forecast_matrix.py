@@ -171,7 +171,8 @@ def output_parity(week: bool = False) -> Figure:
     ax.axis("off")
     fig.patch.set_facecolor("#05090E")
     ax.set_xlim(0, 14)
-    ax.set_ylim(0, 8)
+    ax.set_ylim(-.55, 8)
+    ax.text(.2, -.28, "MetOcean 7b9081da (7.14.mos-92e2cf6 base)  ·  NOAA 03adda91  ·  WW3 cd057c92  ·  GPU 2dab5702", color="#b4c4d1", fontsize=9)
     duration = "7 day" if week else "12 h"
     ax.text(.2, 7.35, f"GFS wind   /   {duration} output bit parity", color="white", weight="bold", fontsize=17)
     frames = 169 if week else 13
