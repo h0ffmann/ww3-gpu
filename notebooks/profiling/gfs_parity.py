@@ -16,14 +16,16 @@ NAMES = {
 FILES = ("wind.ww3", "out_grd.ww3", "ww3.field.nc")
 
 
-def heights(path: Path) -> bytes:
+def heights(path: Path, hours: int) -> bytes:
     frames = records((path / "out_grd.ww3").read_bytes())
-    if len(frames) != 40 or any(len(frame) != 9204 * 4 for frame in frames[3::3]):
-        raise ValueError(f"Expected 13 complete HS frames in {path}")
+    if len(frames) != 1 + 3 * (hours + 1) or any(len(frame) != 9204 * 4 for frame in frames[3::3]):
+        raise ValueError(f"Expected {hours + 1} complete HS frames in {path}")
     return b"".join(frames[3::3])
 
 
-def check(root: Path) -> None:
+def check(root: Path, hours: int) -> None:
+    if hours not in (12, 168):
+        raise ValueError("Expected the 12 h or 168 h archive")
     reference = root / "mos"
     writer = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     writer.writerow(["runtime", "check", "verdict", "sha256", "reference_sha256", "different_values"])
@@ -42,14 +44,17 @@ def check(root: Path) -> None:
             failures.append(f"{runtime}: {label}")
 
     for key, runtime in NAMES.items():
+        # The independent MetOcean repeat and paired controls are 12 h only.
+        if hours == 168 and key == "mos-repeat":
+            continue
         path = root / key
         for name in FILES:
             compare(name, (path / name).read_bytes(), (reference / name).read_bytes())
-        compare("HS", heights(path), heights(reference))
+        compare("HS", heights(path, hours), heights(reference, hours))
         exported = path if key == "mos-repeat" else root / "exports" / key
         for name in FILES[1:]:
             compare("export/" + name, (exported / name).read_bytes(), (reference / name).read_bytes())
-        if key in ("hybrid", "omp"):
+        if hours == 12 and key in ("hybrid", "omp"):
             for name in FILES:
                 compare("control/" + name, (path / name).read_bytes(),
                         (root / (key + "-control") / name).read_bytes())
@@ -58,4 +63,4 @@ def check(root: Path) -> None:
 
 
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    check(Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 12)

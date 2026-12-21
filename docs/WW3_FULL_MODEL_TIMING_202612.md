@@ -76,6 +76,28 @@ python3 notebooks/profiling/gfs_replay.py build/gfs-12
 python3 notebooks/profiling/gfs_parity.py build/gfs-12
 ```
 
+### Seven-day GFS check
+
+(v) The [seven-day results](../notebooks/profiling/gfs-week-parity.tsv)
+cover 169 hourly grids from 15 January 2025 at 00 UTC through 22 January at
+00 UTC. All five runtimes read the same 57 wind records. The four NOAA-based
+runtimes agree on the entire raw grid file. Each differs from MetOcean at
+278,405 of 1,555,476 unrounded significant wave heights. The first mismatch
+is the same as in the 12-hour case. The common export still differs.
+The 12-hour control comparisons are separate.
+
+![Seven-day GFS comparison](media/gfs-week-parity.png)
+
+Download [the seven-day archive](data/gfs-week-20250115.tar.xz).
+The comparison returns a nonzero status when it finds differences.
+
+```bash
+mkdir -p build/check-week
+tar -xJf docs/data/gfs-week-20250115.tar.xz -C build/check-week
+(cd build/check-week && sha256sum -c SHA256SUMS)
+python3 notebooks/profiling/gfs_parity.py build/check-week 168
+```
+
 ### Operational budget
 
 Four seven-day launches per day give 124 launches in a 31-day month.

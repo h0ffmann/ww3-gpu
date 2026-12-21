@@ -141,6 +141,7 @@ This tests runtime, not forecast skill.
 **Monthly operation on one RTX 4090.** Four seven-day forecasts per day
 mean 124 launches in a 31-day month. The price projection is on hold
 until all five runtimes match MetOcean bit for bit.
+[Seven-day output files](docs/data/gfs-week-20250115.tar.xz) · [Bit comparison](docs/WW3_FULL_MODEL_TIMING_202612.md#seven-day-gfs-check)
 
 ### Six-hour quarter-degree comparison
 

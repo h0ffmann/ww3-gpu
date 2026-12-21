@@ -158,10 +158,12 @@ def costs() -> None:
     print("Monthly price withheld. Full output parity with MetOcean 7.14 has not passed.")
 
 
-def output_parity() -> Figure:
+def output_parity(week: bool = False) -> Figure:
     """Keep native files, field bits and independent exports separate."""
-    rows = records(HERE / "gfs-parity.tsv")
+    rows = records(HERE / ("gfs-week-parity.tsv" if week else "gfs-parity.tsv"))
     names = ["MetOcean 7.14 OpenMP", "NOAA OpenMP", "Kokkos OpenMP", "Kokkos Hybrid", "100% GPU"]
+    if week:
+        names = names[1:]
     columns = [("wind.ww3", "Wind"), ("HS", "HS mismatches"),
                ("out_grd.ww3", "Raw grid"), ("ww3.field.nc", "NetCDF"),
                ("export/out_grd.ww3", "Raw grid"), ("export/ww3.field.nc", "NetCDF")]
@@ -170,8 +172,10 @@ def output_parity() -> Figure:
     fig.patch.set_facecolor("#05090E")
     ax.set_xlim(0, 14)
     ax.set_ylim(0, 8)
-    ax.text(.2, 7.35, "GFS wind   /   12 h output bit parity", color="white", weight="bold", fontsize=17)
-    ax.text(.2, 6.77, "MetOcean 7.14 OpenMP reference   ·   15 Jan 2025, 00 UTC   ·   13 hourly grids   ·   119,652 wave heights", color="#b4c4d1")
+    duration = "7 day" if week else "12 h"
+    ax.text(.2, 7.35, f"GFS wind   /   {duration} output bit parity", color="white", weight="bold", fontsize=17)
+    frames = 169 if week else 13
+    ax.text(.2, 6.77, f"MetOcean 7.14 OpenMP reference   ·   15 Jan 2025, 00 UTC   ·   {frames} hourly grids   ·   {frames * 9204:,} wave heights", color="#b4c4d1")
     ax.text(7.6, 6.05, "Native files", color="#c8d9ea", weight="bold")
     ax.text(10.65, 6.05, "MetOcean export", color="#c8d9ea", weight="bold")
     for x in (7.25, 10.4):
@@ -183,15 +187,20 @@ def output_parity() -> Figure:
             raise ValueError(f"Inconsistent verdict for {name} {key}")
         return r
     for i, name in enumerate(names):
-        y = 4.7 - .68 * i
+        y = 4.7 - (.88 if week else .68) * i
         ax.text(.2, y, name, color="white")
         for (key, label), x in zip(columns, (3.55, 5.05, 7.55, 9, 10.75, 12.25), strict=True):
             if not i:
                 ax.text(x, 5.4, label, color="white", weight="bold")
             r = checked(name, key)
             ok = r["verdict"] == "identical"
-            text = r["different_values"] if key == "HS" else ("Match" if ok else "Differ")
+            text = f"{int(r['different_values']):,}" if key == "HS" else ("Match" if ok else "Differ")
             ax.text(x, y, text, color="#44D4B0" if ok else "#FFB547", weight="bold")
+    if week:
+        ax.text(.2, 1.1, f"100% GPU   ·   RTX 4090   ·   {gfs_seconds(168)} s median   ·   Monthly price withheld until parity passes",
+                color="#FFB547", weight="bold")
+        ax.text(.2, .38, "HS counts compare unrounded significant wave heights. The export preserves every wave-height bit.", color="#b4c4d1")
+        return fig
     keys = ("wind.ww3", "out_grd.ww3", "ww3.field.nc")
     for i, name in enumerate(names[2:4]):
         ok = all(checked(name, "control/" + k)["verdict"] == "identical" for k in keys)
@@ -205,6 +214,9 @@ if __name__ == "__main__":
     parity = output_parity()
     parity.savefig(BOOKS.parent / "docs/media/full-output-parity.png", dpi=160)
     plt.close(parity)
+    weekly = output_parity(week=True)
+    weekly.savefig(BOOKS.parent / "docs/media/gfs-week-parity.png", dpi=160)
+    plt.close(weekly)
     costs()
     for hours in (24, 168, 720):
         show(hours)

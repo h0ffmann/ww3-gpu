@@ -144,6 +144,7 @@ diferente. O teste mede o tempo de execução. Não avalia a qualidade da previs
 **Operação mensal em uma RTX 4090.** Quatro previsões de sete dias por dia
 somam 124 execuções em um mês de 31 dias. A projeção de custo aguarda a
 igualdade bit a bit dos cinco modos com o MetOcean.
+[Saídas de sete dias](docs/data/gfs-week-20250115.tar.xz) · [Comparação bit a bit](docs/WW3_FULL_MODEL_TIMING_202612.md#seven-day-gfs-check)
 
 ### Tempos de seis horas em grade de 0,25°
 
