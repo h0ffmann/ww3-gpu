@@ -95,12 +95,17 @@ def chart(hours: int, pt: bool = False) -> Figure:
             ax.vlines(values, i-.28, i+.28, color="#526677", lw=.7, alpha=.65)
             ax.vlines(median(values), i-.32, i+.32, color="#101820", lw=2.7)
         text = result(values, hours)
+        if name == DEVICE and not values:
+            status = "Apenas inicialização" if pt else "Initialization only"
+            ax.text(cap * .03, i, status, va="center", color="#854600",
+                    bbox=dict(boxstyle="round,pad=.4", fc="#fff2d9", ec="none"))
         if pt:
             text = text.replace("Unmeasured", "Sem medição").replace("complete", "concluídos").replace(".", ",")
         ax.text(cap*1.04, i, text, va="center", weight="bold", color="#163349")
     if hours == 720:
         ax.set_xlabel("MetOcean inclui pausas térmicas" if pt else "MetOcean includes cooling pauses")
-    ax.set_yticks(range(len(data)), list(data))
+    labels = {DEVICE: "CUDA · 100% GPU · RTX 4090", HYBRID: "Kokkos · 32 CPU + RTX 4090"}
+    ax.set_yticks(range(len(data)), [labels.get(name, name) for name in data])
     ax.invert_yaxis()
     ax.set_xlim(0, cap*1.4)
     ax.set_axisbelow(True)
