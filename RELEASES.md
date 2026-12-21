@@ -6,7 +6,7 @@ repository with [ADR-0023](docs/ADRs.md#adr-0023), and v0.2.0 is the first relea
 [10.5281/zenodo.23221351](https://doi.org/10.5281/zenodo.23221351) always resolves to the latest
 one; cite a version DOI to pin the exact text and code you read.
 
-Date of record: 2026-12-16 (v). Version DOI and publication dates come from
+Date of record: 2026-12-21 (v). Version DOI and publication dates come from
 [Zenodo's version records](https://zenodo.org/api/records/25303886/versions?allversions=true&size=20).
 The pull request counts through v0.2.3 come from the generated GitHub release notes.
 For later rows, count GitHub merge and squash subjects with
@@ -15,6 +15,8 @@ For later rows, count GitHub merge and squash subjects with
 
 | Version | Date | Permanent DOI | Release | PRs merged |
 |---|---|---|---|---|
+| v1.0.0-rc1 | 2026-12-21 | [10.5281/zenodo.25503842](https://doi.org/10.5281/zenodo.25503842) | [v1.0.0-rc1](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0-rc1) | 4 |
+| v0.3.2 | 2026-12-18 | [10.5281/zenodo.25393175](https://doi.org/10.5281/zenodo.25393175) | [v0.3.2](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.3.2) | 23 |
 | v0.3.1 | 2026-12-16 | [10.5281/zenodo.25306546](https://doi.org/10.5281/zenodo.25306546) | [v0.3.1](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.3.1) | 5 |
 | v0.3.0 | 2026-12-16 | [10.5281/zenodo.25303886](https://doi.org/10.5281/zenodo.25303886) | [v0.3.0](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.3.0) | 9 |
 | v0.2.5 | 2026-12-15 | [10.5281/zenodo.25247532](https://doi.org/10.5281/zenodo.25247532) | [v0.2.5](https://github.com/h0ffmann/ww3-gpu/releases/tag/v0.2.5) | 7 |

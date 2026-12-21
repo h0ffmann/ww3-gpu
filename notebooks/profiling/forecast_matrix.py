@@ -17,10 +17,7 @@ CPU = "Kokkos OpenMP · 32"
 HYBRID = "Kokkos Hybrid · 32 + RTX 4090"
 DEVICE = "100% GPU · RTX 4090"
 MOS = "MetOcean 7.14 OpenMP · 32"
-NOAA = "NOAA OpenMP · 32"
-ORDER = (CPU, HYBRID, DEVICE, MOS, NOAA)
-LABELS = {"Kokkos OpenMP resident": CPU, "Kokkos CUDA resident": HYBRID,
-          "NOAA Fortran": NOAA, "hybrid": HYBRID, "metocean": MOS}
+LABELS = {"hybrid": HYBRID, "metocean": MOS}
 
 
 def records(path: Path) -> list[dict[str, str]]:
@@ -31,7 +28,7 @@ def records(path: Path) -> list[dict[str, str]]:
 def samples(hours: int) -> dict[str, list[float]]:
     if hours == 720:
         rows = records(BOOKS / "hindcast/results.tsv")
-        data: dict[str, list[float]] = {label: [] for label in (HYBRID, DEVICE, MOS)}
+        data: dict[str, list[float]] = {label: [] for label in (HYBRID, MOS)}
         for key in ("hybrid", "metocean"):
             batch = [r for r in rows if r["runtime"] == key and r["repeat"] == "1"]
             if [int(r["member"]) for r in batch] != list(range(1, len(batch)+1)):
@@ -40,33 +37,31 @@ def samples(hours: int) -> dict[str, list[float]]:
                 raise ValueError("Repeated wind forcing")
             data[LABELS[key]] = [float(r["wall_s"]) for r in batch]
         return data
-    folder = {24: "local-24h-32vcpu", 168: "local-seven-day"}[hours]
-    data = {label: [] for label in ORDER}
-    for r in records(BOOKS / "executed" / folder / "summary.tsv"):
-        if r["build"] in LABELS:
-            data[LABELS[r["build"]]] = list(map(float, r["runs s"].split()))
-    for r in records(HERE / "metocean-openmp.tsv"):
-        if int(r["hours"]) == hours:
-            if r["identical"] != "True" or r["threads"] != "32":
-                raise ValueError("MetOcean grid or worker check failed")
-            data[MOS].append(float(r["wall_s"]))
-    if hours == 168:
-        for r in records(HERE / "week-cpu.tsv"):
-            values = data[LABELS[r["runtime"]]]
-            if (r["identical"] != "True" or r["threads"] != "32"
-                    or int(r["repeat"]) != len(values)+1):
-                raise ValueError("Invalid CPU run")
-            values.append(float(r["wall_s"]))
+    if hours not in (24, 168):
+        raise ValueError("Expected 24, 168 or 720 hours")
+    table = "metocean714-24h.tsv" if hours == 24 else "metocean714.tsv"
+    rows = [r for r in records(HERE / table) if int(r["hours"]) == hours]
+    if len(rows) != 3 or len({(r["grid_sha256"], r["netcdf_sha256"]) for r in rows}) != 1:
+        raise ValueError("Expected three matching GFS output pairs")
+    data = {}
+    for label in (CPU, DEVICE, HYBRID):
+        row, = [r for r in rows if r["runtime"] == label.split(" · ")[0]]
+        runs = [float(row[f"run_{n}_s"]) for n in (1, 2, 3)]
+        if (not all(math.isfinite(t) and t > 0 for t in runs)
+                or median(runs) != float(row["median_s"]) or row["HS_mismatches"] != "0"
+                or not row["grid_sha256"] or not row["netcdf_sha256"]):
+            raise ValueError(f"Invalid paired measurements for {label}")
+        data[label] = runs
     return data
 
 
 def expected(hours: int) -> int:
-    return {24: 3, 168: 10, 720: 100}[hours]
+    return {24: 3, 168: 3, 720: 100}[hours]
 
 
 def result(values: list[float], hours: int) -> str:
     if len(values) != expected(hours):
-        return f"{len(values)}/{expected(hours)} complete" if values else "Unmeasured"
+        return f"{len(values)}/{expected(hours)} complete"
     return f"{median(values):.3f} s"
 
 
@@ -74,12 +69,6 @@ def show(hours: int) -> None:
     print("Runtime                         Samples     Median wall time")
     for name, values in samples(hours).items():
         print(f"{name:32} {len(values):5}     {result(values, hours)}")
-    if hours == 168:
-        for runtime in ("Kokkos OpenMP resident", "NOAA Fortran"):
-            rows = [r for r in records(HERE / "week-cpu.tsv") if r["runtime"] == runtime]
-            if rows:
-                pauses = median(float(r["cooling_s"]) for r in rows)
-                print(f"{LABELS[runtime]} includes cooling (median pause total {pauses:.3f} s).")
     if hours == 720:
         for name, values in samples(hours).items():
             if values:
@@ -88,29 +77,21 @@ def show(hours: int) -> None:
 
 def chart(hours: int, pt: bool = False) -> Figure:
     data = samples(hours)
-    fig, ax = plt.subplots(figsize=(10.4, 1.25 + 0.73*len(data)), layout="constrained")
+    fig, ax = plt.subplots(figsize=(10.4, 1.45 + .73*len(data)), layout="constrained")
     cap = max((max(v) for v in data.values() if v), default=1)
     for i, (name, values) in enumerate(data.items()):
-        color = "#00695f" if name == HYBRID else "#285481"
+        color = {HYBRID: "#00695f", DEVICE: "#d56a19"}.get(name, "#285481")
         if len(values) == expected(hours):
             ax.barh(i, median(values), height=.48, color=color, alpha=.88)
             ax.vlines(values, i-.28, i+.28, color="#526677", lw=.7, alpha=.65)
             ax.vlines(median(values), i-.32, i+.32, color="#101820", lw=2.7)
         text = result(values, hours)
-        if name == DEVICE and not values:
-            period = hours if hours in (24, 168) else 168
-            seconds = str(gfs_seconds(period))
-            status = (f"GFS · outra grade · {period} h · {seconds.replace('.', ',')} s" if pt
-                      else f"GFS · different grid · {period} h · {seconds} s")
-            ax.text(cap * .03, i, status, va="center", color="#854600",
-                    bbox=dict(boxstyle="round,pad=.4", fc="#fff2d9", ec="none"))
         if pt:
-            text = text.replace("Unmeasured", "Sem medição").replace("complete", "concluídos").replace(".", ",")
+            text = text.replace("complete", "concluídos").replace(".", ",")
         ax.text(cap*1.04, i, text, va="center", weight="bold", color="#163349")
     if hours == 720:
         ax.set_xlabel("MetOcean inclui pausas térmicas" if pt else "MetOcean includes cooling pauses")
-    labels = {DEVICE: DEVICE, HYBRID: HYBRID}
-    ax.set_yticks(range(len(data)), [labels.get(name, name) for name in data])
+    ax.set_yticks(range(len(data)), list(data))
     ax.invert_yaxis()
     ax.set_xlim(0, cap*1.4)
     ax.set_axisbelow(True)
@@ -119,8 +100,9 @@ def chart(hours: int, pt: bool = False) -> Figure:
     ax.tick_params(length=0, pad=8)
     title = {24: "24 h", 168: "7 d", 720: "30 d"}[hours]
     subtitle = "Mediana por previsão (s)" if pt else "Median seconds per forecast"
-    if hours == 168:
-        subtitle += "  •  NOAA e Kokkos CPU com pausas" if pt else "  •  NOAA and Kokkos CPU include cooling"
+    if hours in (24, 168):
+        subtitle += "  •  GFS 120 × 80  •  MetOcean 7.14  •  n = 3"
+        ax.set_xlabel("ww3-gpu 445bb840   /   WW3 cd057c92   /   MetOcean 7b9081da")
     if hours == 720:
         subtitle += "  •  100 janelas históricas" if pt else "  •  100 historical windows"
     ax.set_title(f"{title}   |   {subtitle}", loc="left", pad=12, weight="bold")
@@ -306,9 +288,12 @@ def verify_native_outputs(rows: list[dict[str, str]]) -> None:
                 raise ValueError(f"Conflicting reference hashes for {reference}")
             for repeat in (1, 2, 3):
                 expected[f"{h}/{backend}/{repeat}/{name}"] = digest
-    if len(expected) != 40:
-        raise ValueError("Expected two horizons, three runtimes and three repeats")
-    with tarfile.open(BOOKS.parent / "docs/data/metocean714-gfs.tar.xz", "r|xz") as archive:
+    day = {row["hours"] for row in rows} == {"24"}
+    horizons = {"24"} if day else {"12", "168"}
+    if len(expected) != 20 * len(horizons) or {r["hours"] for r in rows} != horizons:
+        raise ValueError("Expected three runtimes and three repeats per horizon")
+    filename = "metocean714-24h.tar.xz" if day else "metocean714-gfs.tar.xz"
+    with tarfile.open(BOOKS.parent / "docs/data" / filename, "r|xz") as archive:
         for entry in archive:
             path = entry.name.removeprefix("./")
             if path.endswith("/native.ww3"):
@@ -374,6 +359,7 @@ def metocean_results() -> Figure:
 
 
 if __name__ == "__main__":
+    verify_native_outputs(records(HERE / "metocean714-24h.tsv"))
     comparison = noaa_comparison()
     comparison.savefig(BOOKS.parent / "docs/media/noaa-metocean-disparity.png", dpi=160)
     plt.close(comparison)
@@ -402,10 +388,8 @@ if __name__ == "__main__":
 def ratios() -> None:
     data = samples(24)
     print("24 h • elapsed time divided by the hybrid median")
-    for name in (CPU, MOS, NOAA):
+    for name in (CPU, DEVICE):
         print(f"{name}: {median(data[name])/median(data[HYBRID]):.2f}×")
-    print("MetOcean uses different arithmetic. Its grid differs from NOAA and Kokkos.")
-    print("No inter-horizon ratio. The seven-day CPU timing protocol differs.")
 
 
 def verify_hindcast() -> None:

@@ -8,8 +8,8 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
-[![versão](https://img.shields.io/github/v/tag/h0ffmann/ww3-gpu?style=flat-square&label=vers%C3%A3o&color=FF4F00)](RELEASES.md)
-[![PyPI 0.3.1](https://img.shields.io/badge/PyPI-0.3.1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/0.3.1/)
+[![versão](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=vers%C3%A3o&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0-rc1)
+[![PyPI 1.0.0rc1](https://img.shields.io/badge/PyPI-1.0.0rc1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0rc1/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
 [![PRs integrados por h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square&label=PRs%20integrados%20por%20h0ffmann)](.github/workflows/merged-pr-badge.yml)
@@ -165,10 +165,12 @@ independente geraram grades brutas idênticas. Na previsão de 12 h, 14 das
 
 </details>
 
-(v) No i9-14900 com 32 CPUs lógicas e uma RTX 4090, o Kokkos híbrido levou
-**5,560 s para 24 h** e **25,085 s para 7 dias**. O Fortran ainda controla
-a previsão. Esses casos usam outra grade. As novas
-medições de sete dias da NOAA e do Kokkos em CPU incluem pausas térmicas.
+(v) Os gráficos comparam três modos de execução na mesma grade de 120 × 80,
+com ventos idênticos do GFS e a física da MetOcean 7.14. As medianas de
+100% GPU em uma RTX 4090 foram **2,86 s para 24 h** e **16,77 s para sete dias**.
+Cada modo teve três execuções por horizonte. Todas as grades coincidiram
+byte a byte com a MetOcean. [Saídas de 24 h](docs/data/metocean714-24h.tar.xz) ·
+[Saídas de sete dias](docs/data/metocean714-gfs.tar.xz).
 
 [![Medianas em 24 h](docs/media/forecast-24h-pt.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
 [![Medianas em sete dias](docs/media/forecast-168h-pt.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
@@ -242,7 +244,7 @@ Recalcule com `python3 pubs/preprint/component_cost.py`.
 
 ## Python e notebooks
 
-[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
+[Python 1.0.0rc1](https://pypi.org/project/ww3-gpu/1.0.0rc1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist
@@ -315,7 +317,7 @@ ABNT (NBR 6023):
 > port of WAVEWATCH III. [S. l.]: Zenodo, 2026. DOI 10.5281/zenodo.23221351.
 > Disponível em: https://doi.org/10.5281/zenodo.23221351.
 
-Para citar a versão 0.3.1 usada nos notebooks, use o [DOI dessa versão no Zenodo](https://doi.org/10.5281/zenodo.25306546). Os notebooks registram as revisões do código e do modelo de cada execução.
+Para citar a versão 1.0.0rc1 usada nos notebooks, use o [DOI dessa versão no Zenodo](https://doi.org/10.5281/zenodo.25503842). Os notebooks registram as revisões do código e do modelo de cada execução.
 
 Para citar o resultado de 24 horas do resumo da versão 4, use o [preprint de Matheus Hoffmann, Pedro Veras Guimarães e Pedro Cruz](https://aixiv.online/abs/2611.01104).
 

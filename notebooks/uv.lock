@@ -2730,7 +2730,7 @@ wheels = [
 
 [[package]]
 name = "ww3-benchmark-notebooks"
-version = "0.1.0"
+version = "1.0.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "ipykernel" },
@@ -2762,7 +2762,7 @@ requires-dist = [
     { name = "nvidia-ml-py", marker = "sys_platform == 'linux'", specifier = "==13.620.70" },
     { name = "papermill", specifier = "==2.6.0" },
     { name = "polars", specifier = "==2.2.0" },
-    { name = "ww3-gpu", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==0.3.1" },
+    { name = "ww3-gpu", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", specifier = "==1.0.0rc1" },
 ]
 
 [package.metadata.requires-dev]
@@ -2773,11 +2773,11 @@ dev = [
 
 [[package]]
 name = "ww3-gpu"
-version = "0.3.1"
+version = "1.0.0rc1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/55/a8/974ea960387dd96e540f1c28184e89dd9c89db2c36ae8157040fc40b0c1e/ww3_gpu-0.3.1.tar.gz", hash = "sha256:4784f37bdd770fd44c4f7aa37f96898ade4909862825ef3b8514f45e9d487f3f", size = 20515, upload-time = "2026-12-16T20:58:43.084Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/ac/40fba36d1fc93832f07167ba9481769f38cbc90158a160f788742dd7a26b/ww3_gpu-1.0.0rc1.tar.gz", hash = "sha256:0a6a1cf5c1b61014e2004ac30a3c3367bfefb70b935a1c0e1140b901f4b005ac", size = 21459, upload-time = "2026-12-21T20:13:31.681Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/88/5e/1f67a1a204e30a4896d46c6230268f9a286062802bb8df80c9fa53bb559d/ww3_gpu-0.3.1-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:2a45ed4d385d6b7f3f83d0445ceab0bb92b407ffc9e89c583320594ba5b8038e", size = 272517, upload-time = "2026-12-16T20:58:41.869Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/c4/b64a015531df0bc31fc2d6eea1d5f256291596d24d3028678db10adfbda8/ww3_gpu-1.0.0rc1-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:83d78b818449227f8562a971941ad7ae9cee2a103f206b226c6f6444955bfe4e", size = 273307, upload-time = "2026-12-21T20:13:30.337Z" },
 ]
 
 [[package]]
