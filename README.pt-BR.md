@@ -24,6 +24,10 @@
 > a NOAA (`main`, `7823bd24`) e a MetOcean OpenMP (`7b9081da`, com base na versão
 > `7.14.mos-92e2cf6`) divergiram em 1.679 das 119.652 alturas de onda em 12 horas.
 > Os formatos nativos de grade também diferem. [Confira os arquivos e as revisões](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-main-versus-metocean-714).
+> O ramo `develop` da NOAA divergiu em 14 das 119.652 alturas em 12 horas e em 278.405 das 1.555.476 alturas em sete dias.
+> A [comparação com a NOAA](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-develop-comparison) usa `WW3/` no ramo `develop`, commit `c0eacbc4`. As compilações do Kokkos usam `WW3-kokkos/` no commit `cd057c92`.
+
+[![Diferenças por hora entre a MetOcean 7.14 e os ramos main e develop da NOAA](docs/media/noaa-metocean-disparity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-develop-comparison)
 
 **Podemos saber mais cedo como estará o mar amanhã e obter a mesma resposta?**
 
@@ -115,6 +119,28 @@ das ondas até os termos fonte e a altura significativa das ondas. A CPU lê
 os dados, inicia os kernels CUDA e grava os resultados. A porcentagem indica
 onde os cálculos são feitos e não o nível de utilização da GPU.
 
+### Física da MetOcean 7.14
+
+(v) Com [a implementação da MetOcean](https://github.com/h0ffmann/ww3-gpu/pull/503) e `WW_KOKKOS_METOCEAN_714=1`, os três modos reproduziram cada altura
+de onda da MetOcean nos dois horizontes. OpenMP e Hybrid usam uma exportação
+sem perdas para comparar os arquivos. O CUDA grava a grade da MetOcean diretamente.
+[Baixe as execuções](docs/data/metocean714-gfs.tar.xz). Teste de regressão pendente ⚠.
+
+[![Tempos e comparação bit a bit com a MetOcean](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)
+
+**Aluguel mensal estimado de uma RTX 4090 para o cálculo: US$ 0,52 (R$ 3,01).**
+Quatro previsões de sete dias por dia somam 124 execuções em 31 dias.
+A mediana verificada do modo 100% GPU é de 16,77 s. A US$ 0,89/h, com cada
+execução arredondada para 17 s, são 35,13 minutos faturados. A estimativa
+exclui inicialização, tempo ocioso, processamento de dados, armazenamento
+e transferências. [Premissas e cálculo](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget).
+
+[![Aluguel mensal da RTX 4090](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget)
+
+<details>
+<summary>Medições anteriores com a física da NOAA (arquivo)</summary>
+
+
 (v) Com os ventos do GFS da NOAA no Atlântico Sul, o modo **100% GPU** em uma
 RTX 4090 levou **1,63 s para 12 h, 2,95 s para 24 h e 16,15 s para sete dias**.
 São medianas de três execuções em uma grade de 120 × 80 pontos. O tempo
@@ -130,6 +156,10 @@ independente geraram grades brutas idênticas. Na previsão de 12 h, 14 das
 [Baixe as entradas, saídas e somas de verificação](docs/data/gfs-openmp-20250115.tar.xz).
 
 [![Comparação bit a bit com ventos do GFS](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#gfs-output-checks)
+
+[![Comparação anterior de sete dias com a física da NOAA](docs/media/gfs-week-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#seven-day-gfs-check)
+
+</details>
 
 (v) No i9-14900 com 32 CPUs lógicas e uma RTX 4090, o Kokkos híbrido levou
 **5,560 s para 24 h** e **25,085 s para 7 dias**. O Fortran ainda controla
@@ -147,11 +177,6 @@ diferente. O teste mede o tempo de execução. Não avalia a qualidade da previs
 
 [Comandos e medições](notebooks/profiling/FORECASTS.md) ·
 [Experimento anterior](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pendente ⚠.
-
-**Operação mensal em uma RTX 4090.** Quatro previsões de sete dias por dia
-somam 124 execuções em um mês de 31 dias. A projeção de custo aguarda a
-igualdade bit a bit dos cinco modos com o MetOcean.
-[Saídas de sete dias](docs/data/gfs-week-20250115.tar.xz) · [Comparação bit a bit](docs/WW3_FULL_MODEL_TIMING_202612.md#seven-day-gfs-check)
 
 ### Tempos de seis horas em grade de 0,25°
 

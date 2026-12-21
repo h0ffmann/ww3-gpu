@@ -1,5 +1,112 @@
 # WAVEWATCH III 7.14 full-model timing
 
+## MetOcean 7.14 physics on the three accelerated runtimes
+
+(v) With the same GFS wind bytes, Kokkos OpenMP, Kokkos Hybrid and 100% GPU
+matched MetOcean for every unrounded wave height in the 12 h and 168 h
+forecasts. The output is significant wave height only. The comparison covers
+the initial grid and every hourly grid. It does not cover all WW3 variables
+or restarts. WW3 regtest pending ⚠.
+
+[Download the outputs and logs](data/metocean714-gfs.tar.xz) or
+[inspect the three times and hashes per runtime](../notebooks/profiling/metocean714.tsv).
+The solver source is ww3-gpu `445bb840` (untagged). OpenMP and Hybrid use
+WW3 `cd057c92` (untagged). The reference is MetOcean `7.14.mos-92e2cf6`
+at `92e2cf66` with the OpenMP directive fix at `7b9081da` (untagged).
+The Intel Core i9-14900 host used 32 OpenMP threads. CUDA ran on one RTX 4090.
+
+The solver uses MetOcean's initial friction velocity and applies its minimum
+before each ST4 cutoff calculation. See `model/src/w3srcemd.F90:1071,1178,1891`
+at `7b9081da`. Set `WW_KOKKOS_METOCEAN_714=1` to select this behavior.
+The default remains available for the NOAA regression comparisons below.
+
+CUDA writes the MetOcean grid directly with `--metocean-output`. Kokkos
+OpenMP and Hybrid still write 20 slots per group in `native.ww3`. Their
+export adds five inactive slots and preserves every wave-height bit.
+All three use MetOcean's NetCDF writer. The solver timings include native
+output and exclude preprocessing, format conversion and NetCDF export.
+
+Use the [solver from PR #503](https://github.com/h0ffmann/ww3-gpu/pull/503) for this replay.
+After staging the two GFS cases as described below, run these commands
+in fresh case directories with the rebuilt solvers. The replay checks
+the wind and both MetOcean-format outputs on every run.
+
+```bash
+export CUDA_VISIBLE_DEVICES=0
+python3 notebooks/profiling/metocean_forecast.py build/gfs-12
+python3 notebooks/profiling/metocean_forecast.py build/gfs-week
+```
+
+For an offline check, run the following commands from the repository root.
+
+```bash
+result=$(mktemp -d)
+tar -xJf docs/data/metocean714-gfs.tar.xz -C "$result"
+(cd "$result" && sha256sum -c SHA256SUMS)
+for h in 12 168; do
+  for run in "$result/$h"/{omp,hybrid,cuda}/{1,2,3}; do
+    for file in out_grd.ww3 ww3.field.nc; do
+      cmp "$run/$file" "$result/$h/mos/$file" || exit 1
+    done
+  done
+done
+```
+
+## NOAA develop comparison
+
+(v) The upstream submodule `WW3/` tracks NOAA-EMC/WW3 `develop` at
+`c0eacbc48ec9076bd5353be0520eacc580712446` (no exact tag). The
+`WW3-kokkos/` submodule retains `cd057c92` because the upstream tree
+does not provide the Kokkos interface. The regression control
+`--ww3-noaa` still uses the fork's base `03adda91`. The independent
+develop runs below use the upstream tree directly. With identical winds,
+14 of 119,652 heights differed over 12 h and 278,405 of 1,555,476 over
+seven days. The two native output files differed at both horizons.
+The wind files matched at both horizons.
+
+[NOAA inputs and outputs](data/noaa-develop-gfs.tar.xz) ·
+[Per-horizon hashes](../notebooks/profiling/noaa-develop.tsv) ·
+[MetOcean reference files](data/metocean714-gfs.tar.xz)
+
+In the pinned WW3 shell, run the following commands from the repository
+root. Use an empty build directory when switching source trees.
+
+```bash
+git submodule sync -- WW3
+git submodule update --init WW3 WW3-kokkos
+cmake -S WW3 -B build/develop -DSWITCH="$PWD/switches/switch_lab_ompg" -DCMAKE_BUILD_TYPE=Release
+cmake --build build/develop -j 7 --target ww3_grid ww3_prnc ww3_shel ww3_ounf
+bin="$PWD/build/develop/bin"
+case_dir=$(mktemp -d)
+tar -xJf docs/data/noaa-develop-gfs.tar.xz -C "$case_dir"
+tar -xJf docs/data/metocean714-gfs.tar.xz -C "$case_dir"
+export OMP_NUM_THREADS=32 OMP_DYNAMIC=FALSE OMP_WAIT_POLICY=PASSIVE OMP_PROC_BIND=false
+for h in 12 168; do
+  (
+    set -e
+    cd "$case_dir/$h"
+    mkdir fresh
+    cp *.nml *.inp wind.nc fresh/
+    cd fresh
+    for tool in ww3_grid ww3_prnc ww3_shel ww3_ounf; do
+      "$bin/$tool" > "$tool.log"
+    done
+    cmp wind.ww3 ../mos/wind.ww3
+    cmp out_grd.ww3 ../out_grd.ww3
+    cmp ww3.field.nc ../ww3.field.nc
+  ) || exit 1
+done
+PYTHONPATH=notebooks/profiling python3 - "$case_dir" <<'PY'
+from pathlib import Path
+import sys
+from gfs_parity import heights
+for h in (12, 168):
+    root = Path(sys.argv[1]) / str(h)
+    a, b = (heights(root / key, h) for key in ("fresh", "mos"))
+    print(h, "h", sum(a[i:i+4] != b[i:i+4] for i in range(0, len(a), 4)), "different heights")
+PY
+```
+
 ## NOAA main versus MetOcean 7.14
 
 (v) On 21 December 2026, two fresh 32-thread OpenMP runs used the same
@@ -191,10 +298,24 @@ python3 notebooks/profiling/gfs_parity.py build/check-week 168
 
 ### Operational budget
 
-Four seven-day launches per day give 124 launches in a 31-day month.
-Use only the standalone RTX 4090 median and round each launch to the
-provider billing increment. No monthly price is published while the
-five runtimes disagree.
+(v) The [three CUDA runs](../notebooks/profiling/metocean714.tsv) took
+16.88, 16.77 and 16.67 s. The projection uses the 16.77 s median for the
+120 × 80 GFS case with MetOcean physics. It checks the grid and NetCDF
+hashes against the archived MetOcean reference before calculating the cost.
+
+Four seven-day forecasts per day for 31 days use 124 × 16.77 = 2,079.48 s
+of solver time. With one-second billing, round up each launch separately.
+The total is 124 × 17 = 2,108 s. At the [Runpod Secure Cloud RTX 4090
+example rate](https://www.runpod.io/articles/guides/private-ai-server)
+of US$0.89/h, 2,108 × 0.89 / 3,600 gives **US$0.52 per month**. The
+[benchmark conversion](../notebooks/src/ww3_benchmark_notebooks/forecast7.py)
+of R$5.7691 per dollar gives **R$3.01** from the unrounded cost.
+These are fixed scenario assumptions, not a live quote. Actual cloud bills
+also depend on startup, idle time, preprocessing, export, storage and transfers ⚠.
+
+```bash
+PYTHONPATH=notebooks/profiling python3 -c 'from forecast_matrix import costs; costs()'
+```
 
 ## Earlier constant-wind case on one RTX 4090
 

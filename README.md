@@ -24,6 +24,10 @@
 > NOAA `main` (`7823bd24`) and MetOcean OpenMP (`7b9081da`, based on
 > `7.14.mos-92e2cf6`) differed in 1,679 of 119,652 wave heights over 12 hours.
 > Their native grid formats also differ. [Check the outputs and source revisions](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-main-versus-metocean-714).
+> NOAA `develop` differed at 14 of 119,652 heights over 12 hours and 278,405 of 1,555,476 over seven days.
+> The [NOAA comparison](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-develop-comparison) uses `WW3/` at `develop` commit `c0eacbc4`. The Kokkos builds use `WW3-kokkos/` at `cd057c92`.
+
+[![MetOcean 7.14 vs NOAA main and develop, hourly GFS differences](docs/media/noaa-metocean-disparity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-develop-comparison)
 
 **Can we get tomorrow’s wave forecast sooner and still get the same answer?**
 
@@ -113,6 +117,27 @@ source terms and wave height. The CPU reads inputs, launches CUDA kernels
 and writes the results. The percentage describes where the calculations
 run, not how busy the GPU is.
 
+### MetOcean 7.14 physics
+
+(v) With [the MetOcean solver](https://github.com/h0ffmann/ww3-gpu/pull/503) and `WW_KOKKOS_METOCEAN_714=1`, all three runtimes matched every
+MetOcean wave height at both forecast lengths. OpenMP and Hybrid use a
+lossless export for file comparisons. CUDA writes the MetOcean grid directly.
+[Download the runs](docs/data/metocean714-gfs.tar.xz). Regtest pending ⚠.
+
+[![MetOcean GFS timings and bit comparisons](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)
+
+**Projected monthly solver rental on one RTX 4090: US$0.52 (R$3.01).**
+Four seven-day forecasts per day give 124 launches in 31 days. The verified
+100% GPU median is 16.77 s. At US$0.89/h with each launch rounded up to
+17 s, that is 35.13 billed minutes. Startup, idle time, data processing,
+storage and transfers cost extra. [Assumptions and calculation](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget).
+
+[![Monthly RTX 4090 solver rental](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget)
+
+<details>
+<summary>Earlier NOAA physics benchmarks (archived)</summary>
+
+
 (v) With NOAA GFS winds over the South Atlantic, **100% GPU** on one RTX 4090
 took **1.63 s for 12 hours, 2.95 s for 24 hours and 16.15 s for seven days**.
 These are medians of three solver runs on a 120 × 80 grid. They include raw
@@ -127,6 +152,10 @@ on every raw grid byte. They differed from MetOcean 7.14 OpenMP at 14 of
 [Download the inputs, outputs and checksums](docs/data/gfs-openmp-20250115.tar.xz).
 
 [![GFS output bit parity by runtime](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#gfs-output-checks)
+
+[![Earlier seven-day NOAA physics comparison](docs/media/gfs-week-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#seven-day-gfs-check)
+
+</details>
 
 (v) On an i9-14900 with 32 logical CPUs and one RTX 4090, hybrid Kokkos
 took **5.560 s for 24 h** and **25.085 s for seven days**. Fortran still
@@ -144,11 +173,6 @@ This tests runtime, not forecast skill.
 
 [Commands and measurements](notebooks/profiling/FORECASTS.md) ·
 [Earlier experiment](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pending ⚠.
-
-**Monthly operation on one RTX 4090.** Four seven-day forecasts per day
-mean 124 launches in a 31-day month. The price projection is on hold
-until all five runtimes match MetOcean bit for bit.
-[Seven-day output files](docs/data/gfs-week-20250115.tar.xz) · [Bit comparison](docs/WW3_FULL_MODEL_TIMING_202612.md#seven-day-gfs-check)
 
 ### Six-hour quarter-degree comparison
 

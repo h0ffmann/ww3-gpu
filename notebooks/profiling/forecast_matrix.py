@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import math
 from filecmp import cmp
 from decimal import Decimal
 from pathlib import Path
@@ -152,10 +153,45 @@ def gfs_seconds(hours: int) -> Decimal:
     return elapsed
 
 
+def monthly_projection() -> tuple[Decimal, int, Decimal, Decimal]:
+    """31 days, separate launches. Rate and FX are frozen benchmark assumptions."""
+    row, = [r for r in records(HERE / "metocean714.tsv")
+            if r["runtime"] == "100% GPU" and r["hours"] == "168"]
+    seconds = median(Decimal(row[f"run_{n}_s"]) for n in (1, 2, 3))
+    if seconds <= 0 or seconds != Decimal(row["median_s"]) or row["HS_mismatches"] != "0":
+        raise ValueError("Unverified CUDA timing or wave-height mismatch")
+    refs = records(HERE / "gfs-week-parity.tsv")
+    for filename, key in (("out_grd.ww3", "grid_sha256"), ("ww3.field.nc", "netcdf_sha256")):
+        expected = {r["reference_sha256"] for r in refs if r["check"] == filename}
+        if not row[key] or expected != {row[key]}:
+            raise ValueError(f"MetOcean reference mismatch for {filename}")
+    launches = 4 * 31
+    billed = launches * math.ceil(seconds)
+    usd = Decimal("0.89") * billed / 3600
+    return seconds * launches / 60, billed, usd, usd * Decimal("5.7691")
+
+
 def costs() -> None:
-    print("One RTX 4090 · four seven-day forecasts per day · 124 launches in 31 days")
-    print(f"100% GPU · GFS · {gfs_seconds(168)} s median per forecast")
-    print("Monthly price withheld. Full output parity with MetOcean 7.14 has not passed.")
+    minutes, billed, usd, brl = monthly_projection()
+    print("One RTX 4090 · 4 seven-day forecasts/day × 31 days · 124 launches")
+    print(f"100% GPU · {minutes:.3f} solver minutes · {billed} billed seconds at US$0.89/h")
+    print(f"Projected solver rental: US${usd:.2f} (R${brl:.2f}) per month, excluding overhead.")
+
+
+def cost_figure() -> Figure:
+    minutes, billed, usd, brl = monthly_projection()
+    fig = plt.figure(figsize=(11, 3.6), facecolor="#05090E")
+    fig.text(.05, .84, "Monthly solver rental   /   one RTX 4090", color="white", fontsize=19, weight="bold")
+    fig.text(.05, .71, "100% GPU   ·   seven-day GFS forecast   ·   4 starts per day × 31 days   ·   124 launches", color="#c8d9ea", fontsize=12)
+    for x, value, caption in ((.05, f"{minutes * 60 / 124:.2f} s", "Median per forecast"),
+                              (.36, f"{billed / 60:.2f} min", "Billed per month"),
+                              (.67, f"US${usd:.2f}  /  R${brl:.2f}", "Projected monthly cost")):
+        fig.text(x, .48, value, parse_math=False, color="#44D4B0", fontsize=21, weight="bold")
+        fig.text(x, .37, caption, color="white", fontsize=11)
+    fig.text(.05, .22, f"{minutes:.3f} solver minutes   ·   round each launch up to 1 s   ·   US$0.89/h   ·   R$5.7691/USD", parse_math=False, color="#c8d9ea")
+    fig.text(.05, .13, "Excludes startup, idle time, preprocessing, export, storage and transfers. WW3 regtest pending.", color="#c8d9ea")
+    fig.text(.05, .045, "ww3-gpu 445bb840   ·   MetOcean 7.14.mos-92e2cf6   ·   OpenMP reference 7b9081da", color="#8fa3ad")
+    return fig
 
 
 def output_parity(week: bool = False) -> Figure:
@@ -198,7 +234,7 @@ def output_parity(week: bool = False) -> Figure:
             text = f"{int(r['different_values']):,}" if key == "HS" else ("Match" if ok else "Differ")
             ax.text(x, y, text, color="#44D4B0" if ok else "#FFB547", weight="bold")
     if week:
-        ax.text(.2, 1.1, f"100% GPU   ·   RTX 4090   ·   {gfs_seconds(168)} s median   ·   Monthly price withheld until parity passes",
+        ax.text(.2, 1.1, f"100% GPU   ·   RTX 4090   ·   {gfs_seconds(168)} s median   ·   Earlier NOAA physics benchmark",
                 color="#FFB547", weight="bold")
         ax.text(.2, .38, "HS counts compare unrounded significant wave heights. The export preserves every wave-height bit.", color="#b4c4d1")
         return fig
@@ -211,7 +247,106 @@ def output_parity(week: bool = False) -> Figure:
     return fig
 
 
+def noaa_comparison() -> Figure:
+    """Count distinct 32-bit words in every hourly HS record, before packing."""
+    import tarfile
+    from metocean_export import records as grid_records
+
+    def read_grid(bundle: tarfile.TarFile, name: str, hours: int) -> bytes:
+        stream = bundle.extractfile(name)
+        if stream is None:
+            raise ValueError(name)
+        frames = grid_records(stream.read())
+        if len(frames) != 1 + 3 * (hours + 1) or any(len(f) != 9204 * 4 for f in frames[3::3]):
+            raise ValueError(f"Incomplete GFS grid: {name}")
+        return b"".join(frames[3::3])
+
+    data = BOOKS.parent / "docs/data"
+    with tarfile.open(data / "gfs-main-12h.tar.xz") as main, tarfile.open(data / "noaa-develop-gfs.tar.xz") as dev:
+        reference = read_grid(main, "./mos/out_grd.ww3", 12)
+        candidates = [read_grid(main, "./main/out_grd.ww3", 12), read_grid(dev, "./12/out_grd.ww3", 12)]
+    counts = []
+    for candidate in candidates:
+        counts.append([sum(reference[i:i+4] != candidate[i:i+4] for i in range(h*36816, (h+1)*36816, 4))
+                       for h in range(13)])
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), layout="constrained")
+    fig.patch.set_facecolor("#05090E")
+    fig.suptitle("MetOcean 7.14 vs NOAA   /   differing wave heights per hour", color="white", fontsize=17)
+    for ax, values, branch, color in zip(axes, counts, ("main 7823bd24", "develop c0eacbc4"), ("#FFB547", "#69C4EF"), strict=True):
+        ax.set_facecolor("#05090E")
+        ax.set_title(f"NOAA {branch}   ·   {sum(values):,} of 119,652", color=color, fontsize=12)
+        ax.bar(range(13), values, color=color, width=.68)
+        ax.set_xticks(range(13))
+        ax.set_ylim(0, max(values) * 1.2)
+        ax.tick_params(colors="#c8d9ea", length=0)
+        ax.set_xlabel("Hour UTC, 15 January 2025", color="#c8d9ea", labelpad=8)
+        ax.spines[:].set_visible(False)
+        for h, v in enumerate(values):
+            ax.annotate(str(v), (h, v), xytext=(0, 4), textcoords="offset points",
+                        ha="center", fontsize=9, color="white")
+    fig.supxlabel("Independent y-scales   ·   identical GFS winds   ·   MetOcean 7.14.mos-92e2cf6 with OpenMP fix 7b9081da",
+                  fontsize=10, color="#c8d9ea")
+    return fig
+
+
+def metocean_results() -> Figure:
+    """Show the checked field bits separately from the output layout."""
+    rows = records(HERE / "metocean714.tsv")
+    noaa = records(HERE / "noaa-develop.tsv")
+    fig, ax = plt.subplots(figsize=(12, 5.9), layout="constrained")
+    fig.patch.set_facecolor("#05090E")
+    ax.axis("off")
+    ax.set_xlim(0, 12)
+    ax.set_ylim(0, 6)
+
+    def label(x: float, y: float, value: str, size: int = 11, color: str = "#d9e3ea") -> None:
+        ax.text(x, y, value, fontsize=size, color=color, va="center")
+
+    label(.15, 5.65, "MetOcean 7.14   /   South Atlantic GFS forecast", 18, "white")
+    label(.15, 5.17, "15 Jan 2025, 00 UTC   ·   32 OpenMP threads   ·   one RTX 4090   ·   medians of three accelerated runs")
+    label(.15, 4.79, "HS differences count unrounded wave heights across all hourly grids. Both horizons used identical wind inputs.", 10)
+    columns = (.15, 2.82, 4.02, 5.4, 6.85, 8.42, 10.03)
+    for x, title in zip(columns, ("Runtime", "12 h", "7 days", "HS Δ 12 h", "HS Δ 7 d", "Native grid", "Grid + NetCDF"), strict=True):
+        label(x, 4.22, title, 10, "#8FA3AD")
+    label(.15, 3.76, "MetOcean OpenMP")
+    label(2.82, 3.76, "Reference   ·   7.14.mos-92e2cf6 with OpenMP fix 7b9081da")
+    label(.15, 3.29, "NOAA develop")
+    label(2.82, 3.29, "c0eacbc4")
+    for i, name in enumerate(("Kokkos OpenMP", "Kokkos Hybrid", "100% GPU")):
+        y = 2.82 - i * .47
+        label(.15, y, name)
+        for j, h in enumerate(("12", "168")):
+            row, = [r for r in rows if r["runtime"] == name and r["hours"] == h]
+            baseline, = [r for r in noaa if r["hours"] == h]
+            seconds = median(float(row[f"run_{n}_s"]) for n in (1, 2, 3))
+            if seconds != float(row["median_s"]) or row["HS_mismatches"] != "0":
+                raise ValueError("Check MetOcean replay results")
+            if any(row[k] != baseline["reference_" + k] for k in ("grid_sha256", "netcdf_sha256")):
+                raise ValueError("MetOcean output hashes differ")
+            if i == 0:
+                label(columns[j + 3], 3.29, f"{int(baseline['HS_mismatches']):,}", 11, "#FFB547")
+            label(columns[j + 1], y, f"{seconds:.2f} s")
+            label(columns[j + 3], y, "0", 11, "#44D4B0")
+        label(8.42, y, "Match" if i == 2 else "20 slots")
+        label(10.03, y, "Match", 11, "#44D4B0")
+    label(8.42, 3.29, "Differ", 11, "#FFB547")
+    label(10.03, 3.29, "Differ", 11, "#FFB547")
+    label(.15, 1.35, "Grid + NetCDF compares files in MetOcean format. OpenMP and Hybrid add five empty slots. CUDA writes all 25 directly.", 10)
+    label(.15, .89, "ww3-gpu 445bb840   ·   WW3 fork cd057c92   ·   Intel i9-14900   ·   WW3 regtest pending", 10)
+    label(.15, .43, "Significant wave height only   ·   119,652 values over 12 h   ·   1,555,476 values over 7 days", 10)
+    return fig
+
+
 if __name__ == "__main__":
+    comparison = noaa_comparison()
+    comparison.savefig(BOOKS.parent / "docs/media/noaa-metocean-disparity.png", dpi=160)
+    plt.close(comparison)
+    budget = cost_figure()
+    budget.savefig(BOOKS.parent / "docs/media/rtx4090-monthly.png", dpi=160)
+    plt.close(budget)
+    current = metocean_results()
+    current.savefig(BOOKS.parent / "docs/media/metocean714-gfs.png", dpi=160)
+    plt.close(current)
     parity = output_parity()
     parity.savefig(BOOKS.parent / "docs/media/full-output-parity.png", dpi=160)
     plt.close(parity)
