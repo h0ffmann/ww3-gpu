@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import csv
 from filecmp import cmp
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal
 from pathlib import Path
 from statistics import median
 
@@ -97,9 +97,10 @@ def chart(hours: int, pt: bool = False) -> Figure:
             ax.vlines(median(values), i-.32, i+.32, color="#101820", lw=2.7)
         text = result(values, hours)
         if name == DEVICE and not values:
-            seconds = str(full_case())
-            status = (f"Outro caso (12 h) · {seconds.replace('.', ',')} s" if pt
-                      else f"Separate 12 h case · {seconds} s")
+            period = hours if hours in (24, 168) else 168
+            seconds = str(gfs_seconds(period))
+            status = (f"GFS · outra grade · {period} h · {seconds.replace('.', ',')} s" if pt
+                      else f"GFS · different grid · {period} h · {seconds} s")
             ax.text(cap * .03, i, status, va="center", color="#854600",
                     bbox=dict(boxstyle="round,pad=.4", fc="#fff2d9", ec="none"))
         if pt:
@@ -141,82 +142,62 @@ def full_case() -> Decimal:
     return elapsed
 
 
-def gpu_costs() -> None:
-    elapsed = full_case()
-    print(f"12 h full case · 100% GPU · one RTX 4090 · {elapsed} s median · GPU rental only")
-    print("Archived rates, excluding startup, export, CPU, storage and network")
-    with (BOOKS / "executed/local-seven-day/gpu-rental-projection-brl.csv").open() as stream:
-        for row in csv.DictReader(stream):
-            if row["reservation"] != "per launch":
-                continue
-            tick = Decimal(row["billing increment (s)"])
-            billed = (elapsed / tick).to_integral_value(rounding=ROUND_CEILING) * tick
-            rates = [Decimal(row[f"USD/hour {bound}"]) for bound in ("low", "high")]
-            costs = [billed * rate / 3600 for rate in rates]
-            amounts = [f"US$ {x:.6f} (R$ {x * Decimal('5.7691'):.6f})" for x in costs]
-            print(f"{row['provider']} · {billed:g} s billed · " + " to ".join(dict.fromkeys(amounts)))
+def gfs_seconds(hours: int) -> Decimal:
+    row, = [r for r in records(HERE / "gfs-timing.tsv")
+            if r["build"] == "100% GPU" and int(r["hours"]) == hours]
+    values = [Decimal(row[f"run_{n}_s"]) for n in (1, 2, 3)]
+    elapsed = median(values)
+    if elapsed != Decimal(row["median_s"]) or min(values) <= 0:
+        raise ValueError("Invalid GFS timing samples")
+    return elapsed
 
 
 def costs() -> None:
-    gpu_costs()
-    print("December 2026 scenario • RTX 4090 + 32 vCPUs • BRL • 31 days")
-    print("100% GPU reserved 24/7: same rental budget as hybrid on the same host.")
-    print("Provider                     Per day              Per month")
-    path = BOOKS / "executed/local-seven-day/gpu-rental-projection-brl.csv"
-    with path.open() as stream:
-        for r in csv.DictReader(stream):
-            if r["reservation"] != "24/7":
-                continue
-            amounts = []
-            for period in ("day", "month"):
-                pair = [f"R$ {float(r[f'combined BRL/{period} {bound}']):,.2f}".translate(
-                    str.maketrans(",.", ".,")) for bound in ("low", "high")]
-                amounts.append(pair[0] if pair[0] == pair[1] else "–".join(pair))
-            print(f"{r['provider']:22} {amounts[0]:23} {amounts[1]}")
-    print("Illustrative CPU charge R$ 0,10/vCPU-hour. Storage and network excluded.")
-
+    print("One RTX 4090 · four seven-day forecasts per day · 124 launches in 31 days")
+    print(f"100% GPU · GFS · {gfs_seconds(168)} s median per forecast")
+    print("Monthly price withheld. Full output parity with MetOcean 7.14 has not passed.")
 
 
 def output_parity() -> Figure:
-    """Summarize complete-file comparisons. Never pool diagnostics with timed runs."""
-    rows = records(HERE / "full-parity.tsv")
-    names = list(dict.fromkeys(r["runtime"] for r in rows))
-    required = {"100% GPU", "Kokkos OpenMP", "NOAA Fortran", "MetOcean MPI replay", "Kokkos Hybrid"}
-    if not required.issubset(names):
-        raise ValueError(f"Missing runtime checks: {required.difference(names)}")
-    fig, ax = plt.subplots(figsize=(11, 5.3), layout="constrained")
+    """Keep native files, field bits and independent exports separate."""
+    rows = records(HERE / "gfs-parity.tsv")
+    names = ["MetOcean 7.14 OpenMP", "NOAA OpenMP", "Kokkos OpenMP", "Kokkos Hybrid", "100% GPU"]
+    columns = [("wind.ww3", "Wind"), ("HS", "HS mismatches"),
+               ("out_grd.ww3", "Raw grid"), ("ww3.field.nc", "NetCDF"),
+               ("export/out_grd.ww3", "Raw grid"), ("export/ww3.field.nc", "NetCDF")]
+    fig, ax = plt.subplots(figsize=(12, 5.25), layout="constrained")
     ax.axis("off")
     fig.patch.set_facecolor("#05090E")
-    ax.set_xlim(0, 12)
-    ax.set_ylim(-1.2, len(names) + 1.7)
-    ax.text(.2, len(names) + .96, "12 h full case  |  Output bit parity", color="white",
-            weight="bold", fontsize=16)
-    ax.text(.2, len(names) + .25, "Reference: archived OpenMP Fortran   ·   Whole files and packed wave heights checked separately",
-            color="#b4c4d1")
-    colors = {"identical": "#44D4B0", "different": "#FFB547", "unavailable": "#b4c4d1"}
-    for j, file in enumerate(("out_grd.ww3", "ww3.field.nc", "hs")):
-        x = 3.8 + 2.76 * j
-        ax.text(x, len(names) - .55, "Wave height bits" if file == "hs" else file, color="white", weight="bold")
-        for i, name in enumerate(names):
-            y = len(names) - 1.35 - i * .89
-            if j == 0:
-                ax.text(.2, y, name, color="white")
-            group = [r for r in rows if r["runtime"] == name and r["file"] == file]
-            if not group or len({r["verdict"] for r in group}) != 1:
-                raise ValueError(f"Inspect the individual verdicts for {name} {file}")
-            verdict = group[0]["verdict"]
-            if name == DEVICE.split(" · ")[0] and (len(group) != 3 or verdict != "identical"):
-                raise ValueError("Missing or differing CUDA output")
-            if verdict != "unavailable" and any(
-                not r["sha256"] or not r["fortran_sha256"] or
-                (r["sha256"] == r["fortran_sha256"]) != (verdict == "identical")
-                for r in group
-            ):
-                raise ValueError("Inconsistent output hashes")
-            suffix = f" ({len(group)} runs)" if len(group) > 1 else ""
-            ax.text(x, y, verdict.capitalize() + suffix, color=colors[verdict], weight="bold")
-    ax.text(.2, -.76, "Replay and diagnostic checks are separate from the timing series. A field match does not imply a file match.",
-            fontsize=9, color="#b4c4d1")
+    ax.set_xlim(0, 14)
+    ax.set_ylim(0, 8)
+    ax.text(.2, 7.35, "GFS wind   /   12 h output bit parity", color="white", weight="bold", fontsize=17)
+    ax.text(.2, 6.77, "MetOcean 7.14 OpenMP reference   ·   15 Jan 2025, 00 UTC   ·   13 hourly grids   ·   119,652 wave heights", color="#b4c4d1")
+    ax.text(7.6, 6.05, "Native files", color="#c8d9ea", weight="bold")
+    ax.text(10.65, 6.05, "MetOcean export", color="#c8d9ea", weight="bold")
+    for x in (7.25, 10.4):
+        ax.plot([x, x], [1.7, 6.25], color="#324552", lw=1)
+    def checked(name: str, key: str) -> dict[str, str]:
+        r, = [r for r in rows if r["runtime"] == name and r["check"] == key]
+        if not r["sha256"] or not r["reference_sha256"] or r["verdict"] != (
+                "identical" if r["sha256"] == r["reference_sha256"] else "different"):
+            raise ValueError(f"Inconsistent verdict for {name} {key}")
+        return r
+    for i, name in enumerate(names):
+        y = 4.7 - .68 * i
+        ax.text(.2, y, name, color="white")
+        for (key, label), x in zip(columns, (3.55, 5.05, 7.55, 9, 10.75, 12.25), strict=True):
+            if not i:
+                ax.text(x, 5.4, label, color="white", weight="bold")
+            r = checked(name, key)
+            ok = r["verdict"] == "identical"
+            text = r["different_values"] if key == "HS" else ("Match" if ok else "Differ")
+            ax.text(x, y, text, color="#44D4B0" if ok else "#FFB547", weight="bold")
+    keys = ("wind.ww3", "out_grd.ww3", "ww3.field.nc")
+    for i, name in enumerate(names[2:4]):
+        ok = all(checked(name, "control/" + k)["verdict"] == "identical" for k in keys)
+        ax.text(.2 + i*6.4, 1.1, f"{name} vs own Fortran control   •   " + ("Match" if ok else "Differ"),
+                color="#44D4B0" if ok else "#FFB547", weight="bold")
+    ax.text(.2, .38, "The first row is an independent repeat. The export changes the file layout and preserves every wave-height bit.", color="#b4c4d1")
     return fig
 
 
@@ -224,7 +205,7 @@ if __name__ == "__main__":
     parity = output_parity()
     parity.savefig(BOOKS.parent / "docs/media/full-output-parity.png", dpi=160)
     plt.close(parity)
-    gpu_costs()
+    costs()
     for hours in (24, 168, 720):
         show(hours)
         for pt in (False, True):

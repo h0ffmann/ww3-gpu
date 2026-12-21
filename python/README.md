@@ -8,8 +8,9 @@ programs and comparisons as the command-line runner.
 
 (v) Pass `Kokkos.OpenMP` for CPU threads or `Kokkos.Hybrid` for a Fortran
 driver with GPU kernels. The `Kokkos.GPU` selector launches the standalone
-CUDA program for the prepared 12-hour `full` case. It requires embedded
-forcing and a separate output directory. Build `ww3_cuda` first or provide
+CUDA program for the prepared 12-hour `full` case or the 12, 24 and 168-hour
+South Atlantic GFS cases. Put the prepared `wind.ww3` beside `mod_def.ww3`
+and `ww3_shel.nml` for GFS. Use a separate output directory. Build `ww3_cuda` first or provide
 `prebuilt/bin/ww3_cuda`. The program writes the raw grid. NetCDF export
 is a separate step.
 

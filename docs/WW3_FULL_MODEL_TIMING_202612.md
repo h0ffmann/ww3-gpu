@@ -1,6 +1,89 @@
 # WAVEWATCH III 7.14 full-model timing
 
-## Standalone CUDA on one RTX 4090
+## GFS output checks
+
+(v) On 2026-12-21 the 12-hour GFS case used 32 OpenMP threads on an
+i9-14900 and one RTX 4090 for the GPU paths. The reference is
+[MetOcean 7.14 OpenMP](../notebooks/profiling/metocean-openmp.md) at
+`7b9081da`. It repeated byte for byte. All five runtimes used the same
+10 m GFS wind components from the NOAA cycle at 00 UTC on 15 January 2025,
+every three hours. The grid spans 40° W to 10.25° W and 42° S to 22.25° S
+at 0.25° spacing. Bathymetry and mask are idealized. This is a runtime
+comparison, not a forecast skill assessment.
+
+![GFS timing comparison](media/gfs-model-timing.png)
+
+(v) The [raw timings](../notebooks/profiling/gfs-timing.tsv) include process
+startup and grid output. Preprocessing and NetCDF export are separate.
+Three standalone CUDA runs on one RTX 4090 took 1.68, 1.63 and 1.60 s for
+12 h, 2.91, 2.95 and 3.03 s for 24 h, and 16.26, 15.99 and 16.15 s for
+seven days. Each triplet reproduced its own files. Only the three isolated
+24 h measurements enter the table. A concurrent Hybrid run shared the GPU
+in an earlier series. CPU load varied during the experiment. Regtest pending ⚠.
+
+![GFS parity comparison](media/full-output-parity.png)
+
+(v) Both Kokkos paths matched their same-executable Fortran controls with
+host-spectrum poisoning enabled. The Hybrid log records 97 poison operations
+and 230,100 source spectra. The old diagnostic below predates this rebuild.
+The [GFS verdicts](../notebooks/profiling/gfs-parity.tsv) distinguish the
+controls from cross-build parity. NOAA, Kokkos OpenMP, Kokkos Hybrid and
+standalone CUDA produced identical raw grids. The first difference from
+MetOcean occurred at hour 6, sea point 4124. The raw significant wave height
+was `0x32fb0cce` against `0x32fb0cae`. Fourteen of 119,652 values differ.
+No tolerance applies.
+
+(v) There are also file-format differences. The NOAA-based grid stores 20
+slots per group and MetOcean stores 25 (`model/src/w3odatmd.F90` at
+`cd057c92:331` and `7b9081da:324`). NetCDF records build switches
+(`model/src/ww3_ounf.F90` at `7b9081da:3930`). A separate MetOcean export
+extends the flag array with inactive slots and runs the same grid generator
+and NetCDF writer on each candidate. It reads no reference outputs. The
+differences survive this export. Reusing MetOcean's `ST4TABUHF2.bin` in
+a separate NOAA grid build also left NOAA's raw file unchanged. The two
+Fortran versions differ in their ST4 arithmetic, including the friction
+velocity floor (`model/src/w3src4md.F90`, `03adda91:695` and
+`7b9081da:680`). The exact first arithmetic divergence remains unverified ⚠.
+
+### Check the files without running WW3
+
+Download [the 12 h archive](data/gfs-openmp-20250115.tar.xz). From the
+repository root run the following commands. The comparator prints all
+verdicts before returning a nonzero status on differences.
+
+```bash
+mkdir -p build/check-gfs
+tar -xJf docs/data/gfs-openmp-20250115.tar.xz -C build/check-gfs
+(cd build/check-gfs && sha256sum -c SHA256SUMS)
+python3 notebooks/profiling/gfs_parity.py build/check-gfs
+```
+
+### Reproduce the GFS case
+
+Build [MetOcean OpenMP](../notebooks/profiling/metocean-openmp.md), also
+targeting `ww3_prnc`. Use the pinned CUDA environment, the standalone build
+below, and `switch_lab_ompg` for NOAA and both Kokkos builds. Stage a fresh
+directory for each horizon. The three accepted durations are 12, 24 and 168 h.
+
+```bash
+export CUDA_VISIBLE_DEVICES=0 WW3GPU_SWITCH=switch_lab_ompg
+bash scripts/ww3-gpu.sh --ww3-noaa full --cpu --build-only
+bash scripts/ww3-gpu.sh --ww3-gpu full --cpu --build-only
+bash scripts/ww3-gpu.sh --ww3-gpu full --gpu --build-only
+cmake --build build/mos-omp/build --target ww3_prnc
+uv run --with eccodes==2.50.2 --with netCDF4==1.7.6 python notebooks/profiling/gfs_case.py build/gfs-12 12
+python3 notebooks/profiling/gfs_replay.py build/gfs-12
+python3 notebooks/profiling/gfs_parity.py build/gfs-12
+```
+
+### Operational budget
+
+Four seven-day launches per day give 124 launches in a 31-day month.
+Use only the standalone RTX 4090 median and round each launch to the
+provider billing increment. No monthly price is published while the
+five runtimes disagree.
+
+## Earlier constant-wind case on one RTX 4090
 
 (v) On 2026-12-21, `ww3_cuda` at `ebdc4ca` completed the 12-hour `full` forecast
 in **2.00, 1.94 and 1.90 s**. The median was **1.94 s**. GNU time measured each
@@ -19,8 +102,6 @@ The standalone translation follows WW3 `cd057c92`. The raw grid contains
 13 hourly frames, including time zero. The separate `ww3_ounf` exports took
 0.09, 0.08 and 0.08 s. The [file hashes](../notebooks/profiling/full-parity.tsv)
 record each complete file and the packed significant wave height field separately.
-
-![Output bit parity by runtime](media/full-output-parity.png)
 
 (v) The saved NOAA grid matched, but the NetCDF file first differed at byte 29.
 The 24-rank MetOcean MPI replay at `92e2cf66` first differed at byte 82
@@ -83,17 +164,6 @@ runtime events. CPU stack sampling and context-switch tracing were unavailable �
 | ww3_cuda | `932b6ea12efff926dd520ee63c3000d0f9f0786a4ea219e78360be33d1fb08b1` |
 | mod_def.ww3 | `f7c9c1ecf7c35fa8694207b2d8645f53fe3a86ebee0ef50971257033c50a649b` |
 | ww3_shel.nml | `eb5f875fdd06154c7b0d20c24be6e200971b5e2689ca663a66c6e144087bbc10` |
-
-### GPU rental per 12-hour forecast
-
-(v) Use the [archived pricing inputs](../notebooks/executed/local-seven-day/gpu-rental-projection-brl.csv)
-as scenarios ⚠. Round 1.94 s up to the billing increment, then multiply billed
-seconds by the hourly rate and divide by 3600. At R$ 5.7691 per USD, the
-Runpod scenario (US$ 0.89/h, whole seconds) bills 2 s, or **R$ 0.002852**.
-TensorDock (US$ 0.495/h, microseconds) gives R$ 0.001539. Lium (US$ 0.33 to
-0.55/h, whole seconds) gives R$ 0.001058 to R$ 0.001763. These estimates assume
-an available GPU and exclude provisioning, CPU rental, storage, transfers and
-NetCDF export. The last command above prints the estimates.
 
 ## Earlier Fortran and Kokkos runs
 

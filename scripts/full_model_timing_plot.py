@@ -59,11 +59,21 @@ def main():
             rows = list(csv.DictReader(source, delimiter="\t"))
         labels = [row["build"] for row in rows]
         medians = [float(row["median_s"]) for row in rows]
-        draw(labels, medians, title="WAVEWATCH III 7.14  |  12-hour full case", subtitle=hardware,
+        draw(labels, medians, title="WAVEWATCH III 7.14  |  12 h constant wind", subtitle=hardware,
              xlabel="Median process wall time (s), three runs per build",
              footer="Shorter is faster  ·  Regtest pending ⚠", output="full-model-timing.png",
              colors=["#44D4B0" if name.startswith("100% GPU") else
                      "#FFB547" if name.startswith(("ww3-gpu", "Kokkos Hybrid")) else "#8FA3AD" for name in labels],
+             annotations=[f"{value:.2f} s" for value in medians])
+        with (ROOT / "notebooks/profiling/gfs-timing.tsv").open(encoding="utf-8") as source:
+            rows = [r for r in csv.DictReader(source, delimiter="\t") if r["hours"] == "12"]
+        labels = [row["build"] for row in rows]
+        medians = [float(row["median_s"]) for row in rows]
+        draw(labels, medians, title="12 h forecast   |   South Atlantic GFS wind",
+             subtitle=hardware + "  ·  120 × 80 grid at 0.25°  ·  15 Jan 2025",
+             xlabel="Median solver wall time (s), three runs per build",
+             footer="Diagnostic timings  ·  MetOcean output mismatch  ·  Regtest pending ⚠",
+             output="gfs-model-timing.png", colors=["#8FA3AD"] * 3 + ["#FFB547", "#44D4B0"],
              annotations=[f"{value:.2f} s" for value in medians])
         return
 
@@ -112,8 +122,8 @@ def main():
             output = "quarter-degree-24h-first-member-runtime"
         draw(
             labels, medians, title=title, subtitle=subtitle, xlabel=xlabel,
-            footer="Razões em relação ao CUDA  ·  Regtest pendente ⚠" if portuguese
-                   else "Ratios relative to CUDA  ·  Regtest pending ⚠",
+            footer="Base: Kokkos Hybrid  ·  Regtest pendente ⚠" if portuguese
+                   else "Ratios relative to Kokkos Hybrid  ·  Regtest pending ⚠",
             output=f"{output}{'-pt' if portuguese else ''}.png",
             colors=colors,
             annotations=annotations,

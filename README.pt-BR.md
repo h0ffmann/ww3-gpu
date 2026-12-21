@@ -108,13 +108,21 @@ das ondas até os termos fonte e a altura significativa das ondas. A CPU lê
 os dados, inicia os kernels CUDA e grava os resultados. A porcentagem indica
 onde os cálculos são feitos e não o nível de utilização da GPU.
 
-(v) No caso `full` de 12 h, o CUDA independente levou **1,94 s** em uma RTX 4090.
-As três execuções produziram arquivos de grade e NetCDF idênticos, byte a byte,
-aos da referência Fortran com OpenMP. A exportação NetCDF ficou fora da medição.
+(v) Com os ventos do GFS da NOAA no Atlântico Sul, o modo **100% GPU** em uma
+RTX 4090 levou **1,63 s para 12 h, 2,95 s para 24 h e 16,15 s para sete dias**.
+São medianas de três execuções em uma grade de 120 × 80 pontos. O tempo
+inclui a gravação da grade bruta e exclui o pré-processamento e a exportação
+NetCDF. Teste de regressão pendente ⚠.
 
-[![Tempos do caso de 12 h](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
+[![Tempos com ventos do GFS para 12 h](docs/media/gfs-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
 
-[![Comparação bit a bit por modo de execução](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#output-checks)
+(v) Os cinco modos leram ventos idênticos. Os dois modos Kokkos coincidiram
+com seus controles em Fortran. A NOAA, os dois modos Kokkos e o CUDA
+independente geraram grades brutas idênticas. Na previsão de 12 h, 14 das
+119.652 alturas de onda diferiram do MetOcean 7.14 com OpenMP.
+[Baixe as entradas, saídas e somas de verificação](docs/data/gfs-openmp-20250115.tar.xz).
+
+[![Comparação bit a bit com ventos do GFS](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#gfs-output-checks)
 
 (v) No i9-14900 com 32 CPUs lógicas e uma RTX 4090, o Kokkos híbrido levou
 **5,560 s para 24 h** e **25,085 s para 7 dias**. O Fortran ainda controla
@@ -133,9 +141,9 @@ diferente. O teste mede o tempo de execução. Não avalia a qualidade da previs
 [Comandos e medições](notebooks/profiling/FORECASTS.md) ·
 [Experimento anterior](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pendente ⚠.
 
-**Aluguel por 31 dias, 24 h por dia** · R$ 3.797,23 a R$ 6.200,87 para a
-mesma reserva de GPU e 32 CPUs lógicas, com tarifas ilustrativas. A [estimativa de aluguel da GPU para 12 h](docs/WW3_FULL_MODEL_TIMING_202612.md#gpu-rental-per-12-hour-forecast)
-vai de R$ 0,001058 a R$ 0,002852 por execução, sem o custo da máquina hospedeira e da exportação.
+**Operação mensal em uma RTX 4090.** Quatro previsões de sete dias por dia
+somam 124 execuções em um mês de 31 dias. A projeção de custo aguarda a
+igualdade bit a bit dos cinco modos com o MetOcean.
 
 ### Tempos de seis horas em grade de 0,25°
 

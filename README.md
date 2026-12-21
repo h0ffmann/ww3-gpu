@@ -106,13 +106,20 @@ source terms and wave height. The CPU reads inputs, launches CUDA kernels
 and writes the results. The percentage describes where the calculations
 run, not how busy the GPU is.
 
-(v) The standalone CUDA solver took **1.94 s** for the 12-hour `full` case on one RTX 4090.
-All three runs matched the archived OpenMP Fortran grid and NetCDF files byte for byte.
-Timing includes raw grid output and excludes NetCDF export.
+(v) With NOAA GFS winds over the South Atlantic, **100% GPU** on one RTX 4090
+took **1.63 s for 12 hours, 2.95 s for 24 hours and 16.15 s for seven days**.
+These are medians of three solver runs on a 120 × 80 grid. They include raw
+output and exclude preprocessing and NetCDF export. Regtest pending ⚠.
 
-[![12-hour full-case medians](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
+[![12-hour GFS solver timings](docs/media/gfs-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
 
-[![Output bit parity by runtime](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#output-checks)
+(v) All five runs read identical winds. Both Kokkos backends matched their
+own Fortran controls. NOAA, both Kokkos backends and standalone CUDA agreed
+on every raw grid byte. They differed from MetOcean 7.14 OpenMP at 14 of
+119,652 wave heights in the 12-hour case.
+[Download the inputs, outputs and checksums](docs/data/gfs-openmp-20250115.tar.xz).
+
+[![GFS output bit parity by runtime](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#gfs-output-checks)
 
 (v) On an i9-14900 with 32 logical CPUs and one RTX 4090, hybrid Kokkos
 took **5.560 s for 24 h** and **25.085 s for seven days**. Fortran still
@@ -131,9 +138,9 @@ This tests runtime, not forecast skill.
 [Commands and measurements](notebooks/profiling/FORECASTS.md) ·
 [Earlier experiment](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pending ⚠.
 
-**31 days of continuous rental** · R$ 3.797,23 to R$ 6.200,87 for the same
-GPU and 32 host vCPUs at illustrative rates. The [12-hour GPU rental estimate](docs/WW3_FULL_MODEL_TIMING_202612.md#gpu-rental-per-12-hour-forecast)
-ranges from R$ 0.001058 to R$ 0.002852 per run, excluding host and export costs.
+**Monthly operation on one RTX 4090.** Four seven-day forecasts per day
+mean 124 launches in a 31-day month. The price projection is on hold
+until all five runtimes match MetOcean bit for bit.
 
 ### Six-hour quarter-degree comparison
 
