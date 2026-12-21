@@ -380,7 +380,8 @@ if __name__ == "__main__":
         show(hours)
         for pt in (False, True):
             figure = chart(hours, pt)
-            name = f"forecast-{hours}h" + ("-pt" if pt else "") + ".png"
+            stem = "atlantic-hindcast" if hours == 720 else "gfs-metocean714"
+            name = f"{stem}-{hours}h" + ("-pt" if pt else "") + ".png"
             figure.savefig(BOOKS.parent / "docs/media" / name, dpi=175)
             plt.close(figure)
 

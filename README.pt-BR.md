@@ -172,14 +172,14 @@ Cada modo teve três execuções por horizonte. Todas as grades coincidiram
 byte a byte com a MetOcean. [Saídas de 24 h](docs/data/metocean714-24h.tar.xz) ·
 [Saídas de sete dias](docs/data/metocean714-gfs.tar.xz).
 
-[![Medianas em 24 h](docs/media/forecast-24h-pt.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
-[![Medianas em sete dias](docs/media/forecast-168h-pt.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
+[![Medianas em 24 h](docs/media/gfs-metocean714-24h-pt.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
+[![Medianas em sete dias](docs/media/gfs-metocean714-168h-pt.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 
 O [teste de 30 dias](notebooks/30d-hindcast.ipynb) usa outra grade e 100
 janelas históricas de vento da NOAA. Cada janela representa um período
 diferente. O teste mede o tempo de execução. Não avalia a qualidade da previsão.
 
-[![Janelas históricas de 30 dias](docs/media/forecast-720h-pt.png)](notebooks/hindcast/README.md)
+[![Janelas históricas de 30 dias](docs/media/atlantic-hindcast-720h-pt.png)](notebooks/hindcast/README.md)
 
 [Comandos e medições](notebooks/profiling/FORECASTS.md) ·
 [Experimento anterior](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pendente ⚠.
