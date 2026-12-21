@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #pragma once
+#include "shape.cuh"
 #include <srce_params.hpp>
 #include <st4_params.hpp>
 #include <cstdint>
@@ -9,16 +10,16 @@
 #include <type_traits>
 
 namespace full_case {
-// Pinned 24 x 24 lab switch. WW3 cd057c92 w3iogrmd.F90:1154-1158,
+// Pinned ST4 lab switch. WW3 cd057c92 w3iogrmd.F90:1154-1158,
 // 1264-1265,1541-1552,1592-1615,1649-1651 and w3gdatmd.F90:2089-2101.
 // Keep the tables in Fortran storage order, including the extra endpoint.
 struct SourceGrid {
   ww::srce::Params p;
   ww::st4::Params q;
   float snlc1, lam, kdcon, kdmn, snls1, snls2, snls3, fachfe;
-  float th[24], sig2[576], dden[24], dden2[576], fwtable[301];
-  int iktab[24 * 2000], satindices[23 * 24];
-  float dcki[2000 * 1300], qbi[2000 * 1300], satweights[23 * 24], cumulw[576 * 576];
+  float th[shape::nth], sig2[shape::bins], dden[shape::nk], dden2[shape::bins], fwtable[301];
+  int iktab[shape::nk * 2000], satindices[shape::sat * shape::nth];
+  float dcki[2000 * 1300], qbi[2000 * 1300], satweights[shape::sat * shape::nth], cumulw[shape::bins * shape::bins];
   float taut[201 * 201], tauhft[101 * 201], tauhft2[101 * 201 * 51];
 };
 
@@ -61,8 +62,9 @@ class ModelRecord {
 inline void read_sources(std::istream& file, SourceGrid& src) {
   auto& p = src.p;
   auto& q = src.q;
-  p.nk = p.nth = q.nk = q.nth = q.mk = q.mth = 24;
-  p.nspec = q.nspec = q.mspec = 576;
+  p.nk = q.nk = q.mk = shape::nk;
+  p.nth = q.nth = q.mth = shape::nth;
+  p.nspec = q.nspec = q.mspec = shape::bins;
   p.ln1 = 1;
   float common[11], flux, s[67], nonlinear[7], extra[10];
   int dikcumul;
@@ -88,7 +90,7 @@ inline void read_sources(std::istream& file, SourceGrid& src) {
   if (!(q.sintailpar[0] > .5f && q.ttauwshelter > 0))
     throw std::runtime_error("expected full-case ST4 stress tables");
   for (int index : src.satindices)
-    if (index < 1 || index > 24) throw std::runtime_error("invalid ST4 direction index");
+    if (index < 1 || index > shape::nth) throw std::runtime_error("invalid ST4 direction index");
   ModelRecord(file).read(q.delust, q.deltail, q.deltauw, q.delu, q.delalp, src.taut, src.tauhft);
   ModelRecord(file).read(src.tauhft2);
   ModelRecord(file).read(nonlinear, p.iqtpe, extra);

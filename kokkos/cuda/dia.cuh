@@ -11,8 +11,8 @@ namespace full_case {
 struct DiaTables {
   int nfr, nfrhgh, nfrchg, nspecx, nspecy, nspec;
   float dal1, dal2, dal3, awg[8], swg[8];
-  int ip[2][4][28 * 24], im[2][4][28 * 24], ic[8][2][576];
-  float af11[28 * 24];
+  int ip[2][4][shape::change * shape::nth], im[2][4][shape::change * shape::nth], ic[8][2][shape::bins];
+  float af11[shape::change * shape::nth];
 };
 
 __device__ inline Real powi(Real x, int n) {
@@ -104,14 +104,14 @@ __global__ void initialize_dia(const SourceGrid* src, const float* sig, DiaTable
   t.nspecx = t.nfrchg * nth;
   t.nspec = nspec;
 
-  if (t.nfrchg != 28 || t.nfrhgh != 31) {
+  if (t.nfrchg != shape::change || t.nfrhgh != shape::high) {
     t.nfrhgh = 0;
     return;
   }
   // 7.  Spectral addresses. IF*/IT* stay in WW3's 1-based world for the whole
   //     section -- they are the Fortran's own scratch -- and only the values
   //     written into the tables are shifted to 0-based, once, at the end.
-  int if_[8 * 28];
+  int if_[8 * shape::change];
   const auto IFn = [&](int n, int ifr1) -> int& {
     return if_[static_cast<std::size_t>((n - 1) * t.nfrchg + (ifr1 - 1))];
   };
@@ -126,7 +126,7 @@ __global__ void initialize_dia(const SourceGrid* src, const float* sig, DiaTable
     IFn(8, ifr) = ifr - ifrm1;
   }
 
-  int it_[8 * 24];
+  int it_[8 * shape::nth];
   const auto ITn = [&](int n, int ith1) -> int& {
     return it_[static_cast<std::size_t>((n - 1) * nth + (ith1 - 1))];
   };
