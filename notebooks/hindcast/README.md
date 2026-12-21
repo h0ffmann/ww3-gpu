@@ -63,9 +63,9 @@ wind conversion, NetCDF export and validation. The OpenMP total includes
 (v) The first pair used the same wind file. Both produced 721 hourly records
 with varying wind and significant wave height. Their native grids had different
 digests. No bitwise equivalence is claimed between MetOcean and the NOAA-based
-hybrid. The full GPU row requires an independent solver. Regtest pending ⚠.
+hybrid. Regtest pending ⚠.
 
-## Final 100-window comparison
+## Kokkos Hybrid and MetOcean OpenMP
 
 (v) On the i9-14900 and RTX 4090 the hybrid median was 17.470 s per
 member and the sum of model times was 1,737.190 s. MetOcean OpenMP took
@@ -90,31 +90,52 @@ cmp build/field-comparison.tsv notebooks/hindcast/comparison.tsv
 
 ## Standalone CUDA
 
-(v) The first historical window fails at the grid check in
-[`ww3_cuda.cu`](../../kokkos/cuda/ww3_cuda.cu) at `c291fa6`. The solver
-expects 120 × 80 cells with 24 directions and 24 frequencies. The archived
-hindcast has 11 × 11 cells, 36 directions, 32 frequencies, spatially varying
-depths and six-hourly wind. A successful run needs all nine fields and
-721 hourly frames, including the starting time. No standalone time is
-available for this case yet ⚠.
+(v) The [standalone solver](../../kokkos/cuda/ww3_cuda.cu) at
+`b29c13d603cda5d8f20d2f52c9b700357262547b` (untagged) runs the
+11 × 11 grid with 81 sea points, 36 directions and 32 frequencies.
+Each 30-day window starts from calm water. The GPU advances three
+20-minute steps per hour and writes nine fields at 721 hourly times,
+including the initial state. The CPU reads inputs and writes the native
+records. Only the standalone forecast process is timed.
 
-Run the first window from the repository root with the pinned WW3
-preprocessors, MetOcean export tools and a standalone executable. Only
-the standalone forecast process is timed. The other programs prepare
-inputs and read the closed native grid.
+Use the WW3 preprocessors at `cd057c92bee0775f176203b4edec5b35be400f58`
+and the [MetOcean OpenMP tools](../profiling/metocean-openmp.md) at
+`7b9081da834dd8804a24d8f671b16b24be475c71`. The runner enables
+`WW_KOKKOS_METOCEAN_714=1` and `--metocean-output`. It checks each
+wind file and complete native grid against the [archived SHA-256
+values](results.tsv) before recording a timing. MetOcean's exporter
+also reads the CUDA output and the runner checks the time axis and all
+nine fields. Reuse the output directory to resume with the same binary.
 
 ```bash
+nix develop ./picasso/labs/pratico#cuda --command bash -c '
+  unset LD_LIBRARY_PATH
+  cmake -S kokkos/cuda -B build/hcuda -DWW3_ATLANTIC=ON &&
+  cmake --build build/hcuda --target ww3_cuda -j 4'
+sha256sum build/hcuda/ww3_cuda
 "$py" notebooks/hindcast/run.py build/month-cuda \
-  --cuda build/wfip-0009-pinned/ww3_cuda \
-  --prepare build/ww3-gpu-cuda/ww3/bin \
-  --export build/mos-omp/build/bin --members 1
+  --cuda build/hcuda/ww3_cuda --prepare build/ww3-gpu-cuda/ww3/bin \
+  --export build/mos-omp/build/bin --members 100
 ```
 
-After the first window passes, use `--members 100` with the same
-executable. Use a fresh directory if the executable changes. The runner
-checks each wind file and native grid against the archived MetOcean
-SHA-256 values. It keeps rejected runs out of the timing table.
-Place the complete standalone `results.tsv` beside this page as
-`cuda-results.tsv`. Rebuild with the [chart command](../profiling/FORECASTS.md).
-The chart accepts exactly one matching run per member in chronological
-order. It never substitutes a GFS timing for a historical run.
+(v) For window 1, a fresh MetOcean 7.14 run also passed a direct byte
+comparison. Run the following from the repository root after preparing
+the case above. Use a fresh reference directory.
+
+```bash
+mkdir build/month-reference
+cp build/month-cuda/cuda-001-1/{ww3_shel.nml,wind.ww3} build/month-reference/
+cp build/month-cuda/cuda-001-1/metocean/{mod_def.ww3,ST4TABUHF2.bin} build/month-reference/
+(cd build/month-reference && OMP_NUM_THREADS=4 ../mos-omp/build/bin/ww3_shel)
+cmp build/month-reference/out_grd.ww3 build/month-cuda/cuda-001-1/out_grd.ww3
+```
+
+(v) The [100 standalone runs](cuda-results.tsv) took **15.455 s** at the
+median on one RTX 4090. All 100 pairs of wind and native output hashes
+matched MetOcean 7.14. The executable SHA-256 was
+`d8de439829295c6c6fa74cea0caa4c2266c08511ab7ed627ec82ae392aea7e48`. Regtest pending ⚠.
+
+```bash
+cmp build/month-cuda/results.tsv notebooks/hindcast/cuda-results.tsv
+uv run --locked --project notebooks --python 3.12 python notebooks/profiling/forecast_matrix.py
+```

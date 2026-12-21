@@ -108,7 +108,8 @@ def chart(hours: int, pt: bool = False) -> Figure:
             text = text.replace("complete", "concluídos").replace(".", ",")
         ax.text(cap*1.04, i, text, va="center", weight="bold", color="#163349")
     if hours == 720:
-        ax.set_xlabel("MetOcean inclui pausas térmicas" if pt else "MetOcean includes cooling pauses")
+        cooling = "MetOcean inclui pausas térmicas" if pt else "MetOcean includes cooling pauses"
+        ax.set_xlabel(f"{cooling}  •  CUDA b29c13d  /  WW3 cd057c92  /  MetOcean 7b9081da")
     ax.set_yticks(range(len(data)), list(data))
     ax.invert_yaxis()
     ax.set_xlim(0, cap*1.4)
@@ -432,7 +433,8 @@ def verify_hindcast() -> None:
         if fields.setdefault(row["member"], row["wind_sha256"]) != row["wind_sha256"]:
             raise ValueError("Different forcing for the same window")
     gpu = samples(720).get(DEVICE, [])
-    print(f"{len(rows)} archived runs. Verified standalone GPU windows: {len(gpu)}/100.")
+    print(f"100% GPU vs MetOcean 7.14 • wind and native grid SHA-256 matches: {len(gpu)}/100")
+    print("Kokkos Hybrid vs MetOcean 7.14 • archived comparison")
     audit = records(root / "comparison.tsv")
     if len(audit) != 100 or any(r["wind_equal"] != "True" for r in audit):
         raise ValueError("Missing or mismatched forcing")
