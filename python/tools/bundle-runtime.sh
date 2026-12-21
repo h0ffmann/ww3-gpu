@@ -25,6 +25,9 @@ for path in "${metadata[@]}"; do
   [[ -e "$root/$path" ]] || fail "missing $path"
 done
 programs=(prebuilt/bin/nccmp-tol)
+if [[ -x "$root/prebuilt/bin/ww3_cuda" ]]; then
+  programs+=(prebuilt/bin/ww3_cuda)
+fi
 for flavor in ww3 ww3-gpu-cuda; do
   for program in ww3_grid ww3_strt ww3_shel ww3_ounf ww3_ounp ww3_prnc ww3_bounc; do
     [[ -x "$root/prebuilt/$flavor/bin/$program" ]] || fail "missing $flavor/bin/$program"

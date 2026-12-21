@@ -57,6 +57,8 @@ struct Grid {
   float depth{};
   std::vector<int> sea_xy;
   SpectralGrid pr3{};
+  ww::prop::Params spatial{};
+  float sx{}, sy{};
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -83,7 +85,7 @@ Grid read_grid(const std::filesystem::path& path) {
       read_word(geometry.data() + 8) != UINT32_MAX) {
     throw std::runtime_error("expected an open rectilinear Cartesian grid");
   }
-  read_record<16>(input);  // Rectilinear spacing and origin.
+  const auto spacing = read_record<16>(input);  // Rectilinear spacing and origin.
   // W3IOGR writes ZB followed by MAPTMP in Fortran (NY,NX) order.
   // W3IOGO writes the same map with IX as the inner index.
   const auto maps = read_record<224068>(input);
@@ -169,6 +171,24 @@ Grid read_grid(const std::filesystem::path& path) {
   }
   for (unsigned i = 0; i < grid.nsea; ++i)
     pr.curvature[i] = real(parameters.data() + 4 * (18 + 2 * (grid.nsea + 1) + i + 1));
+  // W3IOGR:984-991,1957. Skip the intervening source records by marker.
+  for (int i = 0; i < 12; ++i) {
+    std::array<unsigned char, 4> marker{}, end{};
+    input.read(reinterpret_cast<char*>(marker.data()), 4);
+    input.seekg(read_word(marker.data()), std::ios::cur);
+    if (!input.read(reinterpret_cast<char*>(end.data()), 4) || marker != end)
+      throw std::runtime_error("invalid source record before PR3 parameters");
+  }
+  const auto spreading = read_record<8>(input);
+  grid.sx = real(spacing.data());
+  grid.sy = real(spacing.data() + 4);
+  if (grid.sx != 20000.f || grid.sy != 20000.f || real(spacing.data() + 8) != 0 ||
+      real(spacing.data() + 12) != 0)
+    throw std::runtime_error("unexpected Cartesian coordinates");
+  grid.spatial = {120, 80, 9204, 24, 24, 576, ww::prop::kIcloseNone,
+                  int(read_word(parameters.data() + 44)), int(read_word(parameters.data() + 48)),
+                  0, 0, real(parameters.data()), grid.dth, spec(sigma - 2),
+                  real(spreading.data()), real(spreading.data() + 4)};
   return grid;
 }
 
@@ -388,6 +408,31 @@ __global__ void spectral_split(const SpectralGrid* grid, const PropagationMaps* 
                      nullptr, nullptr, bins + (point + 1) * p.nspec, cth, ck, work);
 }
 
+struct SpatialGrid {
+  float clats[9205], cg[9205 * 26], dpdx[9600], dqdy[9600], cross[9600], area[9600];
+  float transmission[3 * 9600];
+  int maptrn[9600], list[576];
+};
+
+// cd057c92: w3gsrumd.F90:4312-4322, w3updtmd.F90:2917-2925,
+// w3pro3md.F90:604-617. Cartesian full case with TRFLAG=0 and no ice.
+__global__ void spatial_grid(SpatialGrid* g, const full_case::Dispersion* dispersion,
+                             float sx, float sy) {
+  const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < 576) g->list[i] = i + 1;
+  if (i <= 9204) g->clats[i] = 1.f;
+  if (i < 9205 * 26) g->cg[i] = dispersion->cg[i % 26];
+  if (i < 3 * 9600) g->transmission[i] = 1.f;
+  if (i < 9600) {
+    const float area = sx * sy;
+    g->area[i] = area;
+    g->dpdx[i] = sy / area;
+    g->dqdy[i] = sx / area;
+    g->cross[i] = -0.f;
+    g->maptrn[i] = 0;
+  }
+}
+
 class Spectrum {
  public:
   Spectrum(const Grid& grid, Wind wind) {
@@ -410,7 +455,7 @@ class Spectrum {
                        cudaMemcpyHostToDevice), "upload sea coordinates");
       initialize_maps<<<1, 1>>>(maps_);
       check(cudaGetLastError(), "initialize propagation maps");
-      int counts[ww::prop::kMap3NCounts];
+      auto& counts = counts_;
       check(cudaMemcpy(counts, maps_->counts, sizeof(counts), cudaMemcpyDeviceToHost),
             "read propagation map counts");
       if (counts[6] != static_cast<int>(grid.nsea) ||
@@ -419,33 +464,70 @@ class Spectrum {
       check(cudaMemset(bins_, 0, bytes), "initialize calm spectrum");
       check(cudaMalloc(&dispersion_, sizeof(*dispersion_)), "allocate dispersion state");
       full_case::initialize_dispersion<<<1, 128>>>(grid.frequencies, grid.depth, dispersion_);
+      check(cudaMalloc(&spatial_, sizeof(*spatial_)), "allocate Cartesian metrics");
+      spatial_grid<<<(9205 * 26 + 127) / 128, 128>>>(spatial_, dispersion_, grid.sx, grid.sy);
+      check(cudaGetLastError(), "initialize Cartesian metrics");
+      check(cudaMemcpy(schedule_, clock_, sizeof(schedule_), cudaMemcpyDeviceToHost),
+            "read launch schedule");
+      check(cudaMalloc(&indices_, chunk * nwi * sizeof(int)), "allocate spatial indices");
       check(cudaMalloc(&inputs_, grid.nsea * WW_SRCE_NPIN * sizeof(float)), "allocate source inputs");
       initialize_forcing<<<(grid.nsea + 127) / 128, 128>>>(wind, grid.depth, grid.nsea, inputs_);
       check(cudaDeviceSynchronize(), "complete calm initialization");
     } catch (...) {
-      cudaFree(spectral_); cudaFree(clock_); cudaFree(scratch_);
-      cudaFree(maps_);
-      cudaFree(inputs_);
-      cudaFree(dispersion_);
-      cudaFree(bins_);
+      release();
       throw;
     }
   }
 
   Spectrum(const Spectrum&) = delete;
   Spectrum& operator=(const Spectrum&) = delete;
-  ~Spectrum() {
-    cudaFree(spectral_); cudaFree(clock_); cudaFree(scratch_);
+  ~Spectrum() { release(); }
+
+ private:
+  void release() {
+    cudaFree(indices_);
+    cudaFree(spatial_);
+    cudaFree(spectral_);
+    cudaFree(clock_);
+    cudaFree(scratch_);
     cudaFree(maps_);
     cudaFree(inputs_);
     cudaFree(dispersion_);
     cudaFree(bins_);
   }
 
+ public:
   void propagate_spectral(const Grid& grid, int index, bool after) const {
     spectral_split<<<(grid.nsea + 127) / 128, 128>>>(
         spectral_, maps_, dispersion_, grid.depth, clock_, index, after, bins_, scratch_);
     check(cudaGetLastError(), "W3KTP3");
+  }
+
+  void propagate(const Grid& grid, int index) const {
+    propagate_spectral(grid, index, false);
+    const auto* a = spatial_;
+    const auto* m = maps_;
+    const auto& c = counts_;
+    const ww::prop::Grid geometry{
+        m->sea.values, a->clats, spectral_->sig, spectral_->ecos, spectral_->esin,
+        a->dpdx, a->cross, a->cross, a->dqdy, a->area, a->transmission, a->transmission,
+        m->x, m->y, m->active, c[0], c[1], c[2], c[3], c[4], c[5], c[6],
+        m->center, c[7], a->maptrn};
+    const auto& clock = schedule_[index];
+    ww::prop::Step step{};
+    step.cg = a->cg;
+    step.dsec_day = static_cast<float>(clock.seconds);
+    const full_case::Cols columns{bins_, 576};
+    for (int k = 0; k < 576; k += chunk) {
+      full_case::native_prop::xyp3<<<chunk, 128>>>(
+          grid.spatial, geometry, step, k, a->list, scratch_, nwr, indices_, nwi,
+          nf, 9204, 79, columns, clock.dt, m->status);
+      check(cudaGetLastError(), "W3XYP3");
+      full_case::native_prop::scatter<<<(9204 + 127) / 128, 128>>>(
+          geometry, k, chunk, a->list, scratch_, nwr, 9204, 79, columns, m->status);
+      check(cudaGetLastError(), "scatter propagated bins");
+    }
+    propagate_spectral(grid, index, true);
   }
 
   // The calm-start spectrum has positive zero in all bins and zero energy.
@@ -480,6 +562,15 @@ class Spectrum {
   }
 
  private:
+  static constexpr int chunk = 288;
+  static constexpr int nf = 80 * (120 + 3);
+  static constexpr int nwr = nf + ww::prop::xyp3_work_reals(120, 80, 9204);
+  static constexpr int nwi = ww::prop::xyp3_work_ints(120, 80, 9204);
+  static_assert(576 % chunk == 0 && chunk * nwr <= 9204 * ww::prop::ktp3_work_reals(24, 24));
+  int counts_[ww::prop::kMap3NCounts]{};
+  Step schedule_[24]{};
+  SpatialGrid* spatial_ = nullptr;
+  int* indices_ = nullptr;
   SpectralGrid* spectral_ = nullptr;
   Step* clock_ = nullptr;
   float* scratch_ = nullptr;
@@ -521,9 +612,9 @@ int main(int argc, char** argv) {
       }
       const Spectrum spectrum(grid, read_wind(dir / "ww3_shel.nml"));
       if (mode == "--forecast") {
-        spectrum.propagate_spectral(grid, 0, false);
-        check(cudaDeviceSynchronize(), "complete first W3KTP3 split");
-        throw std::runtime_error("forecast incomplete after W3KTP3: W3XYP3 and W3SRCE pending");
+        spectrum.propagate(grid, 0);
+        check(cudaDeviceSynchronize(), "complete first propagation step");
+        throw std::runtime_error("forecast incomplete after propagation: W3SRCE pending");
       }
       if (argc == 4) spectrum.write_initial_grid(grid, argv[3]);
       std::cout << "Calm spectrum initialized on CUDA device 0\n";

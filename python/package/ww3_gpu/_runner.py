@@ -30,10 +30,19 @@ class ModelRuntime(Enum):
     METOCEAN_FORTRAN = ("--ww3", "--cpu")
     KOKKOS_OPENMP = ("--ww3-gpu", "--cpu")
     KOKKOS_CUDA = ("--ww3-gpu", "--gpu")
+    STANDALONE_CUDA = ("--forecast",)
 
     @property
     def uses_kokkos(self) -> bool:
         return self in (ModelRuntime.KOKKOS_OPENMP, ModelRuntime.KOKKOS_CUDA)
+
+
+class Kokkos:
+    """Forecast runtime choices. GPU launches standalone CUDA without Fortran."""
+
+    GPU = ModelRuntime.STANDALONE_CUDA
+    Hybrid = ModelRuntime.KOKKOS_CUDA
+    OpenMP = ModelRuntime.KOKKOS_OPENMP
 
 
 class KokkosPreset(Enum):
@@ -178,6 +187,30 @@ class WaveRunner:
         """Run one WAVEWATCH III case with the selected model and backend."""
         if not isinstance(runtime, ModelRuntime):
             raise TypeError("runtime must be a ModelRuntime")
+        if runtime is Kokkos.GPU:
+            if kokkos is not None:
+                raise ValueError("standalone CUDA does not use Kokkos presets")
+            if self.source:
+                build = self.root / "build/wfip-0009-pinned"
+                program = build / "ww3_cuda"
+                if build_only:
+                    return subprocess.run(
+                        ["cmake", "--build", build, "--target", "ww3_cuda"],
+                        check=check, capture_output=capture_output,
+                    )
+            else:
+                if build_only:
+                    raise ValueError("build_only requires a source runner")
+                program = (self.prebuilt or self.root / "prebuilt") / "bin/ww3_cuda"
+            if not isinstance(case, CustomCase) or case.wind is not None or case.temperature is not None:
+                raise ValueError("standalone CUDA requires a prepared CustomCase with embedded forcing")
+            if output_dir is None:
+                raise ValueError("choose an output_dir for the standalone forecast")
+            output_dir.mkdir(parents=True, exist_ok=True)
+            return subprocess.run(
+                [program, "--forecast", case.directory.resolve()], cwd=output_dir,
+                check=check, capture_output=capture_output,
+            )
         args: list[str | Path] = list(runtime.value)
         if isinstance(case, BuiltInCase):
             args.append(case.value)
