@@ -3,6 +3,7 @@
 #include "dispersion.cuh"
 #include "../src/ww_kokkos/prop_map3_core.hpp"
 #include "../src/fortran_iface/ww_kokkos_c.hpp"
+#include "propagation.cuh"
 #include <sstream>
 
 #include <array>
@@ -39,7 +40,15 @@ std::array<unsigned char, Size> read_record(std::istream& input) {
   return record;
 }
 
+struct SpectralGrid {
+  ww::prop::Ktp3Params params;
+  float sig[26], dsip[26], ecos[600], esin[600], ec2[600], esc[600], es2[600];
+  int mapwn[600];
+  float curvature[9204];
+};
+
 struct Grid {
+
   std::uint32_t nx, ny, nsea, nth, nk;
   std::string name;
   std::vector<std::uint32_t> mask;
@@ -47,6 +56,7 @@ struct Grid {
   full_case::Frequencies frequencies{};
   float depth{};
   std::vector<int> sea_xy;
+  SpectralGrid pr3{};
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -136,6 +146,29 @@ Grid read_grid(const std::filesystem::path& path) {
   for (unsigned k = 0; k < grid.nk; ++k)
     grid.frequencies.dden[k] = real(spectral.data() + 4 * (dden + k));
   grid.frequencies.fte = real(spectral.data() + 4 * (dden + grid.nk + bins));
+  // W3IOGR:917-920,1155-1157 and W3GDATMD:2058-2072 at cd057c92.
+  auto& pr = grid.pr3;
+  const auto spec = [&](unsigned i) { return real(spectral.data() + 4 * i); };
+  pr.params = {24, 24, 576, 26, int(read_word(parameters.data() + 52)),
+               int(read_word(parameters.data() + 56)), 0, real(parameters.data() + 16),
+               real(parameters.data() + 20), spec(dden + grid.nk + bins + 7)};
+  const unsigned sine = 2 * extended + 1 + grid.nth;
+  for (unsigned i = 0; i < extended; ++i) {
+    pr.mapwn[i] = read_word(spectral.data() + 4 * i);
+    if (pr.mapwn[i] != int(i / grid.nth + 1))
+      throw std::runtime_error("unexpected spectral frequency index");
+    pr.esin[i] = spec(sine + i);
+    pr.ecos[i] = spec(sine + extended + i);
+    pr.es2[i] = spec(sine + 2 * extended + i);
+    pr.esc[i] = spec(sine + 3 * extended + i);
+    pr.ec2[i] = spec(sine + 4 * extended + i);
+  }
+  for (unsigned k = 0; k < grid.nk + 2; ++k) {
+    pr.sig[k] = grid.frequencies.sigma[k];
+    pr.dsip[k] = spec(sigma + grid.nk + 2 + bins + k);
+  }
+  for (unsigned i = 0; i < grid.nsea; ++i)
+    pr.curvature[i] = real(parameters.data() + 4 * (18 + 2 * (grid.nsea + 1) + i + 1));
   return grid;
 }
 
@@ -334,6 +367,27 @@ __global__ void initialize_maps(PropagationMaps* maps) {
                         maps->center, maps->direction, maps->frequency, maps->counts);
 }
 
+// W3WAVE:1866-1878,1961-1966,2389-2394. Flat bottom, no currents.
+__global__ void spectral_split(const SpectralGrid* grid, const PropagationMaps* maps,
+                               const full_case::Dispersion* dispersion, float depth,
+                               const Step* clock, int index, bool after, float* bins,
+                               float* scratch) {
+  const int point = blockIdx.x * blockDim.x + threadIdx.x;
+  if (point >= 9204) return;
+  const auto step = clock[index];
+  const auto& p = grid->params;
+  if (!p.flcth && !p.flck) return;
+  const ww::prop::Ktp3Grid g{grid->sig, grid->dsip, grid->ecos, grid->esin, grid->ec2,
+                            grid->esc, grid->es2, grid->mapwn, maps->direction, maps->frequency};
+  const auto work = ww::prop::ktp3_work(
+      scratch + point * ww::prop::ktp3_work_reals(p.nk, p.nth), p.nk, p.nth);
+  float cth = 0, ck = 0;
+  for (int i = 0; i < (after ? step.after : step.before); ++i)
+    ww::prop::w3ktp3(p, g, index + 1, point + 1, step.facth, step.fack, grid->curvature[point],
+                     dispersion->cg, dispersion->wn, depth, 0, 0, 0, 0, 0, 0, 0, 0,
+                     nullptr, nullptr, bins + (point + 1) * p.nspec, cth, ck, work);
+}
+
 class Spectrum {
  public:
   Spectrum(const Grid& grid, Wind wind) {
@@ -342,6 +396,14 @@ class Spectrum {
     const std::size_t bytes = std::size_t{grid.nth} * grid.nk * (grid.nsea + 1) * sizeof(float);
     check(cudaMalloc(&bins_, bytes), "allocate device spectrum");
     try {
+      check(cudaMalloc(&spectral_, sizeof(grid.pr3)), "allocate spectral grid");
+      check(cudaMemcpy(spectral_, &grid.pr3, sizeof(grid.pr3), cudaMemcpyHostToDevice),
+            "upload spectral grid");
+      check(cudaMalloc(&clock_, 24 * sizeof(Step)), "allocate forecast clock");
+      full_case_clock<<<12, 1>>>(grid.dtmax, grid.dtcfli, grid.dth, clock_);
+      check(cudaGetLastError(), "forecast clock");
+      check(cudaMalloc(&scratch_, grid.nsea * ww::prop::ktp3_work_reals(24, 24) * sizeof(float)),
+            "allocate spectral propagation work");
       check(cudaMalloc(&maps_, sizeof(*maps_)), "allocate propagation maps");
       check(cudaMemset(maps_, 0, sizeof(*maps_)), "clear propagation maps");
       check(cudaMemcpy(maps_->sea.values, grid.sea_xy.data(), grid.sea_xy.size() * sizeof(int),
@@ -361,6 +423,7 @@ class Spectrum {
       initialize_forcing<<<(grid.nsea + 127) / 128, 128>>>(wind, grid.depth, grid.nsea, inputs_);
       check(cudaDeviceSynchronize(), "complete calm initialization");
     } catch (...) {
+      cudaFree(spectral_); cudaFree(clock_); cudaFree(scratch_);
       cudaFree(maps_);
       cudaFree(inputs_);
       cudaFree(dispersion_);
@@ -372,10 +435,17 @@ class Spectrum {
   Spectrum(const Spectrum&) = delete;
   Spectrum& operator=(const Spectrum&) = delete;
   ~Spectrum() {
+    cudaFree(spectral_); cudaFree(clock_); cudaFree(scratch_);
     cudaFree(maps_);
     cudaFree(inputs_);
     cudaFree(dispersion_);
     cudaFree(bins_);
+  }
+
+  void propagate_spectral(const Grid& grid, int index, bool after) const {
+    spectral_split<<<(grid.nsea + 127) / 128, 128>>>(
+        spectral_, maps_, dispersion_, grid.depth, clock_, index, after, bins_, scratch_);
+    check(cudaGetLastError(), "W3KTP3");
   }
 
   // The calm-start spectrum has positive zero in all bins and zero energy.
@@ -410,6 +480,9 @@ class Spectrum {
   }
 
  private:
+  SpectralGrid* spectral_ = nullptr;
+  Step* clock_ = nullptr;
+  float* scratch_ = nullptr;
   PropagationMaps* maps_ = nullptr;
   float* inputs_ = nullptr;
   float* bins_ = nullptr;
@@ -421,13 +494,13 @@ class Spectrum {
 int main(int argc, char** argv) {
   try {
     if (argc < 3 || argc > 4) {
-      std::cerr << "usage: ww3_cuda --inspect-grid|--inspect-clock|--initialize-only CASE_DIR [INITIAL_GRID]\n";
+      std::cerr << "usage: ww3_cuda --inspect-grid|--inspect-clock|--forecast|--initialize-only CASE_DIR [INITIAL_GRID]\n";
       return 64;
     }
     const std::string_view mode(argv[1]);
-    if ((mode != "--inspect-grid" && mode != "--inspect-clock" && mode != "--initialize-only") ||
+    if ((mode != "--forecast" && mode != "--inspect-grid" && mode != "--inspect-clock" && mode != "--initialize-only") ||
         (argc == 4 && mode != "--initialize-only")) {
-      std::cerr << "ww3_cuda: forecast time stepping is unavailable\n";
+      std::cerr << "ww3_cuda: invalid command or output path\n";
       return 64;
     }
     const std::filesystem::path dir(argv[2]);
@@ -447,6 +520,11 @@ int main(int argc, char** argv) {
         return 0;
       }
       const Spectrum spectrum(grid, read_wind(dir / "ww3_shel.nml"));
+      if (mode == "--forecast") {
+        spectrum.propagate_spectral(grid, 0, false);
+        check(cudaDeviceSynchronize(), "complete first W3KTP3 split");
+        throw std::runtime_error("forecast incomplete after W3KTP3: W3XYP3 and W3SRCE pending");
+      }
       if (argc == 4) spectrum.write_initial_grid(grid, argv[3]);
       std::cout << "Calm spectrum initialized on CUDA device 0\n";
     }
