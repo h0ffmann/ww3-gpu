@@ -114,7 +114,7 @@ reference. Inspect a byte difference before using any tolerance as a diagnostic.
 
 - [ ] Built the standalone target for the RTX 4090 with
   `cmake -S kokkos/cuda -B build/ww3-cuda -DCMAKE_CUDA_ARCHITECTURES=89` and
-  `cmake --build build/ww3-cuda --target ww3_cuda`. The target is proposed here.
+  `cmake --build build/ww3-cuda --target ww3_cuda`. This box requires forecast execution through final raw grid output.
 - [ ] Saved a separate Nsight Systems CUDA and CPU profile and checked each
   model operation in the call-site inventory against the runtime trace.
 - [ ] Saved three completed wall times under `CUDA_VISIBLE_DEVICES=0` using
@@ -188,11 +188,28 @@ for run in "$WW3GPU_RUNS"/ww3-gpu-full-openmp/{kokkos,kokkos-2,kokkos-3} \
 done
 ```
 
+### Standalone initialization
+
+(v) The `ww3_cuda` target builds from CUDA and does not link the WW3 Fortran
+runtime. Its first implementation reads the prepared full-case grid header
+and allocates the calm spectrum on one device. Forecast time stepping is
+pending ⚠. In the lab CUDA shell:
+
+```bash
+cmake -S kokkos/cuda -B build/wfip-0009-pinned -DCMAKE_CUDA_ARCHITECTURES=89
+cmake --build build/wfip-0009-pinned --target ww3_cuda
+build/wfip-0009-pinned/ww3_cuda --inspect-grid "$CASE_DIR"
+```
+
+(v) The saved full-case grid passes inspection. A truncated header and a calm
+initialization request with a restart file both fail before CUDA setup.
+The allocation call is compiled. Execution of `--initialize-only` on the
+device is pending owner-supervised validation under [the GPU rule](../../AGENTS.md#running-on-the-gpu-hard-rule) ⚠.
+
 ### Build checked
 
 (v) In the lab CUDA shell, the existing target built with CUDA 12.9.86 for
-the RTX 4090. It produces a static boundary-loop library. The solver target
-in §7 still has to be implemented.
+the RTX 4090. It produces a static boundary-loop library. The forecast computation in §7 still has to be implemented.
 
 ```bash
 cmake -S kokkos/cuda -B build/wfip-0009-pinned -DCMAKE_CUDA_ARCHITECTURES=89
