@@ -1,5 +1,10 @@
 # Python package release notes
 
+## 1.0.0
+
+- Publish the stable Python runner with Kokkos OpenMP, Kokkos Hybrid and standalone CUDA runtime selection.
+- Keep the significant wave height replay and its limits with the [release validation record](../docs/WW3_FULL_MODEL_TIMING_202612.md).
+
 ## 1.0.0-rc1
 
 - Select Kokkos OpenMP, Kokkos Hybrid or standalone CUDA for prebuilt runs.
