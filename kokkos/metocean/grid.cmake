@@ -1,0 +1,15 @@
+# Opt in only for the SHRD OpenMP GFS benchmark. Leave the upstream source,
+# the regression executables and the MetOcean postprocessor unchanged.
+include_guard(GLOBAL)
+function(metocean_grid)
+  if(NOT WW_KOKKOS OR NOT CMAKE_Fortran_COMPILER_ID STREQUAL "GNU")
+    message(FATAL_ERROR "The MetOcean HS writer requires the GNU Fortran Kokkos build")
+  endif()
+  file(READ "${SWITCH}" words)
+  if(NOT words MATCHES "SHRD" OR NOT words MATCHES "OMPG" OR words MATCHES "ASCII|MPI")
+    message(FATAL_ERROR "The MetOcean HS writer requires SHRD OMPG binary output")
+  endif()
+  target_sources(ww3_shel PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/hs_output.F90")
+  target_link_options(ww3_shel PRIVATE "LINKER:--wrap=__w3iogomd_MOD_w3iogo")
+endfunction()
+cmake_language(DEFER CALL metocean_grid)

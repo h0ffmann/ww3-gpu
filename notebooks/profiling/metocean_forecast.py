@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from gfs_replay import BINS, BUILD, OUTPUTS, PARTS
-from metocean_export import INPUTS, export
+from metocean_export import INPUTS
 
 
 def forecast(root: Path, runtime: str, run: int) -> float:
@@ -26,27 +26,30 @@ def forecast(root: Path, runtime: str, run: int) -> float:
     else:
         env.update({f"WW_KOKKOS_{part}": "1" for part in PARTS})
         env.update(WW_KOKKOS_VA_POISON="1", WW_KOKKOS_VA_COUNT="1", WW_KOKKOS_SRCE_COUNT="1")
-        cmd = [str(BINS[runtime] / "ww3_shel")]
+        backend = "openmp" if runtime == "omp" else "cuda"
+        cmd = [str(BUILD / f"metocean-{backend}/bin/ww3_shel")]
     with (dest / "solver.log").open("w") as log:
         subprocess.run(["/usr/bin/time", "-o", "wall_s", "-f", "%e", *cmd],
                        cwd=dest, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
-    result = dest / "metocean"
-    if runtime == "cuda":
-        result.mkdir()
-        for name in (*INPUTS, "out_grd.ww3"):
-            shutil.copyfile(dest / name, result / name)
-        for tool in ("ww3_grid", "ww3_ounf"):
-            with (result / (tool + ".log")).open("w") as log:
-                subprocess.run([BINS["mos"] / tool], cwd=result, env=env, stdout=log,
-                               stderr=subprocess.STDOUT, check=True)
-    else:
+    if runtime != "cuda":
         log_text = (dest / "log.ww3").read_text()
         if not all(f" {part}=K" in log_text for part in PARTS):
             raise ValueError(f"Missing Kokkos activation in {dest}")
-        export(dest, result, BINS["mos"])
-    for name in OUTPUTS:
-        if (result / name).read_bytes() != (root / "mos" / name).read_bytes():
-            raise ValueError(f"MetOcean mismatch in {result / name}")
+    # Check the solver's own bytes before running any output processor.
+    grid, netcdf = OUTPUTS
+    if (dest / grid).read_bytes() != (root / "mos" / grid).read_bytes():
+        raise ValueError(f"Native MetOcean grid mismatch in {dest}")
+    result = dest / "metocean"
+    result.mkdir()
+    (result / grid).symlink_to(Path("..") / grid)
+    # The common reader needs its own model definition and output request.
+    for name in ("mod_def.ww3", "ww3_ounf.nml"):
+        shutil.copyfile(root / "mos" / name, result / name)
+    with (result / "ww3_ounf.log").open("w") as log:
+        subprocess.run([BINS["mos"] / "ww3_ounf"], cwd=result, env=env, stdout=log,
+                       stderr=subprocess.STDOUT, check=True)
+    if (result / netcdf).read_bytes() != (root / "mos" / netcdf).read_bytes():
+        raise ValueError(f"MetOcean NetCDF mismatch in {result}")
     return float((dest / "wall_s").read_text())
 
 
