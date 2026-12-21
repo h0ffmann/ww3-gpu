@@ -175,7 +175,7 @@ def plot_timings(run: RunFiles, analysis: SevenDayAnalysis | None, worker_labels
         axis.hlines(values, repeat - 0.42, repeat + 0.42, color="0.55",
                     linewidth=0.7, label="Individual repeat")
         axis.axhline(values.mean(), color="black", linewidth=2.2, label="Arithmetic mean")
-        axis.set(title=f"{label}\n{worker_labels.get(label, '')}", xlabel="Repeat", xticks=repeat)
+        axis.set(title=f"{'Kokkos Hybrid' if label == CUDA else label}\n{worker_labels.get(label, '')}", xlabel="Repeat", xticks=repeat)
         axis.spines[["top", "right"]].set_visible(False)
         axis.grid(axis="y", color="0.9", linewidth=0.5)
     axes[0].set_ylabel("Model wall time (s)")

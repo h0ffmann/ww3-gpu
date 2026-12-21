@@ -8,11 +8,11 @@
 #   full   kokkos/tests/fixtures/bench_small (120 x 80, 9 520 sea points: propagation too)
 #   pdlib  regtest ww3_tp2.17 grid c, as matrix.base runs it (`-s PDLIB -g c`): the Shinnecock
 #          Inlet unstructured mesh (3 070 nodes), PDLIB domain decomposition, implicit scheme,
-#          4 h, with WW3/regtests/ww3_tp2.17/input/switch_PDLIB (PDLIB SCOTCH DIST MPI ST4 NL1)
+#          4 h, with WW3-kokkos/regtests/ww3_tp2.17/input/switch_PDLIB (PDLIB SCOTCH DIST MPI ST4 NL1)
 #          and WW3's ftp data (pratico's ww3-regtest-data)
 #   gfs    regtest ww3_ufs1.1 grdset_c, the 5 degree global grid of the GFS-Wave regtests (ww3_multi,
 #          the point-output grid, 24 h), as matrix.base runs it (`-s MPI -m grdset_c`), with the
-#          regtest's own switch WW3/regtests/ww3_ufs1.1/input/switch_MPI (DIST MPI, SEED, FLD2, no
+#          regtest's own switch WW3-kokkos/regtests/ww3_ufs1.1/input/switch_MPI (DIST MPI, SEED, FLD2, no
 #          LN1) and WW3's ftp data. One MPI rank. A run takes about 3 s, too few gprof samples, so
 #          it runs GFS_RUNS times (default 10) and `gprof -s` sums the gmon files.
 #   gfs12  regtest ww3_ufs1.2 grdset_a, the GFSv16 three-grid case (aoc_9km, gnh_10m, gsh_15m, 50 x 36
@@ -20,12 +20,12 @@
 #          the regtest's own switch switch_MPI_OMPH. The full case is 24 h and about 85 min on 16
 #          ranks (docs/log/2026-10-19-gfs-wave-switch.md), so the staged copy of the deck is cut
 #          to GFS12_HOURS simulated hours (default 3; the deck and the output times in the copy,
-#          never in WW3/). It runs under mpirun with GFS12_RANKS ranks (default 8) of GFS12_THREADS
+#          never in WW3-kokkos/). It runs under mpirun with GFS12_RANKS ranks (default 8) of GFS12_THREADS
 #          OpenMP threads (default 2), about 12.4 GB per rank. GMON_OUT_PREFIX makes every rank write
 #          its own gmon file and `gprof -s` sums those of ww3_multi. A shortened diagnostic, not
 #          the regtest entry.
 #
-# Builds WW3 as written (the WW3/ submodule, no KOKKOS switch, switches/switch_lab_shrd; pdlib its
+# Builds WW3 as written (the WW3-kokkos/ submodule, no KOKKOS switch, switches/switch_lab_shrd; pdlib its
 # regtest's switch into build/profile/pdlib/) in
 # Release with -pg into build/profile/, runs ww3_shel on one thread, and writes
 # docs/data/ww3_<case>_gprof.tsv: every routine of gprof's flat profile with its self time.
@@ -42,22 +42,22 @@ if [ -z "${PROFILE_IN_SHELL:-}" ]; then
   exec env PROFILE_IN_SHELL=1 nix develop "$root/picasso/labs/pratico#ww3" --command bash "${BASH_SOURCE[0]}" "$case_name"
 fi
 
-ww3="$root/WW3"
+ww3="$root/WW3-kokkos"
 b="$root/build/profile"
 sw=switches/switch_lab_shrd
 if [ "$case_name" = pdlib ]; then
   b="$b/pdlib"
-  sw=WW3/regtests/ww3_tp2.17/input/switch_PDLIB
+  sw=WW3-kokkos/regtests/ww3_tp2.17/input/switch_PDLIB
 fi
 prog=ww3_shel
 if [ "$case_name" = gfs ]; then
   b="$b/gfs"
-  sw=WW3/regtests/ww3_ufs1.1/input/switch_MPI
+  sw=WW3-kokkos/regtests/ww3_ufs1.1/input/switch_MPI
   prog=ww3_multi
 fi
 if [ "$case_name" = gfs12 ]; then
   b="$b/gfs12"
-  sw=WW3/regtests/ww3_ufs1.2/input/switch_MPI_OMPH
+  sw=WW3-kokkos/regtests/ww3_ufs1.2/input/switch_MPI_OMPH
   prog=ww3_multi
 fi
 mkdir -p "$b"
@@ -108,7 +108,7 @@ if [ "$case_name" = gfs12 ]; then
   (cd "$d/ok" && gprof -s "$bin/ww3_multi" gmon.[0-9]* && mv gmon.sum ../gmon.out)
   note=", wall of the whole run_cmake_test (build, tools, ww3_multi, post-processing), $n_ok ranks summed, $hours simulated h of 24 (a shortened diagnostic, not entry 338)"
 elif [ "$case_name" = gfs ]; then
-  # What WW3/regtests/bin/run_cmake_test does for `-m grdset_c` without -N: the .inp decks, from a
+  # What WW3-kokkos/regtests/bin/run_cmake_test does for `-m grdset_c` without -N: the .inp decks, from a
   # work directory beside input/ (the decks name ../input/), ww3_grid for the model grid and the
   # point grid, ww3_prnc on each ww3_prnc_glo_5deg_*.inp in ls order (current, ice, wind), then
   # ww3_multi.
@@ -140,7 +140,7 @@ elif [ "$case_name" = gfs ]; then
   note=", summed over $n_runs runs"
   (cd "$d" && gprof -s "$bin/ww3_multi" gmon.[0-9]* && mv gmon.sum gmon.out)
 elif [ "$case_name" = pdlib ]; then
-  # What WW3/regtests/bin/run_cmake_test does for `-g c` without -N: the .inp decks, from a work
+  # What WW3-kokkos/regtests/bin/run_cmake_test does for `-g c` without -N: the .inp decks, from a work
   # directory beside input/ (the decks name ../input/), ww3_grid, ww3_bounc, then ww3_prnc on
   # each ww3_prnc_*.inp in ls order (current, level, wind); no ww3_strt deck exists.
   data="$(nix build --no-link --print-out-paths "$root/picasso/labs/pratico#ww3-regtest-data")"

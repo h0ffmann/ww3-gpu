@@ -8,6 +8,7 @@ from ._runner import (
     BuiltInCase as BuiltInCase,
     CustomCase as CustomCase,
     ForecastDuration as ForecastDuration,
+    Kokkos as Kokkos,
     KokkosPreset as KokkosPreset,
     ModelRuntime as ModelRuntime,
     WaveRunner as WaveRunner,

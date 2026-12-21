@@ -3,16 +3,16 @@
 # moving with upstream. The fork is the pin ww3-gpu builds against; upstream is where the
 # real development (and its pull requests) happens.
 #
-#   scripts/ww3-submodule.sh ~/code/ww-lab                    # add the fork as ./WW3 (or init it)
+#   scripts/ww3-submodule.sh ~/code/ww-lab                    # add the fork as ./WW3-kokkos (or init it)
 #   scripts/ww3-submodule.sh ~/code/ww-lab --sync --push      # fork <- upstream/develop, push fork
 #   scripts/ww3-submodule.sh ~/code/ww-lab --bump --commit    # ww3-gpu pin -> latest fork branch
-#   scripts/ww3-submodule.sh ~/code/ww-lab --pr 1234          # check out upstream PR #1234 in WW3/
+#   scripts/ww3-submodule.sh ~/code/ww-lab --pr 1234          # check out upstream PR #1234 in WW3-kokkos/
 #   scripts/ww3-submodule.sh ~/code/ww-lab --sync --push --bump --commit   # the usual refresh
 #
 # Options
 #   --fork <url>      your fork (default git@github.com:h0ffmann/WW3.git) — the submodule's origin
 #   --upstream <url>  the original (default https://github.com/NOAA-EMC/WW3.git) — remote "upstream"
-#   --path <dir>      submodule directory in ww3-gpu (default WW3)
+#   --path <dir>      submodule directory in ww3-gpu (default WW3-kokkos)
 #   --branch <name>   branch to track on both (default develop, WW3's integration branch)
 #   --sync            fast-forward the fork's <branch> to upstream/<branch> (no merge commits;
 #                     if the fork has its own commits, use --merge to merge upstream in)
@@ -28,7 +28,7 @@ set -euo pipefail
 
 fork="git@github.com:h0ffmann/WW3.git"
 upstream="https://github.com/NOAA-EMC/WW3.git"
-path="WW3"
+path="WW3-kokkos"
 branch="develop"
 sync=0 merge=0 push=0 bump=0 commit=0
 pr=""

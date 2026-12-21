@@ -4,6 +4,27 @@ Run WAVEWATCH III cases from CPython through the repository's Bash runner.
 The Rust extension uses PyO3 and Maturin. It starts the same prebuilt
 programs and comparisons as the command-line runner.
 
+## Choose a runtime
+
+(v) Pass `Kokkos.OpenMP` for CPU threads or `Kokkos.Hybrid` for a Fortran
+driver with GPU kernels. The `Kokkos.GPU` selector launches the standalone
+CUDA program for the prepared 12-hour `full` case or the 12, 24 and 168-hour
+South Atlantic GFS cases. Put the prepared `wind.ww3` beside `mod_def.ww3`
+and `ww3_shel.nml` for GFS. Use a separate output directory. Build `ww3_cuda` first or provide
+`prebuilt/bin/ww3_cuda`. The program writes the raw grid. NetCDF export
+is a separate step.
+
+```python
+from pathlib import Path
+from ww3_gpu import CustomCase, Kokkos, WaveRunner
+
+WaveRunner(Path.cwd(), source=True).run_ocean_wave_forecast(
+    Kokkos.GPU,
+    case=CustomCase(directory=Path("prepared/full").resolve()),
+    output_dir=Path("results/cuda"),
+)
+```
+
 ## Install the Python binding
 
 Install the published package from [PyPI](https://pypi.org/project/ww3-gpu/) with the following command.

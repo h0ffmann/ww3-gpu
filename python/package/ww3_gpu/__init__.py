@@ -7,6 +7,7 @@ from ._runner import (
     BuiltInCase as BuiltInCase,
     CustomCase as CustomCase,
     ForecastDuration as ForecastDuration,
+    Kokkos as Kokkos,
     KokkosPreset as KokkosPreset,
     ModelRuntime as ModelRuntime,
     WaveRunner as WaveRunner,
@@ -17,6 +18,6 @@ from ._runner import (
 
 __all__ = [
     "BenchmarkRuntime", "BuiltInCase", "CustomCase", "ForecastDuration",
-    "KokkosPreset", "ModelRuntime", "WaveRunner", "WindForecastBounds",
+    "Kokkos", "KokkosPreset", "ModelRuntime", "WaveRunner", "WindForecastBounds",
     "WindForecastCycle", "WindForecastSource", "run", "run_cli",
 ]

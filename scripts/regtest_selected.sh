@@ -104,7 +104,7 @@ log="$out/regtest-selected.log"
 {
   echo "# date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "# ww3-gpu commit: $(git rev-parse --short HEAD)$(git diff --quiet || echo ' (dirty)')"
-  echo "# WW3 commit: $(git -C WW3 rev-parse --short HEAD 2>/dev/null || echo '?')"
+  echo "# WW3 commit: $(git -C WW3-kokkos rev-parse --short HEAD 2>/dev/null || echo '?')"
   echo "# machine: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ //'), $(nproc --all) hardware threads"
   echo "# cases: $cases, jobs: $jobs"
 } | tee "$log"

@@ -38,7 +38,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(WW_ENABLE_FORTRAN "Build the Fortran interface module (W3KOKKOSMD from the WW3/ submodule)" ON)
+option(WW_ENABLE_FORTRAN "Build the Fortran interface module (W3KOKKOSMD from the WW3-kokkos/ submodule)" ON)
 if(NOT WW_KOKKOS_BUILD_TESTS)
   # WW3 compiles W3KOKKOSMD in its own build; without Fortran enabled there is nothing to build it with.
   set(WW_ENABLE_FORTRAN OFF CACHE BOOL "" FORCE)

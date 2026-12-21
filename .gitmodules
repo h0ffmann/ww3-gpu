@@ -5,8 +5,8 @@
 	shallow = true
 [submodule "WW3"]
 	path = WW3
-	url = git@github.com:h0ffmann/WW3.git
-	branch = ww3-gpu/mpi-m5-restart
+	url = https://github.com/NOAA-EMC/WW3.git
+	branch = develop
 [submodule "WW4"]
 	path = WW4
 	url = git@github.com:h0ffmann/WW4.git
@@ -24,3 +24,7 @@
 	path = chaceon
 	url = https://github.com/h0ffmann/chaceon.git
 	shallow = true
+[submodule "WW3-kokkos"]
+	path = WW3-kokkos
+	url = https://github.com/h0ffmann/WW3.git
+	branch = ww3-gpu/m37-resident-mpi-outputs

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ww3_base — the NOAA-EMC/WW3 commit the fork WW3/ branched from, without a submodule of its own.
+# ww3_base — the NOAA-EMC/WW3 commit the fork WW3-kokkos/ branched from, without a submodule of its own.
 #
 #   scripts/ww3_base.sh rev              print the commit (kokkos/src/fortran_iface/WW3_BASE)
 #   scripts/ww3_base.sh export [<dir>]   write that commit's tree to <dir> (WW3-noaa/, which git
@@ -8,7 +8,7 @@
 #
 # --ww3-noaa of scripts/ww3-gpu.sh, the pair of --ww3-gpu, builds pure NOAA WW3 at this commit, and
 # the images of docker/ compile it. The commit is in the fork's own history (h0ffmann/WW3 is
-# NOAA-EMC/WW3 plus the KOKKOS patch), so the tree is read from WW3/ with `git archive`. Until
+# NOAA-EMC/WW3 plus the KOKKOS patch), so the tree is read from WW3-kokkos/ with `git archive`. Until
 # 2026-11-11 WW3-noaa/ was a submodule at that commit (the owner: one MetOcean submodule, no NOAA
 # one); the directory keeps its name, so a citation `WW3-noaa/model/src/<file>.F90:<line>` still
 # opens once this command has run. A clone of the fork that is one commit deep does not hold the
@@ -18,7 +18,7 @@
 # WW3_BASE changes. A directory this script did not write is never replaced, except that the
 # checkout an older clone still has in WW3-noaa/ is used as it is when it is at WW3_BASE.
 #
-# Exit codes: 0 ok; 3 WW3/ is not checked out, or the commit cannot be fetched; 64 usage.
+# Exit codes: 0 ok; 3 WW3-kokkos/ is not checked out, or the commit cannot be fetched; 64 usage.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,7 +41,7 @@ export_tree() { # <fork> <rev> <dir>
     if [ -e "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD 2>/dev/null)" = "$rev" ]; then return 0; fi
   fi
   git -C "$fork" rev-parse -q --verify HEAD >/dev/null 2>&1 \
-    || { echo "ww3_base: ${fork#"$root/"}/ is not checked out: git submodule update --init WW3" >&2; exit 3; }
+    || { echo "ww3_base: ${fork#"$root/"}/ is not checked out: git submodule update --init WW3-kokkos" >&2; exit 3; }
   if ! git -C "$fork" cat-file -e "$rev^{commit}" 2>/dev/null; then
     # .gitmodules has an ssh URL, which a runner cannot use; the fork is public.
     git -C "$fork" -c url.https://github.com/.insteadOf=git@github.com: fetch -q --depth 1 origin "$rev" \
@@ -106,7 +106,7 @@ case "${1:-}" in
     dir="${2:-$root/WW3-noaa}"
     # Normalised, so a `..` in <dir> cannot pass the "under this checkout" test below.
     dir="$(realpath -m -- "$dir")"
-    export_tree "$root/WW3" "$(base_rev "$base_file")" "$dir"
+    export_tree "$root/WW3-kokkos" "$(base_rev "$base_file")" "$dir"
     printf '%s\n' "$dir" ;;
   *) usage ;;
 esac

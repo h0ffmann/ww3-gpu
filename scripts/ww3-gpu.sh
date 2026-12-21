@@ -3,7 +3,7 @@
 #
 #   --ww3                 the reference: MetOcean's WW3 7.14, built from WW3-metocean-7.14/ (metocean/WW3
 #                         tag 7.14.mos-92e2cf6), the lab switch, Fortran only. Always this source.
-#   --ww3-gpu --cpu       WW3 from the fork WW3/ (h0ffmann/WW3), built with the KOKKOS switch and
+#   --ww3-gpu --cpu       WW3 from the fork WW3-kokkos/ (h0ffmann/WW3), built with the KOKKOS switch and
 #   --ww3-gpu --gpu       linked to this repository's Kokkos port (kokkos/, the ww_kokkos package), on
 #                         Kokkos' OpenMP backend or its CUDA backend.
 #   --chaceon --cpu       chaceon (h0ffmann/chaceon, the chaceon/ submodule): WW3 rewritten in Rust,
@@ -17,7 +17,7 @@
 #
 # A seventh mode is not a runtime: --ww3-noaa builds pure NOAA-EMC/WW3 at the commit the fork
 # branched from (kokkos/src/fortran_iface/WW3_BASE). It has no submodule: scripts/ww3_base.sh
-# writes its tree from WW3/'s own history to WW3-noaa/, which git ignores. It is what --ww3-gpu is
+# writes its tree from WW3-kokkos/'s own history to WW3-noaa/, which git ignores. It is what --ww3-gpu is
 # compared with pair to pair, because the fork is that commit plus the KOKKOS patch and is not
 # rebased onto MetOcean's WW3 yet
 # (docs/plans/2026-10-29-001-metocean-upstream-plan.md, U1); MetOcean's ST4 arithmetic is not
@@ -146,7 +146,7 @@
 # step with the DIA and ST4 inside it, where SNL1, SDS4, SIN4 and SPR4 routed one by one make one
 # each; GATH and SCAT are copies of the whole spectrum with no arithmetic to pay for the transfer,
 # and the other support parts run once or once per input field. W3INIT builds the DIA and ST4
-# tables for SRCE alone (WW3/model/src/w3initmd.F90:759,771). --kokkos resident adds the PR3/UQ
+# tables for SRCE alone (WW3-kokkos/model/src/w3initmd.F90:759,771). --kokkos resident adds the PR3/UQ
 # propagation (XYP3, KTP3, opt-in, kokkos/src/fortran_iface/PATCH.md §11 and §13) and W3OUTG (OUTG,
 # opt-in, §15), the partial read before the point output (IOPE, opt-in, §16) and W3UICE's zeroing
 # of VA repeated on the device (UPDV, opt-in, §17) and W3CPRT's partitioning (CPRT, opt-in, §27):
@@ -960,7 +960,7 @@ metocean_case=""; [ "$mode" != ww3 ] && [ "$mode" != chaceon ] || metocean_case=
 if [ -n "$pre" ]; then
   smoke_in="$pre/cases/ww3_ts1${metocean_case:+-metocean}/input" full_in="$pre/cases/bench_small" ww4_in="$pre/cases/ww4"
 else
-  smoke_in="$root/WW3/regtests/ww3_ts1/input" full_in="$root/kokkos/tests/fixtures/bench_small"
+  smoke_in="$root/WW3-kokkos/regtests/ww3_ts1/input" full_in="$root/kokkos/tests/fixtures/bench_small"
   [ -z "$metocean_case" ] || smoke_in="$root/WW3-metocean-7.14/regtests/ww3_ts1/input"
   coast_in="$root/kokkos/tests/fixtures/coast"
   ww4_in="$root/kokkos/tests/fixtures/ww4"
@@ -1053,13 +1053,13 @@ elif [ -n "$pre" ]; then
   echo ">> WW3 --$mode prebuilt: $bin"
   [ -z "$build_only" ] || exit 0
 else
-  # NOAA's WW3 is not a submodule: WW3-noaa/ is the fork's base commit, written from WW3/'s history
+  # WW3-noaa/ is the fork's base commit, written from WW3-kokkos/'s history
   # by scripts/ww3_base.sh, and git ignores it.
-  fork="$root/WW3" noaa="$root/WW3-noaa"
+  fork="$root/WW3-kokkos" noaa="$root/WW3-noaa"
   case "$mode" in
     ww3) ww3="$root/WW3-metocean-7.14" ;;
     ww3-noaa) ww3="$noaa"
-      [ -f "$fork/model/src/CMakeLists.txt" ] || { echo "ww3-gpu: WW3/ is empty: git submodule update --init WW3" >&2; exit 3; }
+      [ -f "$fork/model/src/CMakeLists.txt" ] || { echo "ww3-gpu: WW3-kokkos/ is empty: git submodule update --init WW3-kokkos" >&2; exit 3; }
       bash "$root/scripts/ww3_base.sh" export >/dev/null ;;
     *) ww3="$fork" ;;
   esac
@@ -1077,9 +1077,9 @@ else
     # The trees, not the histories: CI clones the fork one commit deep. model/ holds every source
     # file WW3 compiles, and nothing a build or a regtest writes.
     # Relative paths, so the patterns below never contain the checkout's own path.
-    extra="$(cd "$root" && diff -rq WW3-noaa/model WW3/model \
-      | sed -E -e 's#^Files WW3-noaa/model/(.*) and WW3/model/.* differ$#\1#' \
-               -e 's#^Only in (WW3-noaa|WW3)/model/?([^:]*): (.*)$#\2/\3#' -e 's#^/##' -e 's#^#model/#' \
+    extra="$(cd "$root" && diff -rq WW3-noaa/model WW3-kokkos/model \
+      | sed -E -e 's#^Files WW3-noaa/model/(.*) and WW3-kokkos/model/.* differ$#\1#' \
+               -e 's#^Only in (WW3-noaa|WW3-kokkos)/model/?([^:]*): (.*)$#\2/\3#' -e 's#^/##' -e 's#^#model/#' \
       | grep -v -x -F -f <(printf '%s\n' "${kokkos_patch[@]}") \
       | grep -v -x -E 'model/src/w3kokkos_[a-z][a-z0-9_]*md\.F90' || true)"
     # diff -rq reports a directory present on one side as one line, so an exempted name must be a
@@ -1090,15 +1090,15 @@ else
     done
     extra="${extra#$'\n'}"
     if [ -n "$extra" ]; then
-      echo "ww3-gpu: the fork WW3/ differs from its base, NOAA WW3 $(bash "$root/scripts/ww3_base.sh" rev | cut -c1-8) in WW3-noaa/, outside the KOKKOS patch:" >&2
+      echo "ww3-gpu: the fork WW3-kokkos/ differs from its base, NOAA WW3 $(bash "$root/scripts/ww3_base.sh" rev | cut -c1-8) in WW3-noaa/, outside the KOKKOS patch:" >&2
       printf '%s\n' "$extra" | sed 's/^/  /' >&2
       echo "      write the NOAA commit the fork branched from in kokkos/src/fortran_iface/WW3_BASE, or add a new patch file to kokkos_patch" >&2
       exit 3
     fi
   fi
   if [ "$mode" = ww3-gpu ] && [ ! -f "$ww3/model/src/w3kokkosmd.F90" ]; then
-    echo "ww3-gpu: WW3/ is not the ww3-gpu/kokkos-pnt branch of h0ffmann/WW3 (no model/src/w3kokkosmd.F90):" >&2
-    echo "      git submodule update --init WW3   (the pin; h0ffmann/WW3 ww3-gpu/kokkos-pnt follows it)" >&2
+    echo "ww3-gpu: WW3-kokkos/ is not the ww3-gpu/m37-resident-mpi-outputs branch of h0ffmann/WW3 (no model/src/w3kokkosmd.F90):" >&2
+    echo "      git submodule update --init WW3-kokkos   (the pin; h0ffmann/WW3 ww3-gpu/m37-resident-mpi-outputs follows it)" >&2
     exit 3
   fi
   jobs="${JOBS:-$(nproc)}"
@@ -1571,7 +1571,7 @@ else
     # The image has no git: its BUILD_INFO names the commits it was built from.
     info="${pre:+$(dirname "$pre")/BUILD_INFO}"
     c_gpu="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || sed -n 's/^ww3-gpu //p' "${info:-/dev/null}" 2>/dev/null || true)"
-    c_ww3="$(git -C "${ww3:-$root/WW3}" rev-parse --short HEAD 2>/dev/null || sed -n 's/^WW3 \([^ ]*\).*/\1/p' "${info:-/dev/null}" 2>/dev/null || true)"
+    c_ww3="$(git -C "${ww3:-$root/WW3-kokkos}" rev-parse --short HEAD 2>/dev/null || sed -n 's/^WW3 \([^ ]*\).*/\1/p' "${info:-/dev/null}" 2>/dev/null || true)"
     c_mo="$(git -C "$root/WW3-metocean-7.14" rev-parse --short HEAD 2>/dev/null || echo prebuilt)"
     {
       printf 'case\t%s\nbackend\t%s\nparts\t%s\nrepeat\t%s\n' "$case_name" "$backend" "$kname" "$repeat"

@@ -30,8 +30,8 @@ run_sweep() {
   local backend_selection="$1" out="$2" build_root="$3" runner="$4" ldd_cmd="$5"
   local main_pin ww3_pin ww3_checkout status=0
   main_pin="$(git -C "$root" rev-parse HEAD)"
-  ww3_pin="$(git -C "$root" ls-tree HEAD WW3 | awk '{print $3}')"
-  ww3_checkout="$(git -C "$root/WW3" rev-parse HEAD 2>/dev/null || true)"
+  ww3_pin="$(git -C "$root" ls-tree HEAD WW3-kokkos | awk '{print $3}')"
+  ww3_checkout="$(git -C "$root/WW3-kokkos" rev-parse HEAD 2>/dev/null || true)"
   if [[ -z "$ww3_pin" ]]; then
     echo "mpi-build-sweep: could not read the WW3 gitlink at $main_pin" >&2
     return 3
@@ -158,7 +158,7 @@ FAKE_LDD
 }
 
 main() {
-  local backend=all output= arg timestamp main_pin ww3_pin checkout_pin
+  local backend=all output='' timestamp main_pin ww3_pin checkout_pin
   while (($#)); do
     case "$1" in
       --help|-h) usage; return 0 ;;
@@ -180,8 +180,8 @@ main() {
     output="$root/$output"
   fi
   main_pin="$(git -C "$root" rev-parse HEAD)"
-  ww3_pin="$(git -C "$root" ls-tree HEAD WW3 | awk '{print $3}')"
-  checkout_pin="$(git -C "$root/WW3" rev-parse HEAD 2>/dev/null || true)"
+  ww3_pin="$(git -C "$root" ls-tree HEAD WW3-kokkos | awk '{print $3}')"
+  checkout_pin="$(git -C "$root/WW3-kokkos" rev-parse HEAD 2>/dev/null || true)"
   if [[ -z "$ww3_pin" || -z "$checkout_pin" || "$checkout_pin" != "$ww3_pin" ]]; then
     echo "mpi-build-sweep: WW3 checkout must match this tree's gitlink (expected ${ww3_pin:-missing}, found ${checkout_pin:-missing}); initialize WW3 at the pinned commit before building" >&2
     return 3

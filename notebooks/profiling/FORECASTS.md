@@ -9,8 +9,8 @@ The 24 h and 7 d grid is 241 × 41 at 0.25° with steady 10 m/s wind.
 | Runtime | What the row measures |
 |---|---|
 | Kokkos OpenMP | 32 host threads on the WW3 fork at `cd057c92` |
-| Kokkos hybrid | Fortran host driver, 32 host vCPUs and resident spectrum on one RTX 4090 |
-| Full GPU | Unmeasured. The [native launch experiment](../../CUDA.md#native-forecast-replay) still calls Fortran and moves other arrays. |
+| Kokkos Hybrid | Fortran host driver, 32 host vCPUs and resident spectrum on one RTX 4090 |
+| 100% GPU | [12 h full case](../../docs/WW3_FULL_MODEL_TIMING_202612.md) measured at 1.94 s. The separate [GFS runs](gfs-timing.tsv) cover 12, 24 and 168 hours on a 120 × 80 grid. The [native launch experiment](../../CUDA.md#native-forecast-replay) still calls Fortran and moves other arrays. |
 | MetOcean 7.14 | [OpenMP fix and timings](metocean-openmp.md) at `7b9081da` |
 | NOAA | 32 OpenMP threads at `c0eacbc48ec9076bd5353be0520eacc580712446`, the default `develop` head checked 2026-12-17 |
 
@@ -46,12 +46,9 @@ uv run --locked --project notebooks --python 3.12 python notebooks/profiling/for
 
 ## Monthly GPU rental
 
-(v) The [pricing inputs](../executed/local-seven-day/gpu-rental-projection-brl.csv)
-use historical quotes and R$ 5.7691 per USD. For a 31-day reservation multiply
-744 hours by the hourly GPU quote converted to BRL plus 32 × R$ 0.10 for
-assumed unbundled host vCPUs. This gives R$ 3,797.23 to R$ 6,200.87 per month,
-excluding storage and traffic. Keeping the same allocation costs the same for
-either GPU implementation. This is a budget scenario, independent of how many
-jobs fit. The cost per launch for a full GPU solver remains unknown. It needs
-a measured time and a host allocation. The hybrid estimate assumes four launches
-a day. Do not use its elapsed time for the full GPU row.
+Four seven-day forecasts per day mean 124 launches in a 31-day month.
+Use the median of three standalone RTX 4090 solver runs and round each
+launch up to the provider billing increment. Exclude host charges, input
+processing, export, storage and transfer. Withhold the estimate while
+[output parity](gfs-parity.tsv) differs from MetOcean 7.14. The archived
+host-inclusive reservation is a different scenario.

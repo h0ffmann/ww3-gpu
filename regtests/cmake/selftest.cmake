@@ -2,7 +2,7 @@
 # on fixtures: the matrix.base selection (serial, omp, mpi, all), the run_cmake_test argument list
 # and the expansion of $mpi, $np, $nr, $nth and $(( )), has_ounf and opt_of, the row verdict, the
 # nccmp-tol parser, the summary header backend field, the ftp script's version, URL and cp lines,
-# data staging, and stage.cmake's switch-word filtering. With WW3/
+# data staging, and stage.cmake's switch-word filtering. With WW3-kokkos/
 # checked out it also asserts the counts at the pin, 99 serial, 50 omp, 161 mpi and 310 in all, and
 # those of the resident preset (WW3GPU_KOKKOS), 7 serial, 0 omp, 0 mpi and 7 in all.
 # Runs nothing of WW3.
@@ -682,7 +682,7 @@ expect("${profile_entries_TESTS}" "case_profile_dist;case_profile_multi"
   "MPI resident profile selects eligible single- and multi-grid entries and excludes incompatible switches/grids")
 
 # --- the pin -------------------------------------------------------------------------------
-get_filename_component(ww3 "${CMAKE_CURRENT_LIST_DIR}/../../WW3" ABSOLUTE)
+get_filename_component(ww3 "${CMAKE_CURRENT_LIST_DIR}/../../WW3-kokkos" ABSOLUTE)
 if(EXISTS "${ww3}/regtests/bin/matrix.base")
   execute_process(COMMAND git -C "${ww3}" rev-parse --short HEAD OUTPUT_VARIABLE rev OUTPUT_STRIP_TRAILING_WHITESPACE)
   foreach(kv "serial;99" "omp;50" "mpi;161" "all;310")
