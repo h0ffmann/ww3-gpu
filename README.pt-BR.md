@@ -99,9 +99,24 @@ foi conferida.
 
 ## tempos do modelo completo em CPU e GPU
 
+(v) O **Fortran** executa o modelo na CPU. O OpenMP divide o trabalho entre
+threads e o MPI, entre processos. O **Kokkos OpenMP** executa as rotinas
+traduzidas em threads da CPU. O **Kokkos Hybrid** mantém o laço de tempo
+em Fortran na CPU e envia parte dos cálculos para a GPU. No modo **100% GPU**,
+a GPU faz todos os cálculos do modelo, desde a ação do vento e a propagação
+das ondas até os termos fonte e a altura significativa das ondas. A CPU lê
+os dados, inicia os kernels CUDA e grava os resultados. A porcentagem indica
+onde os cálculos são feitos e não o nível de utilização da GPU.
+
+(v) No caso `full` de 12 h, o CUDA independente levou **1,94 s** em uma RTX 4090.
+As três execuções produziram arquivos de grade e NetCDF idênticos, byte a byte,
+aos da referência Fortran com OpenMP. A exportação NetCDF ficou fora da medição.
+
+[![Tempos do caso de 12 h](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
+
 (v) No i9-14900 com 32 CPUs lógicas e uma RTX 4090, o Kokkos híbrido levou
 **5,560 s para 24 h** e **25,085 s para 7 dias**. O Fortran ainda controla
-a previsão. Não há medição de uma previsão integralmente na GPU. As novas
+a previsão. Esses casos usam outra grade. As novas
 medições de sete dias da NOAA e do Kokkos em CPU incluem pausas térmicas.
 
 [![Medianas em 24 h](docs/media/forecast-24h-pt.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
@@ -117,8 +132,14 @@ diferente. O teste mede o tempo de execução. Não avalia a qualidade da previs
 [Experimento anterior](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pendente ⚠.
 
 **Aluguel por 31 dias, 24 h por dia** · R$ 3.797,23 a R$ 6.200,87 para a
-mesma reserva de GPU e 32 CPUs lógicas, com tarifas ilustrativas. O custo
-por execução na GPU integral ainda não foi medido.
+mesma reserva de GPU e 32 CPUs lógicas, com tarifas ilustrativas. A [estimativa de aluguel da GPU para 12 h](docs/WW3_FULL_MODEL_TIMING_202612.md#gpu-rental-per-12-hour-forecast)
+vai de R$ 0,001058 a R$ 0,002852 por execução, sem o custo da máquina hospedeira e da exportação.
+
+### Tempos de seis horas em grade de 0,25°
+
+(v) O [experimento anterior de seis horas](docs/data/ww3_quarter_degree_6h_20261206.tsv)
+usa Kokkos Hybrid. O [gráfico](docs/media/quarter-degree-runtime-pt.png)
+mostra outra grade. Teste de regressão pendente ⚠.
 
 ## Quanto custa acrescentar uma RTX 4090?
 

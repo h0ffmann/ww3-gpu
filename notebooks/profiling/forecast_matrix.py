@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 from filecmp import cmp
+from decimal import Decimal, ROUND_CEILING
 from pathlib import Path
 from statistics import median
 
@@ -12,8 +13,8 @@ from matplotlib.figure import Figure
 HERE = Path(__file__).resolve().parent
 BOOKS = HERE.parent
 CPU = "Kokkos OpenMP · 32"
-HYBRID = "Kokkos hybrid · 32 + RTX 4090"
-DEVICE = "Full GPU · RTX 4090"
+HYBRID = "Kokkos Hybrid · 32 + RTX 4090"
+DEVICE = "100% GPU · RTX 4090"
 MOS = "MetOcean 7.14 OpenMP · 32"
 NOAA = "NOAA OpenMP · 32"
 ORDER = (CPU, HYBRID, DEVICE, MOS, NOAA)
@@ -96,7 +97,9 @@ def chart(hours: int, pt: bool = False) -> Figure:
             ax.vlines(median(values), i-.32, i+.32, color="#101820", lw=2.7)
         text = result(values, hours)
         if name == DEVICE and not values:
-            status = "Apenas inicialização" if pt else "Initialization only"
+            seconds = str(full_case())
+            status = (f"Outro caso (12 h) · {seconds.replace('.', ',')} s" if pt
+                      else f"Separate 12 h case · {seconds} s")
             ax.text(cap * .03, i, status, va="center", color="#854600",
                     bbox=dict(boxstyle="round,pad=.4", fc="#fff2d9", ec="none"))
         if pt:
@@ -104,7 +107,7 @@ def chart(hours: int, pt: bool = False) -> Figure:
         ax.text(cap*1.04, i, text, va="center", weight="bold", color="#163349")
     if hours == 720:
         ax.set_xlabel("MetOcean inclui pausas térmicas" if pt else "MetOcean includes cooling pauses")
-    labels = {DEVICE: "CUDA · 100% GPU · RTX 4090", HYBRID: "Kokkos · 32 CPU + RTX 4090"}
+    labels = {DEVICE: DEVICE, HYBRID: HYBRID}
     ax.set_yticks(range(len(data)), [labels.get(name, name) for name in data])
     ax.invert_yaxis()
     ax.set_xlim(0, cap*1.4)
@@ -128,10 +131,36 @@ def plot(hours: int) -> None:
     plt.close(fig)
 
 
+def full_case() -> Decimal:
+    rows = records(BOOKS.parent / "site/data/full-model-timing.tsv")
+    row, = [r for r in rows if r["build"].startswith("100% GPU")]
+    times = [Decimal(row[f"run_{i}_s"]) for i in (1, 2, 3)]
+    elapsed = median(times)
+    if elapsed != Decimal(row["median_s"]) or min(times) <= 0:
+        raise ValueError("Invalid standalone full-case median")
+    return elapsed
+
+
+def gpu_costs() -> None:
+    elapsed = full_case()
+    print(f"12 h full case · 100% GPU · one RTX 4090 · {elapsed} s median · GPU rental only")
+    print("Archived rates, excluding startup, export, CPU, storage and network")
+    with (BOOKS / "executed/local-seven-day/gpu-rental-projection-brl.csv").open() as stream:
+        for row in csv.DictReader(stream):
+            if row["reservation"] != "per launch":
+                continue
+            tick = Decimal(row["billing increment (s)"])
+            billed = (elapsed / tick).to_integral_value(rounding=ROUND_CEILING) * tick
+            rates = [Decimal(row[f"USD/hour {bound}"]) for bound in ("low", "high")]
+            costs = [billed * rate / 3600 for rate in rates]
+            amounts = [f"US$ {x:.6f} (R$ {x * Decimal('5.7691'):.6f})" for x in costs]
+            print(f"{row['provider']} · {billed:g} s billed · " + " to ".join(dict.fromkeys(amounts)))
+
+
 def costs() -> None:
+    gpu_costs()
     print("December 2026 scenario • RTX 4090 + 32 vCPUs • BRL • 31 days")
-    print("Full GPU per launch: unavailable until a complete solver has a measured runtime.")
-    print("Full GPU reserved 24/7: same rental budget as hybrid on the same host.")
+    print("100% GPU reserved 24/7: same rental budget as hybrid on the same host.")
     print("Provider                     Per day              Per month")
     path = BOOKS / "executed/local-seven-day/gpu-rental-projection-brl.csv"
     with path.open() as stream:
@@ -147,7 +176,52 @@ def costs() -> None:
     print("Illustrative CPU charge R$ 0,10/vCPU-hour. Storage and network excluded.")
 
 
+
+def output_parity() -> Figure:
+    """Summarize complete-file comparisons. Never pool diagnostics with timed runs."""
+    rows = records(HERE / "full-parity.tsv")
+    names = list(dict.fromkeys(r["runtime"] for r in rows))
+    fig, ax = plt.subplots(figsize=(9, 4.5), layout="constrained")
+    ax.axis("off")
+    fig.patch.set_facecolor("#05090E")
+    ax.set_xlim(0, 10)
+    ax.set_ylim(-1.2, len(names) + 1.7)
+    ax.text(.2, len(names) + .96, "12 h full case  |  Output bit parity", color="white",
+            weight="bold", fontsize=16)
+    ax.text(.2, len(names) + .25, "Reference: archived OpenMP Fortran   ·   Complete files, byte for byte",
+            color="#b4c4d1")
+    colors = {"identical": "#44D4B0", "different": "#FFB547", "unavailable": "#b4c4d1"}
+    for j, file in enumerate(("out_grd.ww3", "ww3.field.nc")):
+        x = 4.65 + 2.75 * j
+        ax.text(x, len(names) - .55, file, color="white", weight="bold")
+        for i, name in enumerate(names):
+            y = len(names) - 1.35 - i * .89
+            if j == 0:
+                ax.text(.2, y, name, color="white")
+            group = [r for r in rows if r["runtime"] == name and r["file"] == file]
+            if not group or len({r["verdict"] for r in group}) != 1:
+                raise ValueError(f"Inspect the individual verdicts for {name} {file}")
+            verdict = group[0]["verdict"]
+            if name == DEVICE.split(" · ")[0] and (len(group) != 3 or verdict != "identical"):
+                raise ValueError("Missing or differing CUDA output")
+            if verdict != "unavailable" and any(
+                not r["sha256"] or not r["fortran_sha256"] or
+                (r["sha256"] == r["fortran_sha256"]) != (verdict == "identical")
+                for r in group
+            ):
+                raise ValueError("Inconsistent output hashes")
+            suffix = f" ({len(group)} runs)" if len(group) > 1 else ""
+            ax.text(x, y, verdict.capitalize() + suffix, color=colors[verdict], weight="bold")
+    ax.text(.2, -.76, "Unavailable means no saved output. Diagnostic runs are separate from the timed series.",
+            fontsize=9, color="#b4c4d1")
+    return fig
+
+
 if __name__ == "__main__":
+    parity = output_parity()
+    parity.savefig(BOOKS.parent / "docs/media/full-output-parity.png", dpi=160)
+    plt.close(parity)
+    gpu_costs()
     for hours in (24, 168, 720):
         show(hours)
         for pt in (False, True):

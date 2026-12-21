@@ -59,10 +59,11 @@ def main():
             rows = list(csv.DictReader(source, delimiter="\t"))
         labels = [row["build"] for row in rows]
         medians = [float(row["median_s"]) for row in rows]
-        draw(labels, medians, title="WAVEWATCH III 7.14  |  Full case", subtitle=hardware,
-             xlabel="Median ww3_shel time (s), three runs per build",
+        draw(labels, medians, title="WAVEWATCH III 7.14  |  12-hour full case", subtitle=hardware,
+             xlabel="Median process wall time (s), three runs per build",
              footer="Shorter is faster  ·  Regtest pending ⚠", output="full-model-timing.png",
-             colors=["#FFB547" if name.startswith("ww3-gpu") else "#8FA3AD" for name in labels],
+             colors=["#44D4B0" if name.startswith("100% GPU") else
+                     "#FFB547" if name.startswith(("ww3-gpu", "Kokkos Hybrid")) else "#8FA3AD" for name in labels],
              annotations=[f"{value:.2f} s" for value in medians])
         return
 
@@ -75,9 +76,10 @@ def main():
     medians = [float(row["median s"]) for row in rows]
     for portuguese in (False, True):
         labels = (
-            ["Fortran NOAA", "Fortran MetOcean", "Kokkos OpenMP", "Kokkos CUDA residente"]
+            ["Fortran NOAA", "Fortran MetOcean", "Kokkos OpenMP", "Kokkos Hybrid"]
             if portuguese else [row["build"] for row in rows]
         )
+        labels = ["Kokkos Hybrid" if "CUDA" in label else label for label in labels]
         annotations = [
             f"{value:.3f} s · {value / medians[-1]:.2f}×" if i < len(medians) - 1 else f"{value:.3f} s"
             for i, value in enumerate(medians)
@@ -104,8 +106,8 @@ def main():
                      else "WAVEWATCH III  |  24 h, first member")
             grid = "241 × 41 a 0,25°  ·  8 m/s" if portuguese else "241 × 41 at 0.25°  ·  8 m/s"
             subtitle = f"{grid}  ·  {hardware}"
-            labels = (["Fortran NOAA · OpenMP", "Kokkos CUDA residente"] if portuguese
-                      else ["NOAA Fortran · OpenMP", "Kokkos CUDA resident"])
+            labels = (["Fortran NOAA · OpenMP", "Kokkos Hybrid"] if portuguese
+                      else ["NOAA Fortran · OpenMP", "Kokkos Hybrid"])
             colors = ["#8FA3AD", "#FFB547"]
             output = "quarter-degree-24h-first-member-runtime"
         draw(

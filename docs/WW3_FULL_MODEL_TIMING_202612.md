@@ -1,5 +1,97 @@
 # WAVEWATCH III 7.14 full-model timing
 
+## Standalone CUDA on one RTX 4090
+
+(v) On 2026-12-21, `ww3_cuda` at `ebdc4ca` completed the 12-hour `full` forecast
+in **2.00, 1.94 and 1.90 s**. The median was **1.94 s**. GNU time measured each
+process from startup through the final raw grid write. The host read the inputs,
+launched kernels and serialized the fields. The GPU computed the wind, dispersion,
+propagation, source integration and significant wave height. The label **100% GPU**
+refers to model computation. GPU utilization varies during the run. **Kokkos Hybrid**
+uses the Fortran driver. The older timings below came from separate runs.
+Regtest pending ⚠.
+
+![12-hour solver times](media/full-model-timing.png)
+
+(v) WW3 `test.comp` and `cmp` matched both files for all three runs against the
+saved OpenMP Fortran reference (archive `7a993e3`, dirty, WW3 `5123f40d`).
+The standalone translation follows WW3 `cd057c92`. The raw grid contains
+13 hourly frames, including time zero. The separate `ww3_ounf` exports took
+0.09, 0.08 and 0.08 s. The [file hashes](../notebooks/profiling/full-parity.tsv)
+also show where cross-build parity failed or could not be checked.
+
+![Output bit parity by runtime](media/full-output-parity.png)
+
+(v) The saved NOAA grid matched, but the NetCDF file first differed at byte 29.
+The Kokkos Hybrid diagnostic grid first differed at byte 269374. Its Fortran
+counterpart matched. The original timed hybrid and MetOcean files were unavailable.
+The [timing table](../site/data/full-model-timing.tsv) preserves their original medians.
+
+### Reproduce the standalone measurement
+
+Use the pinned CUDA shell, the archived prepared case and the matching OpenMP
+exporter. Set `WW3GPU_RUNS` to the archive root and `OUNF` to the absolute path
+of the OpenMP `ww3_ounf`. Use a fresh results directory.
+
+```bash
+set -eu
+export CUDA_VISIBLE_DEVICES=0
+ref="$WW3GPU_RUNS/ww3-gpu-full-openmp/fortran"
+results=build/wfip-0009-results
+cmake -S kokkos/cuda -B build/wfip-0009-pinned -DCMAKE_CUDA_ARCHITECTURES=89
+cmake --build build/wfip-0009-pinned --target ww3_cuda
+exe="$PWD/build/wfip-0009-pinned/ww3_cuda"
+nvidia-smi --query-gpu=name,driver_version,uuid --format=csv
+sha256sum "$exe" "$ref/mod_def.ww3" "$ref/ww3_shel.nml"
+mkdir "$results"
+ln -s "$ref" "$results/fortran"
+for i in 1 2 3; do
+  mkdir "$results/$i"
+  (
+    cd "$results/$i"
+    /usr/bin/time -f %e -o wall_s "$exe" --forecast "$ref"
+    cp "$ref/mod_def.ww3" "$ref/ww3_ounf.nml" .
+    OMP_NUM_THREADS=1 /usr/bin/time -f %e -o export_s "$OUNF" >export.log 2>&1
+    cmp out_grd.ww3 "$ref/out_grd.ww3"
+    cmp ww3.field.nc "$ref/ww3.field.nc"
+    sha256sum out_grd.ww3 ww3.field.nc
+  )
+  bash WW3/regtests/bin/test.comp "$results" fortran "$i"
+done
+sort -n "$results"/[123]/wall_s | sed -n '2p'
+python3 notebooks/profiling/full_parity.py "$WW3GPU_RUNS" "$results"
+mkdir "$results/profile"
+(cd "$results/profile" && nsys profile --trace=cuda,osrt --sample=process-tree \
+  -o forecast "$exe" --forecast "$ref" && nsys stats --report cuda_gpu_kern_sum forecast.nsys-rep)
+uv run --locked --project notebooks python scripts/full_model_timing_plot.py
+uv run --locked --project notebooks python notebooks/profiling/forecast_matrix.py
+```
+
+(v) CUDA 12.9.86, `sm_89`, `--fmad=false`, driver 595.112.07, GPU
+`GPU-be942a3f-7925-7c81-0f3b-534b6591f770`. The separate [Nsight kernel summary](data/standalone-rtx4090-kernels.csv)
+shows the device setup, 48 spectral launches, 48 spatial batches, 48 scatters,
+25 source launches and 13 wave-height fields. Nsight captured CUDA and OS
+runtime events. CPU stack sampling and context-switch tracing were unavailable ⚠.
+
+| SHA-256 input or executable | Digest |
+|---|---|
+| ww3_cuda | `932b6ea12efff926dd520ee63c3000d0f9f0786a4ea219e78360be33d1fb08b1` |
+| mod_def.ww3 | `f7c9c1ecf7c35fa8694207b2d8645f53fe3a86ebee0ef50971257033c50a649b` |
+| ww3_shel.nml | `eb5f875fdd06154c7b0d20c24be6e200971b5e2689ca663a66c6e144087bbc10` |
+
+### GPU rental per 12-hour forecast
+
+(v) Use the [archived pricing inputs](../notebooks/executed/local-seven-day/gpu-rental-projection-brl.csv)
+as scenarios ⚠. Round 1.94 s up to the billing increment, then multiply billed
+seconds by the hourly rate and divide by 3600. At R$ 5.7691 per USD, the
+Runpod scenario (US$ 0.89/h, whole seconds) bills 2 s, or **R$ 0.002852**.
+TensorDock (US$ 0.495/h, microseconds) gives R$ 0.001539. Lium (US$ 0.33 to
+0.55/h, whole seconds) gives R$ 0.001058 to R$ 0.001763. These estimates assume
+an available GPU and exclude provisioning, CPU rental, storage, transfers and
+NetCDF export. The last command above prints the estimates.
+
+## Earlier Fortran and Kokkos runs
+
 (v) The `full` case measures `ww3_shel` wall time on an Intel Core i9-14900 and an NVIDIA
 GeForce RTX 4090. The saved `ww3_grid.out` reports 9,204 wet points in the 120 × 80 grid.
 Each reported time is the median of three runs. NOAA and MetOcean use

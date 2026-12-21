@@ -252,7 +252,7 @@ def show_allocation(run: RunFiles, analysis: TimingAnalysis) -> dict[str, str]:
 def paper_axes(xlabel: str, builds: pl.Series, labels: dict[str, str]) -> tuple[Figure, Axes]:
     fig, ax = plt.subplots(figsize=(90 / 25.4, 65 / 25.4), layout="constrained")
     y = np.arange(len(builds))
-    wrapped = {OPENMP: "Kokkos OpenMP\nresident", CUDA: "Kokkos CUDA\nresident"}
+    wrapped = {OPENMP: "Kokkos OpenMP\nresident", CUDA: "Kokkos Hybrid"}
     ax.set_yticks(y, [f"{wrapped.get(name, name)}\n{labels[name]}" for name in builds], fontsize=6.5)
     ax.set_ylim(len(y) - 0.53, -0.52)
     ax.set_xlabel(xlabel)

@@ -45,7 +45,7 @@ The six specific objectives of the proposal and the schedule rows that deliver t
 | [WFIP-0006](WFIP-0006-device-libm-bits.md) | The device computes glibc's libm bits: routing the port's per-point math through `ww::libm` | Partially implemented (units 1–4 of 5, #178, on `main` with #179; 2026-10-17) | 2026-10-17 | D5 | M | do when WFIP-0005's units have merged | 0/8 |
 | [WFIP-0007](WFIP-0007-openrig-port-factory.md) | The port runs 24/7 on an OpenRig of omp seats, with claims so no routine is worked twice | Draft | 2026-11-11 | D5 | L | do next | 0/8 |
 | [WFIP-0008](WFIP-0008-python-runtime-distribution.md) | Python distribution for prebuilt WW3-GPU runtimes | Draft | 2026-12-15 | D6 | M | do next | 4/7 |
-| [WFIP-0009](WFIP-0009-native-cuda-full-case.md) | Standalone CUDA WW3 on one RTX 4090 | Draft | 2026-12-21 | D1, D6 | L, a new executable and a port of the remaining model operations | do next in slices, starting with the computation still on the host | 0/6 |
+| [WFIP-0009](WFIP-0009-native-cuda-full-case.md) | Standalone CUDA WW3 on one RTX 4090 | Draft | 2026-12-21 | D1, D6 | L, a new executable and a port of the remaining model operations | do next in slices, starting with the computation still on the host | 5/6 |
 <!-- wfip-index:end -->
 
 ## Coverage

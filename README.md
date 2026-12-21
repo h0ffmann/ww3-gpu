@@ -97,9 +97,24 @@ one that was not.
 
 ## full-model CPU and GPU timings
 
+(v) **Fortran** runs the model on the CPU. OpenMP shares work among threads,
+while MPI splits it among processes. **Kokkos OpenMP** runs the translated
+routines on CPU threads. **Kokkos Hybrid** keeps the Fortran time loop on
+the CPU and sends selected calculations to the GPU. **100% GPU** runs all
+model calculations on the GPU, from wind forcing and wave propagation to
+source terms and wave height. The CPU reads inputs, launches CUDA kernels
+and writes the results. The percentage describes where the calculations
+run, not how busy the GPU is.
+
+(v) The standalone CUDA solver took **1.94 s** for the 12-hour `full` case on one RTX 4090.
+All three runs matched the archived OpenMP Fortran grid and NetCDF files byte for byte.
+Timing includes raw grid output and excludes NetCDF export.
+
+[![12-hour full-case medians](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
+
 (v) On an i9-14900 with 32 logical CPUs and one RTX 4090, hybrid Kokkos
 took **5.560 s for 24 h** and **25.085 s for seven days**. Fortran still
-controls the forecast. Full GPU has no measured solver time. New seven-day
+controls the forecast. These longer cases use a different grid. New seven-day
 NOAA and Kokkos CPU measurements include cooling pauses.
 
 [![24-hour medians](docs/media/forecast-24h.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
@@ -115,8 +130,14 @@ This tests runtime, not forecast skill.
 [Earlier experiment](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pending ⚠.
 
 **31 days of continuous rental** · R$ 3.797,23 to R$ 6.200,87 for the same
-GPU and 32 host vCPUs at illustrative rates. The full GPU cost per launch
-remains unknown.
+GPU and 32 host vCPUs at illustrative rates. The [12-hour GPU rental estimate](docs/WW3_FULL_MODEL_TIMING_202612.md#gpu-rental-per-12-hour-forecast)
+ranges from R$ 0.001058 to R$ 0.002852 per run, excluding host and export costs.
+
+### Six-hour quarter-degree comparison
+
+(v) The [earlier six-hour experiment](docs/data/ww3_quarter_degree_6h_20261206.tsv)
+uses Kokkos Hybrid. Its [timing chart](docs/media/quarter-degree-runtime.png)
+covers a different grid. Regtest pending ⚠.
 
 ## What does adding an RTX 4090 cost?
 

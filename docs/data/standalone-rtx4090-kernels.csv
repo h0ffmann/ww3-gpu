@@ -1,0 +1,13 @@
+Time (%),Total Time (ns),Instances,Avg (ns),Med (ns),Min (ns),Max (ns),StdDev (ns),Name
+48.2,832253885,48,17338622.6,17912980.0,6604450,29446567,8647466.9,"full_case::native_prop::xyp3(ww::prop::Params, ww::prop::Grid, ww::prop::Step, int, const int *, float *, unsigned long, int *, unsigned long, unsigned long, int, int, full_case::Cols, float, const int *)"
+44.9,775525546,25,31021021.8,18722427.0,5048562,141705513,31465716.6,"full_case::integrate(const full_case::SourceBindings *, const full_case::SourceGrid *, const full_case::Dispersion *, const float *, float *, full_case::Point *, int, float, float *, int, int *, int)"
+6.2,107306608,48,2235554.3,2163669.5,2137813,2792763,157738.6,"<unnamed>::spectral_split(const <unnamed>::SpectralGrid *, const <unnamed>::PropagationMaps *, const full_case::Dispersion *, float, const <unnamed>::Step *, int, bool, float *, float *)"
+0.3,5997948,1,5997948.0,5997948.0,5997948,5997948,0.0,<unnamed>::initialize_maps(<unnamed>::PropagationMaps *)
+0.3,5338103,48,111210.5,110273.5,106817,118177,3404.3,"full_case::native_prop::scatter(ww::prop::Grid, int, int, const int *, const float *, unsigned long, int, int, full_case::Cols, const int *)"
+0.0,427686,13,32898.9,32672.0,32224,34144,661.8,"full_case::significant_height(const float *, unsigned int, full_case::Frequencies, const full_case::Dispersion *, unsigned int *)"
+0.0,167393,1,167393.0,167393.0,167393,167393,0.0,"full_case::initialize_dia(const full_case::SourceGrid *, const float *, full_case::DiaTables *)"
+0.0,27616,1,27616.0,27616.0,27616,27616,0.0,"full_case::initialize_dispersion(full_case::Frequencies, float, full_case::Dispersion *)"
+0.0,3232,1,3232.0,3232.0,3232,3232,0.0,"<unnamed>::initialize_forcing(<unnamed>::Wind, float, unsigned int, float *)"
+0.0,2560,1,2560.0,2560.0,2560,2560,0.0,"void full_case::bind_sources<<unnamed>::SpectralGrid>(full_case::SourceBindings *, full_case::SourceGrid *, T1 *, full_case::DiaTables *)"
+0.0,2112,1,2112.0,2112.0,2112,2112,0.0,"<unnamed>::spatial_grid(<unnamed>::SpatialGrid *, const full_case::Dispersion *, float, float)"
+0.0,1184,1,1184.0,1184.0,1184,1184,0.0,"<unnamed>::full_case_clock(float, float, float, <unnamed>::Step *)"

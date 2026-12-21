@@ -36,7 +36,8 @@ per-run rental projection.
 (v) The [full-model benchmark](../WW3_FULL_MODEL_TIMING_202612.md) includes a host
 Fortran driver. The [native forecast replay](../../CUDA.md#native-forecast-replay)
 uses generated CUDA kernels within that driver and measures separate workloads.
-The standalone `full` runtime is unmeasured ⚠.
+(v) The [standalone measurement](../WW3_FULL_MODEL_TIMING_202612.md) gave
+a 1.94 s median on 2026-12-21. Regtest pending ⚠.
 
 ## 3. What changes for the reader
 
@@ -54,7 +55,7 @@ workloads require separate measurements of those workloads.
   library. The [native replay](../../notebooks/profiling/native_forecast.py)
   launches a hybrid executable. Reuse its device arithmetic where equivalent.
 - (v) `nvidia-smi -L` on 2026-12-21 identified one RTX 4090. The new runtime's
-  thermal behavior and wall time on that device are pending ⚠.
+  thermal behavior remains uncharacterized ⚠.
 
 ## 5. Design
 
@@ -87,7 +88,7 @@ enables hourly significant wave height output, and selects
 The fixture uses homogeneous wind and the timed runner has no `ww3_strt` namelist
 for this case. The following entry points were checked in WW3 at
 `cd057c92bee0775f176203b4edec5b35be400f58`. They bound the implementation work.
-A standalone execution trace is pending ⚠.
+The [CUDA trace summary](../data/standalone-rtx4090-kernels.csv) records the device work (v).
 
 | Operation | Pinned source | Standalone work |
 |---|---|---|
@@ -112,19 +113,19 @@ reference. Inspect a byte difference before using any tolerance as a diagnostic.
 
 ## 7. Verification plan and definition of done
 
-- [ ] Built the standalone target for the RTX 4090 with
-  `cmake -S kokkos/cuda -B build/ww3-cuda -DCMAKE_CUDA_ARCHITECTURES=89` and
-  `cmake --build build/ww3-cuda --target ww3_cuda`. This box requires forecast execution through final raw grid output.
+- [x] Built the standalone target for the RTX 4090 with
+  `cmake -S kokkos/cuda -B build/wfip-0009-pinned -DCMAKE_CUDA_ARCHITECTURES=89` and
+  `cmake --build build/wfip-0009-pinned --target ww3_cuda`. This box requires forecast execution through final raw grid output.
 - [ ] Saved a separate Nsight Systems CUDA and CPU profile and checked each
   model operation in the call-site inventory against the runtime trace.
-- [ ] Saved three completed wall times under `CUDA_VISIBLE_DEVICES=0` using
+- [x] Saved three completed wall times under `CUDA_VISIBLE_DEVICES=0` using
   `/usr/bin/time` and the original full-case inputs. Recorded their median.
-- [ ] Ran WW3's `test.comp` against the matched Fortran reference for each replay
+- [x] Ran WW3's `test.comp` against the matched Fortran reference for each replay
   and used `cmp` on `out_grd.ww3` and `ww3.field.nc` against each available benchmark
   reference. Saved a per-file comparison, including any unavailable references.
-- [ ] Published the median in the timing data and regenerated all full-case
+- [x] Published the median in the timing data and regenerated all full-case
   timing figures. Linked the raw runs, parity verdicts and reproduction commands.
-- [ ] Calculated single-GPU rental cost per run as median wall seconds divided
+- [x] Calculated single-GPU rental cost per run as median wall seconds divided
   by 3600 times the hourly RTX 4090 rate, with the rate and billing assumptions
   recorded. Applied full billing increments where required.
 
@@ -160,8 +161,7 @@ timer measures selected device work and cannot provide billable process time.
 (v) On 2026-12-21, file comparisons against the saved OpenMP Fortran run gave
 the following results. The OpenMP archive's `perf.tsv` identifies a dirty tree
 at `7a993e3` with WW3 at `5123f40d`. The CUDA diagnostic is a separate archive.
-These are comparisons of saved files, and the original timing series and
-standalone output still need separate comparisons ⚠.
+The [standalone output audit](../../notebooks/profiling/full-parity.tsv) records each comparison against this archive.
 
 | Saved output | Raw grid | NetCDF |
 |---|---|---|
@@ -188,59 +188,11 @@ for run in "$WW3GPU_RUNS"/ww3-gpu-full-openmp/{kokkos,kokkos-2,kokkos-3} \
 done
 ```
 
-### Standalone initialization
+### Standalone forecast
 
-(v) The `ww3_cuda` target builds from CUDA and does not link the WW3 Fortran
-runtime. Its first implementation reads the prepared full-case grid header
-and allocates the calm spectrum on one device. Forecast time stepping is
-pending ⚠. In the lab CUDA shell:
-
-```bash
-cmake -S kokkos/cuda -B build/wfip-0009-pinned -DCMAKE_CUDA_ARCHITECTURES=89
-cmake --build build/wfip-0009-pinned --target ww3_cuda
-build/wfip-0009-pinned/ww3_cuda --inspect-grid "$CASE_DIR"
-```
-
-(v) The saved full-case grid passes inspection. A truncated header and a calm
-initialization request with a restart file both fail before CUDA setup.
-(v) On 2026-12-21 the owner supervised the RTX 4090 initialization and
-clock check. The device computed the schedule for the pinned hourly output
-case. The final step number and time agree with the saved Fortran log.
-The serializer constructs the initial field from the calm-start condition.
-The calculation of subsequent wave spectra is pending ⚠.
-
-```bash
-export CUDA_VISIBLE_DEVICES=0
-exe=build/wfip-0009-pinned/ww3_cuda
-"$exe" --inspect-clock "$CASE_DIR"
-tail -24 "$CASE_DIR/log.ww3"
-out=$(mktemp -d)
-"$exe" --initialize-only "$CASE_DIR" "$out/initial"
-cmp -n "$(stat -c %s "$out/initial")" "$out/initial" "$CASE_DIR/out_grd.ww3"
-```
-
-### Initial raw grid output
-
-(v) The standalone raw grid serializer writes the model header, time, output
-flags, map and significant wave height. A host-side round trip passed `cmp`
-for the complete saved OpenMP Fortran file when the serializer received its
-archived height values. This checks serialization. The forecast must compute
-its own fields before comparison against the archived reference.
-
-The optional `INITIAL_GRID` argument to `--initialize-only` requests the calm
-start frame. This mode requires the same owner-supervised CUDA execution as
-device initialization. Later forecast frames and standalone parity are pending ⚠.
-
-### Build checked
-
-(v) In the lab CUDA shell, the existing target built with CUDA 12.9.86 for
-the RTX 4090. It produces a static boundary-loop library. The forecast computation in §7 still has to be implemented.
-
-```bash
-cmake -S kokkos/cuda -B build/wfip-0009-pinned -DCMAKE_CUDA_ARCHITECTURES=89
-cmake --build build/wfip-0009-pinned
-```
-
-### Not checked
-
-- Standalone execution, parity, wall time and rental quote ⚠.
+(v) The [full-case report](../WW3_FULL_MODEL_TIMING_202612.md) contains the build,
+three raw times, output hashes, comparison commands, hardware and price calculations.
+The standalone executable uses the PR3 kernels, a CUDA block per sea point for
+W3SRCE and an ordered significant-wave-height calculation. The host serializes
+the raw grid. The CUDA and OS runtime trace succeeded. CPU stack sampling was
+unavailable ⚠. The original MetOcean and timed hybrid artifacts were unavailable ⚠.

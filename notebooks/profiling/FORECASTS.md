@@ -9,8 +9,8 @@ The 24 h and 7 d grid is 241 × 41 at 0.25° with steady 10 m/s wind.
 | Runtime | What the row measures |
 |---|---|
 | Kokkos OpenMP | 32 host threads on the WW3 fork at `cd057c92` |
-| Kokkos hybrid | Fortran host driver, 32 host vCPUs and resident spectrum on one RTX 4090 |
-| Full GPU | Unmeasured. The [native launch experiment](../../CUDA.md#native-forecast-replay) still calls Fortran and moves other arrays. |
+| Kokkos Hybrid | Fortran host driver, 32 host vCPUs and resident spectrum on one RTX 4090 |
+| 100% GPU | [12 h full case](../../docs/WW3_FULL_MODEL_TIMING_202612.md) measured at 1.94 s. Other workloads remain unmeasured. The [native launch experiment](../../CUDA.md#native-forecast-replay) still calls Fortran and moves other arrays. |
 | MetOcean 7.14 | [OpenMP fix and timings](metocean-openmp.md) at `7b9081da` |
 | NOAA | 32 OpenMP threads at `c0eacbc48ec9076bd5353be0520eacc580712446`, the default `develop` head checked 2026-12-17 |
 
@@ -52,6 +52,5 @@ use historical quotes and R$ 5.7691 per USD. For a 31-day reservation multiply
 assumed unbundled host vCPUs. This gives R$ 3,797.23 to R$ 6,200.87 per month,
 excluding storage and traffic. Keeping the same allocation costs the same for
 either GPU implementation. This is a budget scenario, independent of how many
-jobs fit. The cost per launch for a full GPU solver remains unknown. It needs
-a measured time and a host allocation. The hybrid estimate assumes four launches
-a day. Do not use its elapsed time for the full GPU row.
+jobs fit. The [GPU-only cost per launch](../../docs/WW3_FULL_MODEL_TIMING_202612.md#gpu-rental-per-12-hour-forecast)
+uses the 12 h median. The longer workloads need separate measurements.

@@ -47,7 +47,7 @@ def show_cuda_peaks(path: str | None, output_dir: Path, workers: dict[str, str])
         elapsed = (times - times[0]).dt.total_milliseconds().to_numpy() / 1000
         axes[0].plot(elapsed, group["gpu_c"].to_numpy(), linewidth=0.7)
         axes[1].plot(elapsed, group["model_vram_used_mib"].to_numpy() / 1024, linewidth=0.7)
-    axes[0].set_title(f"Kokkos CUDA resident · {workers.get(CUDA, '1 GPU')}", fontsize=8)
+    axes[0].set_title(f"Kokkos Hybrid · {workers.get(CUDA, '1 GPU')}", fontsize=8)
     axes[0].set_ylabel("GPU (°C)")
     axes[1].set(xlabel="Elapsed time per CUDA repeat (s)", ylabel="Model VRAM (GiB)")
     fig.savefig(output_dir / "cuda-short-telemetry.pdf")
