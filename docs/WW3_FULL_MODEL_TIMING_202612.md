@@ -40,10 +40,25 @@ slots per group and MetOcean stores 25 (`model/src/w3odatmd.F90` at
 extends the flag array with inactive slots and runs the same grid generator
 and NetCDF writer on each candidate. It reads no reference outputs. The
 differences survive this export. Reusing MetOcean's `ST4TABUHF2.bin` in
-a separate NOAA grid build also left NOAA's raw file unchanged. The two
-Fortran versions differ in their ST4 arithmetic, including the friction
-velocity floor (`model/src/w3src4md.F90`, `03adda91:695` and
-`7b9081da:680`). The exact first arithmetic divergence remains unverified ⚠.
+a separate NOAA grid build also left NOAA's raw file unchanged.
+
+### First differing restart
+
+(v) With the 12 h case staged and both OpenMP binaries built, run
+`python3 notebooks/profiling/gfs_replay.py build/gfs502 --trace` once in a
+case without existing trace directories. The script verifies that enabling
+restart output preserves each original grid file. It compares the spectra
+every 30 minutes on 15 January 2025. All spectra match through 05:30 UTC.
+At 06:00 UTC, only sea point 4124 differs, in 324 of 576 bins starting at
+bin 223. Friction velocity there is 0.000947982 m/s in NOAA and 0.001 m/s
+in MetOcean (rounded for display).
+
+(v) In `model/src/w3srcemd.F90`, MetOcean applies a minimum friction
+velocity of 0.001 m/s before both ST4 cutoff calculations
+(`7b9081da:1178,1891`). NOAA divides by the unclamped value
+(`03adda91:1178,1934`). The [Kokkos source kernel](../kokkos/src/ww_kokkos/srce_kernel.hpp)
+follows NOAA in both the scalar and team paths. The restart comparison
+does not establish whether this difference explains every mismatch ⚠.
 
 ### Check the files without running WW3
 

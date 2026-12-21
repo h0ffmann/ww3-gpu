@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 
@@ -57,8 +58,60 @@ def run(root: Path, key: str, repeat: int = 0) -> None:
                 raise ValueError(f"Repeat differs: {path / name}")
 
 
+def trace(root: Path) -> None:
+    """Localize the divergence with WW3's own half-hourly restart output."""
+    env = dict(os.environ, OMP_NUM_THREADS="32", OMP_DYNAMIC="FALSE",
+               OMP_PROC_BIND="false", OMP_WAIT_POLICY="PASSIVE")
+    for key in ("noaa", "mos"):
+        source = root / key
+        folder = root / ("trace-" + key)
+        folder.mkdir()
+        for name in ("mod_def.ww3", "wind.ww3"):
+            shutil.copyfile(source / name, folder / name)
+        lines = (source / "ww3_shel.nml").read_text().splitlines()
+        index, = [i for i, line in enumerate(lines) if line.strip().startswith("DATE%FIELD ")]
+        lines.insert(index + 1, "  DATE%RESTART = '20250115 003000' '1800' '20250115 060000'")
+        (folder / "ww3_shel.nml").write_text("\n".join(lines) + "\n")
+        with (folder / "ww3_shel.out").open("w") as log:
+            subprocess.run([BINS[key] / "ww3_shel"], cwd=folder, env=env,
+                           stdout=log, stderr=subprocess.STDOUT, check=True)
+        if (folder / OUTPUTS[0]).read_bytes() != (source / OUTPUTS[0]).read_bytes():
+            raise ValueError(f"Restart output changed the {key} raw grid")
+    inspect_restarts(root)
+
+
+def inspect_restarts(root: Path) -> None:
+    # W3IORS (03adda91:691-697,1003 and 7b9081da:642-647,915).
+    # SHRD, LRB4, no WRST. Two header records, one spectrum per sea point,
+    # time, WLV and ICE blocks, then one mask record per row before UST.
+    points, bins = 9204, 576
+    size = bins * 4
+    ust = (points + 3 + 2 * ((points + bins - 1) // bins) + 80) * size
+    for step in range(1, 13):
+        pair = [(root / ("trace-" + k) / f"restart{step:03}.ww3").read_bytes()
+                for k in ("noaa", "mos")]
+        if any(len(data) < ust + points * 4 for data in pair):
+            raise ValueError("Incomplete restart")
+        a, b = [data[2 * size:(2 + points) * size] for data in pair]
+        if a == b:
+            print(f"{step * 30} min: all spectra match")
+            continue
+        for i in range(points):
+            x, y = [data[i * size:(i + 1) * size] for data in (a, b)]
+            if x != y:
+                diff = [j // 4 + 1 for j in range(0, size, 4) if x[j:j+4] != y[j:j+4]]
+                speeds = [struct.unpack_from(">f", data, ust + 4 * i)[0] for data in pair]
+                print(f"{step * 30} min: point {i + 1}, {len(diff)} bins differ, "
+                      f"first bin {diff[0]}, NOAA and MetOcean UST (m/s) {speeds}")
+
+
 if __name__ == "__main__":
+    if sys.argv[2:] not in ([], ["--trace"]) or len(sys.argv) < 2:
+        sys.exit("Usage: gfs_replay.py CASE [--trace]")
     case = Path(sys.argv[1])
+    if sys.argv[2:] == ["--trace"]:
+        trace(case)
+        sys.exit(0)
     for runtime in ("mos", "mos-repeat", "noaa", "omp", "omp-control", "hybrid", "hybrid-control", "cuda"):
         run(case, runtime)
         if not runtime.endswith("-control") and runtime != "mos-repeat":
