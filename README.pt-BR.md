@@ -122,8 +122,9 @@ onde os cálculos são feitos e não o nível de utilização da GPU.
 ### Física da MetOcean 7.14
 
 (v) Com [a implementação da MetOcean](https://github.com/h0ffmann/ww3-gpu/pull/503) e `WW_KOKKOS_METOCEAN_714=1`, os três modos reproduziram cada altura
-de onda da MetOcean nos dois horizontes. OpenMP e Hybrid usam uma exportação
-sem perdas para comparar os arquivos. O CUDA grava a grade da MetOcean diretamente.
+de onda da MetOcean nos dois horizontes. As compilações específicas de
+OpenMP, Hybrid e CUDA gravam a grade da MetOcean diretamente. Todos os arquivos
+de grade coincidiram byte a byte antes da geração do NetCDF.
 [Baixe as execuções](docs/data/metocean714-gfs.tar.xz). Teste de regressão pendente ⚠.
 
 [![Tempos e comparação bit a bit com a MetOcean](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)

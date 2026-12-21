@@ -120,8 +120,9 @@ run, not how busy the GPU is.
 ### MetOcean 7.14 physics
 
 (v) With [the MetOcean solver](https://github.com/h0ffmann/ww3-gpu/pull/503) and `WW_KOKKOS_METOCEAN_714=1`, all three runtimes matched every
-MetOcean wave height at both forecast lengths. OpenMP and Hybrid use a
-lossless export for file comparisons. CUDA writes the MetOcean grid directly.
+MetOcean wave height at both forecast lengths. The dedicated OpenMP, Hybrid and CUDA
+builds write MetOcean grids directly. Every native grid matched byte for
+byte before the common NetCDF writer ran.
 [Download the runs](docs/data/metocean714-gfs.tar.xz). Regtest pending ⚠.
 
 [![MetOcean GFS timings and bit comparisons](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)

@@ -20,18 +20,37 @@ before each ST4 cutoff calculation. See `model/src/w3srcemd.F90:1071,1178,1891`
 at `7b9081da`. Set `WW_KOKKOS_METOCEAN_714=1` to select this behavior.
 The default remains available for the NOAA regression comparisons below.
 
-CUDA writes the MetOcean grid directly with `--metocean-output`. Kokkos
-OpenMP and Hybrid still write 20 slots per group in `native.ww3`. Their
-export adds five inactive slots and preserves every wave-height bit.
-All three use MetOcean's NetCDF writer. The solver timings include native
-output and exclude preprocessing, format conversion and NetCDF export.
+(v) All three solvers write the same 25-slot grid during the forecast.
+The [OpenMP and Hybrid output shim](../kokkos/metocean/hs_output.F90)
+at `b21ee710` writes the model's own time, output flags, mask and significant
+wave heights. It fills unused flag slots with false. The GNU linker selects
+this writer only for the dedicated single-grid SHRD OMPG benchmark executable.
+It rejects other output fields. It does not alter the WW3 submodules.
+The standalone executable selects the same layout with `--metocean-output`.
 
-Use the [solver from PR #503](https://github.com/h0ffmann/ww3-gpu/pull/503) for this replay.
-After staging the two GFS cases as described below, run these commands
-in fresh case directories with the rebuilt solvers. The replay checks
-the wind and both MetOcean-format outputs on every run.
+The replay compares each solver's closed `out_grd.ww3` with MetOcean
+before it starts the MetOcean NetCDF writer. The reader uses the same
+grid through a symbolic link. No converter rewrites the native file.
+The times include the native write and exclude preprocessing and NetCDF.
+The standalone median still uses the original three direct-write runs.
+
+Use the [physics change in PR #503](https://github.com/h0ffmann/ww3-gpu/pull/503)
+together with this PR. Stage the cases as described below, including
+the ordinary Kokkos builds, their installed libraries and the standalone
+CUDA executable. Run these commands in the pinned CUDA shell with the
+OpenMP and CUDA packages installed. Use fresh output directories.
 
 ```bash
+for backend in openmp cuda; do
+  opts=()
+  if [ "$backend" = cuda ]; then opts+=(-DCMAKE_CXX_COMPILER=nvcc_wrapper); fi
+  cmake -S WW3-kokkos -B "build/metocean-$backend" \
+    -DCMAKE_PROJECT_WW3_INCLUDE="$PWD/kokkos/metocean/grid.cmake" \
+    -DSWITCH="$PWD/build/ww3-gpu-$backend/switch" \
+    -DCMAKE_BUILD_TYPE=Release -DWW_KOKKOS=ON \
+    -DCMAKE_PREFIX_PATH="$PWD/kokkos/build/$backend-release/install" "${opts[@]}"
+  cmake --build "build/metocean-$backend" -j 7 --target ww3_shel
+done
 export CUDA_VISIBLE_DEVICES=0
 python3 notebooks/profiling/metocean_forecast.py build/gfs-12
 python3 notebooks/profiling/metocean_forecast.py build/gfs-week

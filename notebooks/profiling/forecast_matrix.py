@@ -289,9 +289,45 @@ def noaa_comparison() -> Figure:
     return fig
 
 
+def verify_native_outputs(rows: list[dict[str, str]]) -> None:
+    """Validate all native grids and the common NetCDF writer before reporting a match."""
+    import tarfile
+    from hashlib import sha256
+
+    keys = {"Kokkos OpenMP": "omp", "Kokkos Hybrid": "hybrid", "100% GPU": "cuda"}
+    expected: dict[str, str] = {}
+    for row in rows:
+        h = row["hours"]
+        backend = keys[row["runtime"]]
+        for name, field in (("out_grd.ww3", "grid_sha256"), ("ww3.field.nc", "netcdf_sha256")):
+            reference = f"{h}/mos/{name}"
+            digest = row[field]
+            if not digest or expected.setdefault(reference, digest) != digest:
+                raise ValueError(f"Conflicting reference hashes for {reference}")
+            for repeat in (1, 2, 3):
+                expected[f"{h}/{backend}/{repeat}/{name}"] = digest
+    if len(expected) != 40:
+        raise ValueError("Expected two horizons, three runtimes and three repeats")
+    with tarfile.open(BOOKS.parent / "docs/data/metocean714-gfs.tar.xz", "r|xz") as archive:
+        for entry in archive:
+            path = entry.name.removeprefix("./")
+            if path.endswith("/native.ww3"):
+                raise ValueError("Legacy archive contains converted grids")
+            if not path.endswith(("/out_grd.ww3", "/ww3.field.nc")):
+                continue
+            if not entry.isfile() or path not in expected:
+                raise ValueError(f"Unexpected output {path}")
+            stream = archive.extractfile(entry)
+            if stream is None or sha256(stream.read()).hexdigest() != expected.pop(path):
+                raise ValueError(f"Output mismatch in {path}")
+    if expected:
+        raise ValueError(f"Missing outputs: {sorted(expected)}")
+
+
 def metocean_results() -> Figure:
     """Show the checked field bits separately from the output layout."""
     rows = records(HERE / "metocean714.tsv")
+    verify_native_outputs(rows)
     noaa = records(HERE / "noaa-develop.tsv")
     fig, ax = plt.subplots(figsize=(12, 5.9), layout="constrained")
     fig.patch.set_facecolor("#05090E")
@@ -306,7 +342,7 @@ def metocean_results() -> Figure:
     label(.15, 5.17, "15 Jan 2025, 00 UTC   ·   32 OpenMP threads   ·   one RTX 4090   ·   medians of three accelerated runs")
     label(.15, 4.79, "HS differences count unrounded wave heights across all hourly grids. Both horizons used identical wind inputs.", 10)
     columns = (.15, 2.82, 4.02, 5.4, 6.85, 8.42, 10.03)
-    for x, title in zip(columns, ("Runtime", "12 h", "7 days", "HS Δ 12 h", "HS Δ 7 d", "Native grid", "Grid + NetCDF"), strict=True):
+    for x, title in zip(columns, ("Runtime", "12 h", "7 days", "HS Δ 12 h", "HS Δ 7 d", "Native grid", "NetCDF"), strict=True):
         label(x, 4.22, title, 10, "#8FA3AD")
     label(.15, 3.76, "MetOcean OpenMP")
     label(2.82, 3.76, "Reference   ·   7.14.mos-92e2cf6 with OpenMP fix 7b9081da")
@@ -327,12 +363,12 @@ def metocean_results() -> Figure:
                 label(columns[j + 3], 3.29, f"{int(baseline['HS_mismatches']):,}", 11, "#FFB547")
             label(columns[j + 1], y, f"{seconds:.2f} s")
             label(columns[j + 3], y, "0", 11, "#44D4B0")
-        label(8.42, y, "Match" if i == 2 else "20 slots")
+        label(8.42, y, "Match", 11, "#44D4B0")
         label(10.03, y, "Match", 11, "#44D4B0")
     label(8.42, 3.29, "Differ", 11, "#FFB547")
     label(10.03, 3.29, "Differ", 11, "#FFB547")
-    label(.15, 1.35, "Grid + NetCDF compares files in MetOcean format. OpenMP and Hybrid add five empty slots. CUDA writes all 25 directly.", 10)
-    label(.15, .89, "ww3-gpu 445bb840   ·   WW3 fork cd057c92   ·   Intel i9-14900   ·   WW3 regtest pending", 10)
+    label(.15, 1.35, "Native grids checked before any conversion. All three use the MetOcean NetCDF writer. WW3 regtest pending.", 10)
+    label(.15, .89, "Solver 445bb840   ·   Native writer b21ee710   ·   WW3 fork cd057c92   ·   Intel i9-14900", 10)
     label(.15, .43, "Significant wave height only   ·   119,652 values over 12 h   ·   1,555,476 values over 7 days", 10)
     return fig
 
