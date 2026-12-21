@@ -1,24 +1,41 @@
 # Workstation forecast measurements
 
-(v) Intel Core i9-14900, 32 logical CPUs, one RTX 4090. Compare elapsed
-`ww3_shel` time within the same grid and horizon. The [chart code](forecast_matrix.py)
-requires three repeats at 24 h, ten at 7 d and one complete pass over
-100 historical windows at 30 d. It reports partial counts until then.
-The 24 h and 7 d grid is 241 × 41 at 0.25° with steady 10 m/s wind.
+(v) The [24-hour](metocean714-24h.tsv) and [seven-day](metocean714.tsv)
+charts compare Kokkos OpenMP, Kokkos Hybrid and 100% GPU. Each uses the
+120 × 80 grid, 9,204 sea points, identical GFS inputs within each horizon
+and MetOcean 7.14 physics. The i9-14900 host has 32 logical CPUs. The GPU
+runs used one RTX 4090. Each bar shows a median of three runs. The marks
+show all three samples. WW3 regtest pending ⚠.
 
-| Runtime | What the row measures |
-|---|---|
-| Kokkos OpenMP | 32 host threads on the WW3 fork at `cd057c92` |
-| Kokkos Hybrid | Fortran host driver, 32 host vCPUs and resident spectrum on one RTX 4090 |
-| 100% GPU | Separate 120 × 80 GFS grid on one RTX 4090. Median of three runs per horizon. [24 h, NOAA physics](gfs-timing.tsv) at `2dab5702` took 2.95 s. [168 h, MetOcean physics](metocean714.tsv) at `445bb840` took 16.77 s. Both revisions are untagged. |
-| MetOcean 7.14 | [OpenMP fix and timings](metocean-openmp.md) at `7b9081da` |
-| NOAA | 32 OpenMP threads at `c0eacbc48ec9076bd5353be0520eacc580712446`, the default `develop` head checked 2026-12-17 |
+For [24 hours](../../docs/data/metocean714-24h.tar.xz), follow the
+[GFS replay](../../docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)
+with the first nine three-hourly records of the seven-day wind file.
+Set the stop and last field time to 16 January 2025 at 00 UTC and request
+25 hourly frames. Run MetOcean OpenMP first, then run the following commands.
 
-## Inputs and timing
+```bash
+python3 notebooks/profiling/metocean_forecast.py build/paired24
+uv run --locked --project notebooks --python 3.12 python notebooks/profiling/forecast_matrix.py
+```
+
+The [archive](../../docs/data/metocean714-24h.tar.xz) contains the reference,
+wind, mask, depth, solver logs and all nine outputs. Compare the raw grids
+and NetCDF files after extraction from the repository root.
+
+```bash
+tar -xJf docs/data/metocean714-24h.tar.xz -C build
+for run in build/24/{cuda,hybrid,omp}/{1,2,3}; do
+  for file in out_grd.ww3 ww3.field.nc wind.ww3 depth.inp mask.inp; do
+    cmp "build/24/mos/$file" "$run/$file" || exit 1
+  done
+done
+```
+
+## Earlier 241 × 41 synthetic runs
 
 The [24 h archive](../executed/local-24h-32vcpu/summary.tsv) and
 [7 d archive](../executed/local-seven-day/summary.tsv) supply earlier
-measurements. The current reports select the separate [MetOcean OpenMP series](metocean-openmp.tsv).
+measurements. The archived reports select the separate [MetOcean OpenMP series](metocean-openmp.tsv).
 The [new seven-day CPU rows](week-cpu.tsv) use the same synthetic case
 and compare every complete native grid byte for byte against the archived
 NOAA grid. MetOcean has its own reference. No cross-fork parity is inferred.

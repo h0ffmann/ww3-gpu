@@ -1,5 +1,11 @@
 # How long does a wave forecast take?
 
+[![PyPI 1.0.0rc1](https://img.shields.io/badge/PyPI-1.0.0rc1-3775A9)](https://pypi.org/project/ww3-gpu/1.0.0rc1/)
+[![Merged by h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json)](https://github.com/h0ffmann/ww3-gpu/pulls?q=is%3Apr+is%3Amerged)
+
+The one-day and seven-day bars use the same 120 × 80 wave grid and GFS
+winds. The historical comparison uses a separate 11 × 11 grid.
+
 Open the [forecast comparison](runtime-comparison.ipynb) to see the saved plots.
 You can read them on GitHub without installing anything.
 

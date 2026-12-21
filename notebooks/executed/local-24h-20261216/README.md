@@ -41,7 +41,7 @@ done
 
 ## Reproduce the launcher
 
-Install the notebook dependencies and the 0.3.1 Python binding in an isolated
+Install the notebook dependencies and the 1.0.0rc1 Python binding in an isolated
 environment. Use the source revision and submodule pins captured in the run
 records. On this host, the first build exceeded the CPU package stop limit.
 Its abandoned trace is in [stopped-build-telemetry.csv](stopped-build-telemetry.csv).

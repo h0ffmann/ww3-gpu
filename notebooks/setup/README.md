@@ -29,7 +29,7 @@ environment, run the following commands on Linux x86-64.
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist
-uv run --isolated --no-project --python 3.12 --with ./build/python/dist/ww3_gpu-0.3.1-*.whl python -c 'from ww3_gpu import WaveRunner; print(WaveRunner)'
+uv run --isolated --no-project --python 3.12 --with ./build/python/dist/ww3_gpu-1.0.0rc1-*.whl python -c 'from ww3_gpu import WaveRunner; print(WaveRunner)'
 ~~~
 
 See the [forecast examples](../../python/README.md#run-an-ocean-wave-forecast)
