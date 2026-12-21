@@ -152,6 +152,31 @@ WW3GPU_RUNS="$run_dir" OMP_NUM_THREADS=16 WW_KOKKOS_VA_COUNT=1 \
 
 No tested configuration passed bit-for-bit forecast validation on this GPU.
 
+### Integer-backed binary64 probe
+
+(v) With DPC++ 7.2.1 and driver emulation unset, the UHD 770 executed a
+[Berkeley SoftFloat 3e](https://www.jhauser.us/arithmetic/SoftFloat-3/doc/SoftFloat.html)
+probe using integer operations. Its device LLVM IR contained no native
+`double` type. Multiplication, addition, subtraction, division, square
+root, comparison and the source term's widen-multiply-narrow sequence
+matched the CPU reference for all 65,536 sampled cases. The probe uses
+round-to-nearest-even and checks result bits. It does not test exception
+flags or NaN payload propagation.
+
+Run the probe with an extracted SoftFloat 3e source archive:
+
+```bash
+CXX=clang++ bash scripts/sycl_softfp64_probe.sh /path/to/SoftFloat-3e
+```
+
+(v) The resident source kernel still emits native binary64 operations
+for source integration, bottom friction and reflection. The probe's
+software operations have yet to replace those paths or cover the device
+math needed for exact output. The full resident command above was rerun
+with `IGC_EnableDPEmulation` and `OverrideDefaultFP64Settings` absent.
+It stopped at the FP64 gate before the device source step. Forecast
+parity with software FP64 remains unverified ⚠.
+
 ## 9. Alternatives considered
 
 - Use OpenMP on the current host for a supported CPU forecast today.
