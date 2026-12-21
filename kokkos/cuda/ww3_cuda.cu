@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include <cuda_runtime.h>
+#include "dispersion.cuh"
 
 #include <array>
 #include <cstdint>
@@ -40,6 +41,8 @@ struct Grid {
   std::string name;
   std::vector<std::uint32_t> mask;
   float dtmax, dtcfli, dth;
+  full_case::Frequencies frequencies{};
+  float depth{};
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -97,6 +100,22 @@ Grid read_grid(const std::filesystem::path& path) {
   grid.dth = real(spectral.data() + 8 * (grid.nk + 1) * grid.nth);
   if (grid.dtmax != 2820.f || grid.dtcfli != 1410.f || !(grid.dth > 0.26f && grid.dth < 0.27f))
     throw std::runtime_error("unexpected full-case time steps or angular spacing");
+  grid.depth = -real(maps.data());
+  if (grid.depth != 500.f) throw std::runtime_error("unexpected full-case depth");
+  for (unsigned point = 1; point < grid.nsea; ++point)
+    if (-real(maps.data() + 4 * point) != grid.depth)
+      throw std::runtime_error("expected uniform bathymetry");
+
+  // W3IOGR:1155-1158 and W3GDATMD:2058-2072, in four-byte words.
+  const unsigned extended = (grid.nk + 1) * grid.nth;
+  const unsigned bins = grid.nk * grid.nth;
+  const unsigned sigma = 7 * extended + 1 + grid.nth + 2;
+  const unsigned dden = sigma + 2 * (grid.nk + 2) + bins + grid.nk;
+  for (unsigned k = 0; k < grid.nk + 2; ++k)
+    grid.frequencies.sigma[k] = real(spectral.data() + 4 * (sigma + k));
+  for (unsigned k = 0; k < grid.nk; ++k)
+    grid.frequencies.dden[k] = real(spectral.data() + 4 * (dden + k));
+  grid.frequencies.fte = real(spectral.data() + 4 * (dden + grid.nk + bins));
   return grid;
 }
 
@@ -210,8 +229,11 @@ class Spectrum {
     check(cudaMalloc(&bins_, bytes), "allocate device spectrum");
     try {
       check(cudaMemset(bins_, 0, bytes), "initialize calm spectrum");
+      check(cudaMalloc(&dispersion_, sizeof(*dispersion_)), "allocate dispersion state");
+      full_case::initialize_dispersion<<<1, 128>>>(grid.frequencies, grid.depth, dispersion_);
       check(cudaDeviceSynchronize(), "complete calm initialization");
     } catch (...) {
+      cudaFree(dispersion_);
       cudaFree(bins_);
       throw;
     }
@@ -219,7 +241,10 @@ class Spectrum {
 
   Spectrum(const Spectrum&) = delete;
   Spectrum& operator=(const Spectrum&) = delete;
-  ~Spectrum() { cudaFree(bins_); }
+  ~Spectrum() {
+    cudaFree(dispersion_);
+    cudaFree(bins_);
+  }
 
   // The calm-start spectrum has positive zero in all bins and zero energy.
   // Export only an HS frame, never a full-spectrum host copy.
@@ -236,16 +261,25 @@ class Spectrum {
     for (const auto bits : checks) {
       if (bits != 0) throw std::runtime_error("non-calm spectrum in initial output");
     }
+    std::uint32_t* device_hs = nullptr;
+    check(cudaMalloc(&device_hs, bytes), "allocate wave height");
+    full_case::significant_height<<<(grid.nsea + 127) / 128, 128>>>(
+        bins_, grid.nsea, grid.frequencies, dispersion_, device_hs);
+    std::vector<std::uint32_t> heights(grid.nsea);
+    const auto copied = cudaMemcpy(heights.data(), device_hs, bytes, cudaMemcpyDeviceToHost);
+    cudaFree(device_hs);
+    check(copied, "read significant wave height");
     if (std::filesystem::exists(path)) throw std::runtime_error("output already exists");
     std::ofstream output(path, std::ios::binary);
     output.exceptions(std::ios::failbit | std::ios::badbit);
     write_grid_header(output, grid);
-    write_hs_frame(output, grid, 20200101, 0, std::vector<std::uint32_t>(grid.nsea, 0));
+    write_hs_frame(output, grid, 20200101, 0, heights);
     output.close();
   }
 
  private:
   float* bins_ = nullptr;
+  full_case::Dispersion* dispersion_ = nullptr;
 };
 
 }  // namespace
