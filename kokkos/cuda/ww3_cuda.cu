@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -38,6 +39,7 @@ struct Grid {
   std::uint32_t nx, ny, nsea, nth, nk;
   std::string name;
   std::vector<std::uint32_t> mask;
+  float dtmax, dtcfli, dth;
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -52,7 +54,7 @@ Grid read_grid(const std::filesystem::path& path) {
   const auto* dims = header.data() + expected.size();
   Grid grid{read_word(dims), read_word(dims + 4), read_word(dims + 8),
                   read_word(dims + 12), read_word(dims + 16),
-                  std::string(reinterpret_cast<const char*>(dims + 28), 30), {}};
+                  std::string(reinterpret_cast<const char*>(dims + 28), 30), {}, 0, 0, 0};
   if (grid.nx != 120 || grid.ny != 80 || grid.nsea != 9204 || grid.nth != 24 ||
       grid.nk != 24 || read_word(dims + 20) != 0 || read_word(dims + 24) != 0) {
     throw std::runtime_error("expected the full-case dimensions with no boundary points");
@@ -78,6 +80,23 @@ Grid read_grid(const std::filesystem::path& path) {
       grid.mask[iy * grid.nx + ix] = mask;
     }
   }
+  if (read_word(maps.data() + maps.size() - 4) != 0)
+    throw std::runtime_error("unsupported transparency tables");
+  const auto parameters = read_record<110616>(input);
+  read_record<8>(input);
+  const auto spectral = read_record<21952>(input);
+  auto real = [](const unsigned char* data) {
+    const auto bits = read_word(data);
+    float value;
+    std::memcpy(&value, &bits, sizeof value);
+    return value;
+  };
+  // W3IOGR:917 and 1155. MAPWN and MAPTH each have NSPEC + NTH entries.
+  grid.dtcfli = real(parameters.data() + 4);
+  grid.dtmax = real(parameters.data() + 8);
+  grid.dth = real(spectral.data() + 8 * (grid.nk + 1) * grid.nth);
+  if (grid.dtmax != 2820.f || grid.dtcfli != 1410.f || !(grid.dth > 0.26f && grid.dth < 0.27f))
+    throw std::runtime_error("unexpected full-case time steps or angular spacing");
   return grid;
 }
 
@@ -131,6 +150,45 @@ void check(cudaError_t status, const char* operation) {
   }
 }
 
+struct Step {
+  int seconds, before, after;
+  float dt, facth, fack;
+};
+
+// W3WAVE at cd057c92:1107–1110, 1161–1164, 1865–1878.
+// The pinned case starts at midnight and has hourly output through noon.
+__global__ void full_case_clock(float dtmax, float dtcfli, float dth, Step* steps) {
+  const int hour = blockIdx.x;
+  const int count = 1 + static_cast<int>(3600.f / dtmax - 0.001f);
+  const float average = 3600.f / count;
+  float residual = 0;
+  int seconds = hour * 3600;
+  for (int i = 0; i < count; ++i) {
+    const float dt = roundf(average + residual + 0.0001f);
+    residual = residual + average - dt;
+    if (fabsf(residual) < 0.001f) residual = 0;
+    seconds += static_cast<int>(dt);
+    const int local = 1 + static_cast<int>(dt / dtcfli - 0.001f);
+    const int before = (local + 1 - static_cast<int>(roundf(seconds / dt)) % 2) / 2;
+    steps[hour * count + i] = {seconds, before, local - before, dt,
+                               dt / (dth * local), dt / local};
+  }
+}
+
+void print_schedule(const Grid& grid) {
+  // With the validated DTMAX each hourly interval has two global steps.
+  std::array<Step, 24> steps{};
+  Step* device = nullptr;
+  check(cudaMalloc(&device, sizeof steps), "allocate clock");
+  full_case_clock<<<12, 1>>>(grid.dtmax, grid.dtcfli, grid.dth, device);
+  const auto status = cudaMemcpy(steps.data(), device, sizeof steps, cudaMemcpyDeviceToHost);
+  cudaFree(device);
+  check(status, "read full-case clock");
+  for (const auto& step : steps)
+    std::cout << step.seconds << ' ' << step.dt << ' ' << step.before << ' ' << step.after
+              << ' ' << step.facth << ' ' << step.fack << '\n';
+}
+
 class Spectrum {
  public:
   explicit Spectrum(const Grid& grid) {
@@ -172,11 +230,11 @@ class Spectrum {
 int main(int argc, char** argv) {
   try {
     if (argc < 3 || argc > 4) {
-      std::cerr << "usage: ww3_cuda --inspect-grid|--initialize-only CASE_DIR [INITIAL_GRID]\n";
+      std::cerr << "usage: ww3_cuda --inspect-grid|--inspect-clock|--initialize-only CASE_DIR [INITIAL_GRID]\n";
       return 64;
     }
     const std::string_view mode(argv[1]);
-    if ((mode != "--inspect-grid" && mode != "--initialize-only") ||
+    if ((mode != "--inspect-grid" && mode != "--inspect-clock" && mode != "--initialize-only") ||
         (argc == 4 && mode != "--initialize-only")) {
       std::cerr << "ww3_cuda: forecast time stepping is unavailable\n";
       return 64;
@@ -185,7 +243,7 @@ int main(int argc, char** argv) {
     const Grid grid = read_grid(dir / "mod_def.ww3");
     std::cout << grid.nx << " x " << grid.ny << ", " << grid.nsea << " sea points, "
               << grid.nth << " directions, " << grid.nk << " frequencies\n";
-    if (mode == "--initialize-only") {
+    if (mode != "--inspect-grid") {
       if (std::filesystem::exists(dir / "restart.ww3")) {
         throw std::runtime_error("restart.ww3 is unsupported by calm initialization");
       }
@@ -193,6 +251,10 @@ int main(int argc, char** argv) {
       check(cudaGetDeviceCount(&devices), "count visible devices");
       if (devices != 1) throw std::runtime_error("expose exactly one CUDA device");
       check(cudaSetDevice(0), "select device");
+      if (mode == "--inspect-clock") {
+        print_schedule(grid);
+        return 0;
+      }
       const Spectrum spectrum(grid);
       if (argc == 4) spectrum.write_initial_grid(grid, argv[3]);
       std::cout << "Calm spectrum initialized on CUDA device 0\n";

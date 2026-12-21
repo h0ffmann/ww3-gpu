@@ -15,8 +15,8 @@ can download Nix inputs and compile WW3 and Kokkos. A composite benchmark
 can also fetch and build an upstream NOAA baseline. The 24-hour duration
 is simulated time. The summary measures the wall time of the model
 executable. Build and output preparation take additional time.
-[Python launcher](../python/package/ww3_gpu/_runner.py) and
-[benchmark driver](../scripts/quarter_degree_benchmark.py).
+[Python launcher](../../python/package/ww3_gpu/_runner.py) and
+[benchmark driver](../../scripts/quarter_degree_benchmark.py).
 
 | Finding | Consequence | Disposition |
 |---|---|---|
@@ -28,19 +28,19 @@ executable. Build and output preparation take additional time.
 review commit. Reproduce it with
 `git grep -inE 'thermal|overheat|power|temperature|Xid|oversubscrib|killed|scratch|driver|out of memory' HEAD -- docs/log`.
 
-- The [archived 24-hour first member](../docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
+- The [archived 24-hour first member](../../docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md)
   completed repeats on an Intel Core i9-14900 and GeForce RTX 4090. Its
   output checks apply to that member. It supplies no thermal trace for the
   timing comparison and leaves full ensemble and strict matrix evidence pending.
-- The [supervised CUDA matrix](../docs/log/2026-12-06-resident-cuda-validation.md)
+- The [supervised CUDA matrix](../../docs/log/2026-12-06-resident-cuda-validation.md)
   sampled 39 to 48 °C. Its supervisor admitted work below 72 °C and
   stopped its own process group at 78 °C or if telemetry failed. The
-  [ESMF replay](../docs/log/2026-12-07-esmf-resident-cuda-parity.md)
+  [ESMF replay](../../docs/log/2026-12-07-esmf-resident-cuda-parity.md)
   reported a 51 °C peak. The logs describe separate workloads and give
   their own sampling commands.
-- The [CPU GFS risk run](../docs/log/2026-10-19-gfs-risk-runs.md) records
+- The [CPU GFS risk run](../../docs/log/2026-10-19-gfs-risk-runs.md) records
   a surviving process chain and oversubscription after cancellation. The
-  [CUDA scratch investigation](../docs/log/2026-12-05-cuda-srce-scratch-guard.md)
+  [CUDA scratch investigation](../../docs/log/2026-12-05-cuda-srce-scratch-guard.md)
   records a model failure at a stale revision.
 
 **Risk judgment.** The archived analysis has low hardware risk. On
@@ -93,8 +93,8 @@ and firmware guidance for affected desktop processors.
 `gpu_supervised.sh` checks device visibility and requests confirmation for
 the workflows that call it. It is not the separate thermal supervisor
 described in the replay log.
-[GPU confirmation helper](../scripts/gpu_supervised.sh) and
-[runner timing fields](../scripts/ww3-gpu.sh).
+[GPU confirmation helper](../../scripts/gpu_supervised.sh) and
+[runner timing fields](../../scripts/ww3-gpu.sh).
 
 ## Collect telemetry with minimal timing interference
 

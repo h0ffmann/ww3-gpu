@@ -203,8 +203,21 @@ build/wfip-0009-pinned/ww3_cuda --inspect-grid "$CASE_DIR"
 
 (v) The saved full-case grid passes inspection. A truncated header and a calm
 initialization request with a restart file both fail before CUDA setup.
-The allocation call is compiled. Execution of `--initialize-only` on the
-device is pending owner-supervised validation under [the GPU rule](../../AGENTS.md#running-on-the-gpu-hard-rule) ⚠.
+(v) On 2026-12-21 the owner supervised the RTX 4090 initialization and
+clock check. The device computed the schedule for the pinned hourly output
+case. The final step number and time agree with the saved Fortran log.
+The serializer constructs the initial field from the calm-start condition.
+The calculation of subsequent wave spectra is pending ⚠.
+
+```bash
+export CUDA_VISIBLE_DEVICES=0
+exe=build/wfip-0009-pinned/ww3_cuda
+"$exe" --inspect-clock "$CASE_DIR"
+tail -24 "$CASE_DIR/log.ww3"
+out=$(mktemp -d)
+"$exe" --initialize-only "$CASE_DIR" "$out/initial"
+cmp -n "$(stat -c %s "$out/initial")" "$out/initial" "$CASE_DIR/out_grd.ww3"
+```
 
 ### Initial raw grid output
 

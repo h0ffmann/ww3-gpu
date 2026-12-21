@@ -174,7 +174,7 @@ Recalcule com `python3 pubs/preprint/component_cost.py`.
 
 ## Python e notebooks
 
-[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/SAFETY.md) · [Guia do uv](notebooks/README.md)
+[Python 0.3.1](https://pypi.org/project/ww3-gpu/0.3.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist
