@@ -89,6 +89,7 @@ enum Ipar : int {
 
 /// Everything above, unpacked, under WW3's names in lower case.
 struct Params {
+  bool metocean714 = false;
   int nk, nth, nspec;
   int iqtpe, iicedisp, ic_numerics, fdonly;
   Real dmin, dtmax, dtmin, facti1, facti2, fachfa;

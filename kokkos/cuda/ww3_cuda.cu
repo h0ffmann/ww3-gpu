@@ -14,6 +14,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -790,6 +791,8 @@ int main(int argc, char** argv) {
     const std::filesystem::path dir(argv[2]);
     Grid grid = read_grid(dir / "mod_def.ww3");
     if (metocean_output) grid.output_slots = 25;
+    const char* physics = std::getenv("WW_KOKKOS_METOCEAN_714");
+    if (grid.sources) grid.sources->p.metocean714 = physics && std::string_view(physics) == "1";
     std::cout << grid.nx << " x " << grid.ny << ", " << grid.nsea << " sea points, "
               << grid.nth << " directions, " << grid.nk << " frequencies\n";
     if (mode != "--inspect-grid") {
