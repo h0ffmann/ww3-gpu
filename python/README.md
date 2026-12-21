@@ -79,7 +79,7 @@ The forecast methods return `subprocess.CompletedProcess`.
 
 The source checkout needs Git, Bash, GNU userland and Nix for the pinned
 toolchain. CUDA requires a compatible local NVIDIA driver, GPU and source
-toolchain. Build and run on a supported Linux host. The public 1.0.0rc1 wheel targets Linux x86-64.
+toolchain. Build and run on a supported Linux host. The 1.0.0 wheel targets Linux x86-64.
 
 ### Start with the hardware you have
 
@@ -324,8 +324,8 @@ confirm that the binary contains code for the assigned GPU.
 
 ## Release versions
 
-Install the candidate with `python -m pip install ww3-gpu==1.0.0rc1`
-from PyPI. `WaveRunner.from_release` maps it to `v1.0.0-rc1`.
+Install the stable runner with `python -m pip install ww3-gpu==1.0.0`
+from PyPI. `WaveRunner.from_release` maps it to `v1.0.0`.
 The wheel requires separately installed solver programs for prebuilt runs.
 
 Python package versions match repository tags. For example, `v0.3.1`
