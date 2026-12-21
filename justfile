@@ -736,15 +736,15 @@ kokkos_dir := justfile_directory() + "/kokkos"
 
 # Configure kokkos/ with a preset: serial-debug (default), openmp-release, cuda-release (needs `just cuda` shell).
 kokkos-configure preset="serial-debug":
-    nix develop "{{pratico}}#ww3" --command cmake -S "{{kokkos_dir}}" --preset {{preset}}
+    if [ "{{preset}}" = sycl-release ]; then cmake -S "{{kokkos_dir}}" --preset {{preset}} -DCMAKE_CXX_COMPILER="${CXX:-icpx}"; else nix develop "{{pratico}}#ww3" --command cmake -S "{{kokkos_dir}}" --preset {{preset}}; fi
 
 # Build a preset.
 kokkos-build preset="serial-debug": (kokkos-configure preset)
-    nix develop "{{pratico}}#ww3" --command cmake --build "{{kokkos_dir}}/build/{{preset}}"
+    if [ "{{preset}}" = sycl-release ]; then cmake --build "{{kokkos_dir}}/build/{{preset}}"; else nix develop "{{pratico}}#ww3" --command cmake --build "{{kokkos_dir}}/build/{{preset}}"; fi
 
 # Build and run ctest for a preset.
 kokkos-test preset="serial-debug": (kokkos-build preset)
-    nix develop "{{pratico}}#ww3" --command ctest --test-dir "{{kokkos_dir}}/build/{{preset}}" --output-on-failure
+    if [ "{{preset}}" = sycl-release ]; then ctest --test-dir "{{kokkos_dir}}/build/{{preset}}" --output-on-failure; else nix develop "{{pratico}}#ww3" --command ctest --test-dir "{{kokkos_dir}}/build/{{preset}}" --output-on-failure; fi
 
 # Configure, build and test the cuda-release preset in the CUDA shell (RTX 4090 / ADA89).
 kokkos-cuda-test:

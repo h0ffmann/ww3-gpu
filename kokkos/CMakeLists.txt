@@ -51,6 +51,10 @@ include(GNUInstallDirs)
 # Kokkos' package config runs find_dependency(OpenMP), which needs an enabled
 # language -- hence LANGUAGES above, and hence no cmake -P probing of this tree.
 find_package(Kokkos REQUIRED)
+option(WW_KOKKOS_REQUIRE_SYCL "Require a SYCL-enabled Kokkos package" OFF)
+if(WW_KOKKOS_REQUIRE_SYCL)
+  kokkos_check(DEVICES SYCL)
+endif()
 # A preset for one GPU (cuda-h100-release) names the Kokkos architecture it needs; kokkos_check,
 # from Kokkos' package config, stops the configure when the Kokkos found was built without it.
 set(WW_KOKKOS_ARCH "" CACHE STRING "Kokkos architecture the found Kokkos must have (e.g. HOPPER90); empty: no check")

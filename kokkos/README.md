@@ -438,3 +438,37 @@ kernel and the copies back (`src/fortran_iface/timers.hpp`, #175);
 The timers fence the device, so such a run is a breakdown, never a timing for a table.
 
 SPDX-License-Identifier: MIT
+
+
+## Experimental Intel SYCL build
+
+The SYCL preset uses the Intel Level Zero GPU backend. Supply a DPC++
+compiler, Intel Level Zero driver and a SYCL build of Kokkos. Use Fortran, NetCDF and build tools
+from a toolchain that shares the SYCL compiler's system C library.
+Select the compiler through `CXX` and prepend the installed SYCL Kokkos
+prefix to `CMAKE_PREFIX_PATH`.
+
+(v) Device discovery on the lab host used DPC++ 7.2.1 with the Intel
+Compute Runtime 26.05.37020.3. Kokkos 5.2.2 configured and built with
+`-DKokkos_ENABLE_SYCL=ON -DKokkos_ENABLE_SERIAL=ON -DKokkos_ENABLE_ONEDPL=OFF`.
+The UHD Graphics 770 ran a single-precision SYCL kernel and reported
+no native double precision. Check the device and its reported aspects
+with `ONEAPI_DEVICE_SELECTOR=level_zero:gpu sycl-ls --verbose`. The
+existing `intro_02` test requires FP64. On the UHD Graphics 770 it
+failed the FP64 aspect check. A diagnostic run with Intel compiler
+emulation enabled reported a Level Zero device loss (v).
+
+For a source checkout with the WW3 fork initialized, run:
+
+```bash
+just kokkos-build sycl-release
+just run --ww3-gpu smoke --sycl --build-only
+```
+
+The first runtime comparison starts with the default SNL1 selection,
+using `just run --ww3-gpu smoke --sycl` in the validation phase. The
+runner checks device visibility and uses the same executable for the
+Fortran control. The run fails on a byte difference. Source-term and
+resident configurations that require device double precision need a
+device that supports it or separately validated emulation.
+Full WW3 SYCL parity and runtime measurements are pending ⚠.

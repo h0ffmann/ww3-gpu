@@ -21,6 +21,19 @@ class WaveRunnerTest(unittest.TestCase):
         )
         self.assertTrue(launch.call_args.kwargs["source"])
 
+    def test_sycl_forecast_selects_source_backend(self):
+        runner = WaveRunner(Path("/source"), source=True)
+        with patch("ww3_gpu._runner.run_cli") as launch:
+            runner.run_ocean_wave_forecast(
+                ModelRuntime.KOKKOS_SYCL, kokkos=KokkosPreset.GPU, build_only=True,
+            )
+        self.assertEqual(
+            launch.call_args.args[1],
+            ["--ww3-gpu", "--sycl", "smoke", "--kokkos", "gpu", "--build-only"],
+        )
+        with self.assertRaisesRegex(ValueError, "requires a source runner"):
+            WaveRunner(Path("/bundle")).run_ocean_wave_forecast(ModelRuntime.KOKKOS_SYCL)
+
     def test_incompatible_runtime_and_raw_string_are_rejected(self):
         runner = WaveRunner(Path("/source"), source=True)
         with self.assertRaises(ValueError):

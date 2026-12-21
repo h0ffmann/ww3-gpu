@@ -297,7 +297,7 @@ target_sources(ww_kokkos PRIVATE
 # Fortran's arithmetic, so contraction is off and the answer is the same on every
 # preset. Removing this line is a physics change, not an optimisation.
 target_compile_options(ww_kokkos PRIVATE
-    $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang>:-ffp-contract=off>)
+    $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,IntelLLVM>:-ffp-contract=off>)
 # gfortran's default, which WW3's objects are built with: sqrtf becomes sqrtss alone, without
 # g++'s branch to glibc's sqrtf for a negative argument (both return the same correctly rounded
 # value or NaN), so loops holding a square root can vectorise. Without -ffast-math no other libm

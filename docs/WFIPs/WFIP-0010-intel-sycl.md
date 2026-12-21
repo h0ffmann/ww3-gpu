@@ -88,13 +88,20 @@ outside the established harness exclusions fails the replay.
 
 ## 7. Verification plan and definition of done
 
-- [ ] Intel GPU enumerates under Level Zero with `sycl-ls`. The SYCL build installs with `just kokkos-build sycl-release`.
+- [x] Intel GPU enumerated under Level Zero with `sycl-ls`. The SYCL Kokkos library and tools built and installed with the `sycl-release` preset.
 - [ ] `ONEAPI_DEVICE_SELECTOR=level_zero:gpu just run --ww3-gpu --sycl full` records the Intel GPU and executed kernels. Requesting a missing GPU fails before forecast startup.
 - [ ] The same forecast with `WW_KOKKOS_VA_COUNT=1 WW_KOKKOS_VA_POISON=1` reports no whole-spectrum transfer per step and agrees with its Fortran control in the validation phase.
 - [ ] In the owner-called validation phase, the SYCL jobs pass WW3 `test.comp` with the strict matrix setting. The build record includes compiler flags and device-math evidence.
 - [ ] Three isolated forecast runs per backend report median seconds and runtime per forecast hour. Record the complete commands, hardware, inputs and exact comparison verdict.
 
 ## 8. Risks, limitations, and honest caveats
+
+(v) The UHD Graphics 770 reports no native FP64. The existing
+`ctest --test-dir kokkos/build/sycl-release -R '^intro_02$' --output-on-failure`
+rejected FP64 on this device. Enabling Intel's development FP64 emulation
+made the runtime report the aspect, then the same test failed with
+Level Zero device loss. Keep source integration gated on FP64 and
+validate that backend first on hardware with native FP64.
 
 NetCDF and the Fortran compiler must link cleanly with the SYCL runtime.
 The integrated GPU shares memory bandwidth with the Fortran host.
@@ -127,5 +134,5 @@ were checked against upstream documentation on 2026-12-21.
 
 ### Not checked
 
-The Intel compute runtime, SYCL executable, numerical parity and wall time
-have yet to be verified on the lab host ⚠.
+Forecast parity, resident-spectrum transfers and wall time have yet to be
+verified on an Intel GPU ⚠.
