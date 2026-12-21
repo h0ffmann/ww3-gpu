@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Keep the project marker and translate it before Git signs the commit.
+set -euo pipefail
+message=${1:?commit message path required}
+IFS= read -r subject < "$message" || [[ -n $subject ]]
+if [[ $subject == *'[skip-ci]'* && $subject != *'[skip ci]'* ]]; then
+  sed -i '1s/$/ [skip ci]/' "$message"
+fi

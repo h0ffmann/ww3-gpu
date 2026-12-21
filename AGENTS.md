@@ -554,6 +554,17 @@ How the channel was built and tested was lesson 19 of the removed course
 
 ## Commits and pull requests (hard rule)
 
+- **Long threads:** batch related changes locally. For intermediate pushes, put `[skip-ci]`
+  in the commit subject. The [commit hook](.githooks/commit-msg) adds `[skip ci]` to that
+  subject. Enable it in a checkout with `git config --local core.hooksPath .githooks` only
+  if no custom hooks or active Git hooks exist. Otherwise write both markers yourself.
+  Before pushing, check the subject and trailers with `git log -1 --format=%B`.
+  Run local gates throughout. Leave both markers off the final review commit so checks run.
+  Avoid pushing a batch containing a skipped commit directly to a protected branch.
+  (v) [GitHub Actions skip instructions](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-workflow-runs/skipping-workflow-runs)
+  apply to push and pull_request events. Required skipped checks can remain pending
+  (checked 2026-12-21).
+
 - **Commit message:** a subject, a body paragraph saying what and why, and a `Tested:` trailer in
   the final block, naming the commands run and their result. No commit, PR or document records a
   cost: there is no `Cost:` trailer, no Cost row and no "Cost so far"
