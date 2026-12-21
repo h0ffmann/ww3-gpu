@@ -18,7 +18,7 @@ HYBRID = "Kokkos Hybrid · 32 + RTX 4090"
 DEVICE = "100% GPU · RTX 4090"
 MOS = "MetOcean 7.14 OpenMP · 32"
 NOAA = "NOAA OpenMP · 32"
-ORDER = (CPU, HYBRID, DEVICE, MOS, NOAA)
+ORDER = (CPU, HYBRID, MOS, NOAA)
 LABELS = {"Kokkos OpenMP resident": CPU, "Kokkos CUDA resident": HYBRID,
           "NOAA Fortran": NOAA, "hybrid": HYBRID, "metocean": MOS}
 
@@ -31,7 +31,7 @@ def records(path: Path) -> list[dict[str, str]]:
 def samples(hours: int) -> dict[str, list[float]]:
     if hours == 720:
         rows = records(BOOKS / "hindcast/results.tsv")
-        data: dict[str, list[float]] = {label: [] for label in (HYBRID, DEVICE, MOS)}
+        data: dict[str, list[float]] = {label: [] for label in (HYBRID, MOS)}
         for key in ("hybrid", "metocean"):
             batch = [r for r in rows if r["runtime"] == key and r["repeat"] == "1"]
             if [int(r["member"]) for r in batch] != list(range(1, len(batch)+1)):
@@ -70,10 +70,20 @@ def result(values: list[float], hours: int) -> str:
     return f"{median(values):.3f} s"
 
 
+def gpu_reference(pt: bool = False) -> str:
+    day = gfs_seconds(24)
+    week = monthly_projection()[0]
+    label = "Medianas em outra grade" if pt else "Separate grid medians"
+    text = (f"{DEVICE}   |   {label}   •   GFS 120 × 80   •   n = 3\n"
+            f"24 h   {day} s   (NOAA · 2dab5702)       168 h   {week} s   (MetOcean 7.14 · 445bb840)")
+    return text.replace(".", ",").replace("7,14", "7.14") if pt else text
+
+
 def show(hours: int) -> None:
     print("Runtime                         Samples     Median wall time")
     for name, values in samples(hours).items():
         print(f"{name:32} {len(values):5}     {result(values, hours)}")
+    print(gpu_reference())
     if hours == 168:
         for runtime in ("Kokkos OpenMP resident", "NOAA Fortran"):
             rows = [r for r in records(HERE / "week-cpu.tsv") if r["runtime"] == runtime]
@@ -88,7 +98,12 @@ def show(hours: int) -> None:
 
 def chart(hours: int, pt: bool = False) -> Figure:
     data = samples(hours)
-    fig, ax = plt.subplots(figsize=(10.4, 1.25 + 0.73*len(data)), layout="constrained")
+    fig, (ax, ref) = plt.subplots(2, figsize=(10.4, 2.3 + .73*len(data)),
+                                  height_ratios=[len(data), 1.1], layout="constrained")
+    ref.set_axis_off()
+    ref.text(.5, .5, gpu_reference(pt),
+             ha="center", va="center", fontsize=10, linespacing=1.65, color="#114c48",
+             bbox=dict(boxstyle="round,pad=.65", fc="#e2f5ef", ec="none"))
     cap = max((max(v) for v in data.values() if v), default=1)
     for i, (name, values) in enumerate(data.items()):
         color = "#00695f" if name == HYBRID else "#285481"
@@ -97,20 +112,12 @@ def chart(hours: int, pt: bool = False) -> Figure:
             ax.vlines(values, i-.28, i+.28, color="#526677", lw=.7, alpha=.65)
             ax.vlines(median(values), i-.32, i+.32, color="#101820", lw=2.7)
         text = result(values, hours)
-        if name == DEVICE and not values:
-            period = hours if hours in (24, 168) else 168
-            seconds = str(gfs_seconds(period))
-            status = (f"GFS · outra grade · {period} h · {seconds.replace('.', ',')} s" if pt
-                      else f"GFS · different grid · {period} h · {seconds} s")
-            ax.text(cap * .03, i, status, va="center", color="#854600",
-                    bbox=dict(boxstyle="round,pad=.4", fc="#fff2d9", ec="none"))
         if pt:
             text = text.replace("Unmeasured", "Sem medição").replace("complete", "concluídos").replace(".", ",")
         ax.text(cap*1.04, i, text, va="center", weight="bold", color="#163349")
     if hours == 720:
         ax.set_xlabel("MetOcean inclui pausas térmicas" if pt else "MetOcean includes cooling pauses")
-    labels = {DEVICE: DEVICE, HYBRID: HYBRID}
-    ax.set_yticks(range(len(data)), [labels.get(name, name) for name in data])
+    ax.set_yticks(range(len(data)), list(data))
     ax.invert_yaxis()
     ax.set_xlim(0, cap*1.4)
     ax.set_axisbelow(True)

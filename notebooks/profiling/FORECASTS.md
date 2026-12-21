@@ -10,7 +10,7 @@ The 24 h and 7 d grid is 241 × 41 at 0.25° with steady 10 m/s wind.
 |---|---|
 | Kokkos OpenMP | 32 host threads on the WW3 fork at `cd057c92` |
 | Kokkos Hybrid | Fortran host driver, 32 host vCPUs and resident spectrum on one RTX 4090 |
-| 100% GPU | [12 h full case](../../docs/WW3_FULL_MODEL_TIMING_202612.md) measured at 1.94 s. The separate [GFS runs](gfs-timing.tsv) cover 12, 24 and 168 hours on a 120 × 80 grid. The [native launch experiment](../../CUDA.md#native-forecast-replay) still calls Fortran and moves other arrays. |
+| 100% GPU | Separate 120 × 80 GFS grid on one RTX 4090. Median of three runs per horizon. [24 h, NOAA physics](gfs-timing.tsv) at `2dab5702` took 2.95 s. [168 h, MetOcean physics](metocean714.tsv) at `445bb840` took 16.77 s. Both revisions are untagged. |
 | MetOcean 7.14 | [OpenMP fix and timings](metocean-openmp.md) at `7b9081da` |
 | NOAA | 32 OpenMP threads at `c0eacbc48ec9076bd5353be0520eacc580712446`, the default `develop` head checked 2026-12-17 |
 

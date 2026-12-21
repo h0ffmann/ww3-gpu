@@ -170,6 +170,12 @@ independente geraram grades brutas idênticas. Na previsão de 12 h, 14 das
 a previsão. Esses casos usam outra grade. As novas
 medições de sete dias da NOAA e do Kokkos em CPU incluem pausas térmicas.
 
+(v) O painel **100% GPU** mostra medições separadas na RTX 4090 com a
+grade de 120 × 80 e ventos do GFS. As medianas de três execuções foram
+[2,95 s para 24 h](notebooks/profiling/gfs-timing.tsv) com a física da NOAA e
+[16,77 s para sete dias](notebooks/profiling/metocean714.tsv) com a física da
+MetOcean 7.14. Nenhum desses tempos corresponde ao teste de 30 dias.
+
 [![Medianas em 24 h](docs/media/forecast-24h-pt.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
 [![Medianas em sete dias](docs/media/forecast-168h-pt.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 

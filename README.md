@@ -166,6 +166,11 @@ took **5.560 s for 24 h** and **25.085 s for seven days**. Fortran still
 controls the forecast. These longer cases use a different grid. New seven-day
 NOAA and Kokkos CPU measurements include cooling pauses.
 
+(v) The **100% GPU** panel shows separate RTX 4090 measurements on the
+120 × 80 GFS grid. The three-run medians were [2.95 s for 24 h](notebooks/profiling/gfs-timing.tsv)
+with NOAA physics and [16.77 s for seven days](notebooks/profiling/metocean714.tsv)
+with MetOcean 7.14 physics. Neither measures the 30-day hindcast.
+
 [![24-hour medians](docs/media/forecast-24h.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
 [![Seven-day medians](docs/media/forecast-168h.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 
