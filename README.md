@@ -168,14 +168,14 @@ Each runtime ran three times per horizon. All native grids matched MetOcean
 byte for byte. [24 h outputs](docs/data/metocean714-24h.tar.xz) ·
 [Seven-day outputs](docs/data/metocean714-gfs.tar.xz).
 
-[![24-hour medians](docs/media/forecast-24h.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
-[![Seven-day medians](docs/media/forecast-168h.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
+[![24-hour medians](docs/media/gfs-metocean714-24h.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
+[![Seven-day medians](docs/media/gfs-metocean714-168h.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 
 The [30-day workload](notebooks/30d-hindcast.ipynb) uses a different grid
 and 100 historical NOAA wind windows. Each window covers different dates.
 This tests runtime, not forecast skill.
 
-[![30-day historical windows](docs/media/forecast-720h.png)](notebooks/hindcast/README.md)
+[![30-day historical windows](docs/media/atlantic-hindcast-720h.png)](notebooks/hindcast/README.md)
 
 [Commands and measurements](notebooks/profiling/FORECASTS.md) ·
 [Earlier experiment](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pending ⚠.
