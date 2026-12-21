@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft |
+| **Status** | Accepted |
 | **Author** | Matheus Hoffmann |
 | **Created** | 2026-12-21 |
 | **Deliverable** | D1,D6 |
@@ -23,7 +23,7 @@
 | **Tasks** | none needed: §7 orders the implementation and verification |
 | **Tests** | existing WW3 strict comparisons and device-math diagnostics in the validation phase |
 | **Spec-kit** | none |
-| **Issues** | not filed: Draft |
+| **Issues** | Not filed. Implementation approved by Matheus Hoffmann on 2026-12-21. |
 
 ## 1. Summary
 
