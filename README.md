@@ -123,6 +123,9 @@ run, not how busy the GPU is.
 MetOcean wave height at both forecast lengths. The dedicated OpenMP, Hybrid and CUDA
 builds write MetOcean grids directly. Every native grid matched byte for
 byte before the common NetCDF writer ran.
+(v) MetOcean, Kokkos OpenMP and Kokkos Hybrid each read all four solvers'
+native significant wave height grids with their own model definitions.
+[Repeat the cross-read check](docs/WW3_FULL_MODEL_TIMING_202612.md#native-grid-interchange).
 [Download the runs](docs/data/metocean714-gfs.tar.xz). Regtest pending ⚠.
 
 [![MetOcean GFS timings and bit comparisons](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)

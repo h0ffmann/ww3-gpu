@@ -125,6 +125,9 @@ onde os cálculos são feitos e não o nível de utilização da GPU.
 de onda da MetOcean nos dois horizontes. As compilações específicas de
 OpenMP, Hybrid e CUDA gravam a grade da MetOcean diretamente. Todos os arquivos
 de grade coincidiram byte a byte antes da geração do NetCDF.
+(v) MetOcean, Kokkos OpenMP e Kokkos Hybrid leram as grades de altura
+significativa dos quatro modelos com as respectivas definições de grade.
+[Repita a leitura cruzada](docs/WW3_FULL_MODEL_TIMING_202612.md#native-grid-interchange).
 [Baixe as execuções](docs/data/metocean714-gfs.tar.xz). Teste de regressão pendente ⚠.
 
 [![Tempos e comparação bit a bit com a MetOcean](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)

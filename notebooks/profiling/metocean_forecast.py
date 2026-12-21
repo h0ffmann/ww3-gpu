@@ -5,6 +5,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 
 from gfs_replay import BINS, BUILD, OUTPUTS, PARTS
 from metocean_export import INPUTS
@@ -53,7 +54,49 @@ def forecast(root: Path, runtime: str, run: int) -> float:
     return float((dest / "wall_s").read_text())
 
 
+def cross_read(root: Path) -> None:
+    """Exercise each native reader on the original files, with its own model definition."""
+    from netCDF4 import Dataset
+
+    grid, nc = OUTPUTS
+    reference = root / "mos"
+    sources = [reference] + [root / "metocean714" / runtime / str(run)
+                             for runtime in ("omp", "hybrid", "cuda") for run in range(1, 4)]
+    readers = {"mos": BINS["mos"], "omp": BUILD / "metocean-openmp/bin",
+               "hybrid": BUILD / "metocean-cuda/bin"}
+    with Dataset(reference / nc) as expected:
+        expected.set_auto_maskandscale(False)
+        for reader, binary in readers.items():
+            baseline = None
+            for source in sources:
+                if (source / grid).read_bytes() != (reference / grid).read_bytes():
+                    raise ValueError(f"Native file differs in {source}")
+                with tempfile.TemporaryDirectory() as tmp:
+                    dest = Path(tmp)
+                    for name in ("mod_def.ww3", "ww3_ounf.nml"):
+                        shutil.copyfile(root / reader / name, dest / name)
+                    (dest / grid).symlink_to(source / grid)
+                    subprocess.run([binary / "ww3_ounf"], cwd=dest, check=True,
+                                   stdout=subprocess.DEVNULL)
+                    data = (dest / nc).read_bytes()
+                    if baseline is None:
+                        baseline = (reference / nc).read_bytes() if reader == "mos" else data
+                    if data != baseline:
+                        raise ValueError(f"{reader} export differs for {source}")
+                    with Dataset(dest / nc) as actual:
+                        actual.set_auto_maskandscale(False)
+                        for name, var in expected.variables.items():
+                            other = actual.variables[name]
+                            if (var.dimensions != other.dimensions or var.dtype != other.dtype
+                                    or var.shape != other.shape or var[:].tobytes() != other[:].tobytes()):
+                                raise ValueError(f"{reader} differs on {source} variable {name}")
+            print(root, reader, len(sources), "native grids and all reference variables matched")
+
+
 if __name__ == "__main__":
+    if sys.argv[2:] == ["--cross-read"]:
+        cross_read(Path(sys.argv[1]).resolve())
+        sys.exit(0)
     for key in sys.argv[2:] or ["cuda", "hybrid", "omp"]:
         if key not in ("cuda", "hybrid", "omp"):
             sys.exit("Expected cuda, hybrid or omp")

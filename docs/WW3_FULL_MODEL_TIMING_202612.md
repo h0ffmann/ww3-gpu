@@ -49,11 +49,30 @@ for backend in openmp cuda; do
     -DSWITCH="$PWD/build/ww3-gpu-$backend/switch" \
     -DCMAKE_BUILD_TYPE=Release -DWW_KOKKOS=ON \
     -DCMAKE_PREFIX_PATH="$PWD/kokkos/build/$backend-release/install" "${opts[@]}"
-  cmake --build "build/metocean-$backend" -j 7 --target ww3_shel
+  cmake --build "build/metocean-$backend" -j 7 --target ww3_shel ww3_ounf
 done
 export CUDA_VISIBLE_DEVICES=0
 python3 notebooks/profiling/metocean_forecast.py build/gfs-12
 python3 notebooks/profiling/metocean_forecast.py build/gfs-week
+```
+
+### Native grid interchange
+
+(v) Each of the three readers opened the MetOcean grid and all nine
+accelerated grids at each horizon. All 60 reads preserved every reference
+variable bit for bit with automatic scaling and masking disabled. For a
+given reader, switching solvers produced identical NetCDF files. The
+Kokkos readers add a `crs` variable and record the KOKKOS switch. Use the
+MetOcean reader for an identical NetCDF file across builds.
+
+Keep each reader's own `mod_def.ww3` and `ww3_ounf.nml`. Exchange only
+`out_grd.ww3`. The [reader shim](../kokkos/metocean/hs_input.F90) accepts
+a single grid with significant wave height alone. Run after the forecasts.
+
+```bash
+for case_dir in build/gfs-12 build/gfs-week; do
+  uv run --with netcdf4 python notebooks/profiling/metocean_forecast.py "$case_dir" --cross-read
+done
 ```
 
 For an offline check, run the following commands from the repository root.
