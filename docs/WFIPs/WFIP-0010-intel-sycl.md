@@ -180,11 +180,20 @@ unset both Intel driver emulation options.
 
 (v) With Level Zero optimization disabled, the resident preset on the
 UHD 770 passed initialization and wrote fields through forecast hour 2.
-With the default source team size of 64 the run stopped making progress.
+With the default source batch cap, that run stopped producing fields.
 The Fortran control from the same executable completed all 12 hours.
 WW3 `test.comp` flagged the partial `out_grd.ww3` and `cmp` found its
 first differing byte at 115386. See the
 [research log](../log/2026-12-21-resident-sycl-softfloat.md) for commands.
+
+(v) With `WW_KOKKOS_SRCE_BATCH_MIB=16` and the same arithmetic, the
+UHD 770 completed all 12 forecast hours and wrote 13 output times.
+The counters reported 25 source calls, 750 GPU launches, one initial
+full-spectrum upload and zero full-spectrum readbacks. Both the
+runner's byte comparison and WW3 `test.comp` flagged `out_grd.ww3`
+and `ww3.field.nc`. The maximum absolute difference in significant
+wave height was 4.768 × 10⁻⁷ m. The tolerance diagnostic passed and
+the bit-for-bit verdict failed.
 
 ## 9. Alternatives considered
 
@@ -211,5 +220,5 @@ were checked against upstream documentation on 2026-12-21.
 
 ### Not checked
 
-Forecast parity, resident-spectrum transfers and wall time have yet to be
-verified on an Intel GPU ⚠.
+Bit-for-bit parity has yet to pass on an Intel GPU. Benchmark timing
+and coverage of the other SYCL switches remain pending ⚠.

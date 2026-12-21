@@ -492,10 +492,12 @@ export WW3GPU_KOKKOS_PREFIX="$softfloat_build/install"
 env -u IGC_EnableDPEmulation -u OverrideDefaultFP64Settings \
   ONEAPI_DEVICE_SELECTOR=level_zero:gpu WW_KOKKOS_VA_COUNT=1 \
   SYCL_PROGRAM_APPEND_COMPILE_OPTIONS=-cl-opt-disable \
+  WW_KOKKOS_SRCE_BATCH_MIB=16 OMP_NUM_THREADS=16 \
   just run --ww3-gpu full --sycl --kokkos resident
 ```
 
-The compile option disables Level Zero optimization for this diagnostic.
+The run disables Level Zero optimization and limits the source batches
+to 16 MiB.
 SoftFloat supplies binary64 arithmetic for ice attenuation, reflection
 and DB1 depth-induced breaking. The software path preserves the
 existing operation and conversion order. It stops if DB1 reaches a

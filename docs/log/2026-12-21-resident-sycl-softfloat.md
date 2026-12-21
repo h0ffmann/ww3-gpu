@@ -13,7 +13,8 @@ without Intel's FP64 emulation and reproduce the Fortran fields?
 Built the opt-in SoftFloat 3e path with DPC++ 7.2.1, Kokkos 5.2.2 and
 Intel Compute Runtime 26.05.37020.3. Used the
 [documented build and run commands](../../kokkos/README.md#software-fp64-experiment)
-with `WW3GPU_RUNS` set to a fresh directory and `OMP_NUM_THREADS=16`.
+with `WW3GPU_RUNS` set to a fresh directory. The first runs omitted the
+`WW_KOKKOS_SRCE_BATCH_MIB` override.
 The runner used the same WW3 executable for both runs and enabled
 the strict guard and resident spectrum poisoning in the Kokkos run.
 
@@ -46,7 +47,18 @@ preset and Fortran control, the GPU run stopped at the first source
 kernel synchronization before it wrote a field. The diagnostic dispatch
 is outside the PR.
 
+(v) With `WW_KOKKOS_SRCE_BATCH_MIB=16`, the same executable completed
+the full case on the UHD 770 and in Fortran. The resident run recorded
+13 output times and 25 source calls across 750 launches. The spectrum
+counters showed one upload, at binding, and zero full-spectrum reads
+back to the host. The runner exited 1 after comparing the complete
+model files. WW3 `test.comp` flagged `out_grd.ww3` and `ww3.field.nc`.
+The first differing byte of the native grid remained 115386 and
+`nccmp-tol` reported a maximum significant wave height difference of
+4.768 × 10⁻⁷ m.
+
 ## What it changes
 
 Software binary64 removes the native-FP64 requirement for the
-experimental source step. Bit-for-bit forecast parity remains unverified ⚠.
+experimental source step. Small source batches completed the forecast.
+The strict byte comparison still fails.
