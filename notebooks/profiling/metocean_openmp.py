@@ -6,11 +6,12 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import time
 
 
-def run(binary: Path, folder: Path, sensor: Path) -> tuple[float, int, float]:
+def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = None) -> tuple[float, int, float]:
     env = dict(os.environ, OMP_NUM_THREADS="32", OMP_DYNAMIC="FALSE", OMP_PROC_BIND="false",
                OMP_WAIT_POLICY="PASSIVE", OMP_DISPLAY_ENV="TRUE")
     threads = 0
@@ -25,6 +26,19 @@ def run(binary: Path, folder: Path, sensor: Path) -> tuple[float, int, float]:
                     if not 0 < temp < 90:
                         raise RuntimeError(f"Package sensor stop at {temp} C")
                     peak = max(peak, temp)
+                    if pauses is not None:
+                        started = time.perf_counter()
+                        proc.send_signal(signal.SIGSTOP)
+                        try:
+                            time.sleep(0.04)
+                            while temp > 75:
+                                time.sleep(0.2)
+                                temp = int(sensor.read_text()) / 1000
+                                if not 0 < temp < 90 or time.perf_counter() - started > 60:
+                                    raise RuntimeError(f"Cooling failed at {temp} C")
+                        finally:
+                            proc.send_signal(signal.SIGCONT)
+                        pauses.append(time.perf_counter() - started)
                     try:
                         status = Path(f"/proc/{proc.pid}/status").read_text()
                     except FileNotFoundError:
@@ -36,7 +50,7 @@ def run(binary: Path, folder: Path, sensor: Path) -> tuple[float, int, float]:
                     if match:
                         rss = max(rss, int(match[1]))
                     try:
-                        proc.wait(timeout=0.4)
+                        proc.wait(timeout=0.1 if pauses is not None else 0.4)
                     except subprocess.TimeoutExpired:
                         pass
             finally:

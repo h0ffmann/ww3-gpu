@@ -99,62 +99,26 @@ foi conferida.
 
 ## tempos do modelo completo em CPU e GPU
 
-(v) Em um Intel Core i9-14900 e uma NVIDIA RTX 4090, o caso `full` levou **2,29 s com
-CUDA** e **13,89 s com Kokkos OpenMP**, ante **27,75 s com o Fortran do NOAA WW3
-7.14**. Isso equivale a **12,12×** e **2,00×** em relação à versão da NOAA com OpenMP.
-CUDA também foi **6,07×** mais rápido que Kokkos OpenMP. A versão de referência, o WW3 7.14.mos da
-MetOcean levou **58,32 s** com 24 processos MPI, o equivalente a **25,47×** o tempo com CUDA.
+(v) No i9-14900 com 32 CPUs lógicas e uma RTX 4090, o Kokkos híbrido levou
+**5,560 s para 24 h** e **25,085 s para 7 dias**. O Fortran ainda controla
+a previsão. Não há medição de uma previsão integralmente na GPU. As novas
+medições de sete dias da NOAA e do Kokkos em CPU incluem pausas térmicas.
 
-[![Medianas dos tempos do NOAA e MetOcean WW3 7.14 e das versões Kokkos em CPU e GPU](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
+[![Medianas em 24 h](docs/media/forecast-24h-pt.png)](notebooks/executed/local-24h-32vcpu/24h-32vcpu-live.ipynb)
+[![Medianas em sete dias](docs/media/forecast-168h-pt.png)](notebooks/executed/local-seven-day/7d-workstation-live-run.ipynb)
 
-Cada barra mostra a mediana do tempo de execução do `ww3_shel` em três execuções. Barras
-menores indicam execuções mais rápidas. A bateria estrita de testes de regressão está
-pendente na revisão usada para medir os tempos ⚠. [Comandos, revisões e comparações das saídas](docs/WW3_FULL_MODEL_TIMING_202612.md) (em inglês).
+O [teste de 30 dias](notebooks/30d-hindcast.ipynb) usa outra grade e 100
+janelas históricas de vento da NOAA. Cada janela representa um período
+diferente. O teste mede o tempo de execução. Não avalia a qualidade da previsão.
 
-[Divisão do trabalho entre CPU e GPU](docs/WW3_FULL_MODEL_TIMING_202612.md#what-runs-on-each-device) · [Cálculo do ganho de velocidade](docs/WW3_FULL_MODEL_TIMING_202612.md#where-the-25-comes-from)
+[![Janelas históricas de 30 dias](docs/media/forecast-720h-pt.png)](notebooks/hindcast/README.md)
 
-### tempos de seis horas em grade de 0,25°
+[Comandos e medições](notebooks/profiling/FORECASTS.md) ·
+[Experimento anterior](docs/WW3_FULL_MODEL_TIMING_202612.md). Regtest pendente ⚠.
 
-[![Gráfico de barras dos tempos de Fortran NOAA, Fortran MetOcean, Kokkos OpenMP e CUDA residente](docs/media/quarter-degree-runtime-pt.png)](docs/log/2026-12-06-quarter-degree-runtime-comparison.md)
-
-[Versão interativa no Archify](https://h0ffmann.github.io/ww3-gpu/figures/ww3-quarter-degree-runtimes-pt/)
-
-<details open>
-<summary>Como ler esta figura</summary>
-
-**Em uma frase.** (v) O CUDA residente levou **0,51 s**. O Kokkos OpenMP
-residente levou **8,06 vezes** esse tempo, e o Fortran MetOcean, **20,73 vezes**.
-
-**Como ler.** Cada barra mostra a mediana de três tempos do `ww3_shel`.
-A razão divide o tempo de cada versão pelo tempo com CUDA. As quatro versões
-rodaram o mesmo caso de seis horas em grade de 0,25°, numa estação
-compartilhada com i9-14900 e RTX 4090.
-
-**Evidência.** As saídas do Kokkos coincidiram com as do caminho Fortran do
-mesmo executável (v). A matriz estrita de regressão segue pendente na revisão
-medida ⚠. [Comando, revisões e tempos](docs/log/2026-12-06-quarter-degree-runtime-comparison.md).
-
-</details>
-
-### ensemble maior em grade de 0,25°
-
-(v) No primeiro membro de 24 horas, o CUDA residente levou **6,020 s** e o NOAA com 32 threads OpenMP levou **75,020 s**, uma aceleração de **12,46×**. [Hardware, entradas, tempos e comparação das saídas](docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md) (em inglês).
-
-(v) **Somente o kernel CUDA puro.** Na RTX 4090, o cálculo de contorno levou 1,070 µs na versão gerada do Fortran e 1,152 µs na do Kokkos. Ambas produziram indicadores idênticos, todos iguais a zero. Nenhuma executa uma previsão. [Medianas de três execuções, dados e limites](CUDA.md#rtx-4090-boundary-timings) (em inglês).
-
-O caso maior usa cinco membros independentes de 24 horas em uma
-grade de 241 × 41 pontos a 0,25°. Cada membro usa os recursos de CPU
-disponíveis. O Fortran NOAA usa threads OpenMP, e o MetOcean 7.14 usa
-processos MPI. A comparação também executa Kokkos residente com OpenMP e CUDA.
-O pré-processamento da grade passou (v). Medição completa pendente ⚠.
-
-```bash
-just benchmark-quarter-degree-heavy
-```
-
-Use `just bqdh7` para simular sete dias por membro.
-
-[Configuração do paralelismo e método de medição](docs/RUN_COMMAND_202611.md#run-a-larger-grid-with-ensemble-members) (em inglês).
+**Aluguel por 31 dias, 24 h por dia** · R$ 3.797,23 a R$ 6.200,87 para a
+mesma reserva de GPU e 32 CPUs lógicas, com tarifas ilustrativas. O custo
+por execução na GPU integral ainda não foi medido.
 
 ## Quanto custa acrescentar uma RTX 4090?
 
