@@ -18,6 +18,13 @@
 
 </div>
 
+> [!WARNING]
+> **MetOcean WW3 7.14 and NOAA WW3 `main` are incompatible for bitwise validation.**
+> Use MetOcean 7.14 as the physics reference. (v) With identical GFS winds,
+> NOAA `main` (`7823bd24`) and MetOcean OpenMP (`7b9081da`, based on
+> `7.14.mos-92e2cf6`) differed in 1,679 of 119,652 wave heights over 12 hours.
+> Their native grid formats also differ. [Check the outputs and source revisions](docs/WW3_FULL_MODEL_TIMING_202612.md#noaa-main-versus-metocean-714).
+
 **Can we get tomorrow’s wave forecast sooner and still get the same answer?**
 
 Imagine a boat leaving at sunrise. The wind changed overnight.

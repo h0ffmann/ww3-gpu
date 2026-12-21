@@ -73,6 +73,7 @@ def main():
              subtitle=hardware + "  ·  120 × 80 grid at 0.25°  ·  15 Jan 2025",
              xlabel="Median solver wall time (s), three runs per build",
              footer="Diagnostic timings  ·  MetOcean output mismatch  ·  Regtest pending ⚠",
+             credit="MetOcean 7b9081da (7.14.mos-92e2cf6 base)  ·  NOAA 03adda91  ·  WW3 cd057c92  ·  GPU 2dab5702",
              output="gfs-model-timing.png", colors=["#8FA3AD"] * 3 + ["#FFB547", "#44D4B0"],
              annotations=[f"{value:.2f} s" for value in medians])
         return
