@@ -109,6 +109,49 @@ It may give little speedup even with exact output. Intel GPU speed and
 parity remain unmeasured ⚠. MPI and the standalone solver need their
 own design and evidence.
 
+### UHD Graphics 770 forecast validation, 2026-12-21
+
+(v) With DPC++ 7.2.1, Kokkos 5.2.2 and Intel Compute Runtime
+26.05.37020.3, the resident run stopped at initialization because
+`W3SRCE` requires FP64. No resident kernel executed. The earlier
+emulation diagnostic raised a Level Zero device-loss error. Intel's
+[compute runtime documentation](https://github.com/intel/compute-runtime/blob/master/opencl/doc/FAQ.md#known-issues-and-limitations-2)
+describes FP64 emulation as having limited conformance (v, read 2026-12-21).
+
+(v) With only W3SNL1 on the Intel device, the native grid began to
+differ from the same executable's Fortran run. A diagnostic build used
+correctly rounded device division and square root and computed the
+DIA coefficient with host libm. That build diverged at the same byte.
+The two DIA runs were stopped after the mismatch. The diagnostic
+changes are outside the branch.
+
+To reproduce the resident check and the DIA comparison from the
+documented [SYCL environment](../../kokkos/README.md#experimental-intel-sycl-build),
+use separate result directories and leave the strict checks enabled:
+
+```bash
+WW3GPU_RUNS=$(mktemp -d) OMP_NUM_THREADS=16 WW_KOKKOS_VA_COUNT=1 \
+  just run --ww3-gpu full --sycl --kokkos resident
+WW3GPU_RUNS=$(mktemp -d) OMP_NUM_THREADS=2 WW_KOKKOS_VA_COUNT=1 \
+  just run --ww3-gpu full --sycl
+```
+
+(v) At PR commit `1b7b7d2`, the OUTG-only run completed the 12-hour
+forecast and logged 13 Kokkos output calls. WW3 `test.comp` reported
+differences in both `out_grd.ww3` and `ww3.field.nc` against the
+same-executable Fortran control. The strict verdict failed even though
+the tolerance diagnostic passed. Reproduce and inspect the byte verdict:
+
+```bash
+run_dir=$(mktemp -d)
+compare="$PWD/WW3-kokkos/regtests/bin/test.comp"
+WW3GPU_RUNS="$run_dir" OMP_NUM_THREADS=16 WW_KOKKOS_VA_COUNT=1 \
+  just run --ww3-gpu full --sycl --kokkos OUTG
+(cd "$run_dir" && bash "$compare" ww3-gpu-full-sycl fortran kokkos)
+```
+
+No tested configuration passed bit-for-bit forecast validation on this GPU.
+
 ## 9. Alternatives considered
 
 - Use OpenMP on the current host for a supported CPU forecast today.
