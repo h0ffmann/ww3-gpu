@@ -91,6 +91,35 @@ python3 notebooks/profiling/gfs_replay.py build/gfs-12
 python3 notebooks/profiling/gfs_parity.py build/gfs-12
 ```
 
+### Direct MetOcean grid output from CUDA
+
+(v) On the RTX 4090, the following checks passed for the 12 h and 168 h
+replays. Set `case_dir` to the staged replay directory for each run.
+The optional flag writes 25 slots per group directly. It leaves the
+source terms and unrounded wave heights unchanged. The default output
+still uses 20 slots. The comparisons below check the writer against
+the same CUDA forecast. The separate comparison with MetOcean Fortran
+still fails on wave heights.
+
+```bash
+case_dir="$PWD/build/gfs-12"
+exe="$PWD/build/wfip-0009-pinned/ww3_cuda"
+writer="$PWD/build/mos-omp/build/bin/ww3_ounf"
+(
+  set -e
+  cd "$(mktemp -d)"
+  "$exe" --forecast "$case_dir/noaa" --metocean-output
+  cmp out_grd.ww3 "$case_dir/exports/cuda/out_grd.ww3"
+  cp "$case_dir/mos/"{mod_def.ww3,ww3_ounf.nml} .
+  OMP_NUM_THREADS=32 "$writer"
+  cmp ww3.field.nc "$case_dir/exports/cuda/ww3.field.nc"
+  mkdir default
+  cd default
+  "$exe" --forecast "$case_dir/noaa"
+  cmp out_grd.ww3 "$case_dir/cuda/out_grd.ww3"
+)
+```
+
 ### Seven-day GFS check
 
 (v) The [seven-day results](../notebooks/profiling/gfs-week-parity.tsv)

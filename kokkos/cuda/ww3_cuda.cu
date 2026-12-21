@@ -65,6 +65,8 @@ struct Grid {
   ww::prop::Params spatial{};
   float sx{}, sy{};
   std::unique_ptr<full_case::SourceGrid> sources;
+  // W3ODATMD NGRPP (cd057c92:331, MetOcean 7b9081da:324). Output only.
+  std::uint32_t output_slots = 20;
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -250,13 +252,13 @@ void write_words(std::ostream& output, const std::vector<std::uint32_t>& words) 
 
 void write_grid_header(std::ostream& output, const Grid& grid) {
   constexpr std::string_view id = "WAVEWATCH III GRID OUTPUT FILE2019-10-04";
-  constexpr std::uint32_t groups = 10, fields_per_group = 20;
+  constexpr std::uint32_t groups = 10;
   constexpr std::uint32_t undefined_bits = 0xc479f99a;  // -999.9f
   constexpr std::uint32_t swell_partitions = 5;
   constexpr auto size = static_cast<std::uint32_t>(id.size() + 30 + 7 * 4);
   write_word(output, size);
   output << id << grid.name;
-  for (const auto word : {groups, fields_per_group, grid.nsea, grid.nx, grid.ny,
+  for (const auto word : {groups, grid.output_slots, grid.nsea, grid.nx, grid.ny,
                           undefined_bits, swell_partitions}) {
     write_word(output, word);
   }
@@ -266,7 +268,7 @@ void write_grid_header(std::ostream& output, const Grid& grid) {
 void write_hs_frame(std::ostream& output, const Grid& grid, std::uint32_t day,
                     std::uint32_t hhmmss, const std::vector<std::uint32_t>& hs_bits) {
   if (hs_bits.size() != grid.nsea) throw std::runtime_error("unexpected HS field size");
-  std::vector<std::uint32_t> timestamp_and_flags(2 + 10 * 20);
+  std::vector<std::uint32_t> timestamp_and_flags(2 + 10 * grid.output_slots);
   timestamp_and_flags[0] = day;
   timestamp_and_flags[1] = hhmmss;
   timestamp_and_flags[3] = 1;
@@ -774,17 +776,20 @@ class Spectrum {
 int main(int argc, char** argv) {
   try {
     if (argc < 3 || argc > 4) {
-      std::cerr << "usage: ww3_cuda --inspect-grid|--inspect-clock|--forecast|--initialize-only CASE_DIR [INITIAL_GRID]\n";
+      std::cerr << "usage: ww3_cuda --inspect-grid|--inspect-clock|--forecast|--initialize-only CASE_DIR [INITIAL_GRID | --metocean-output]\n";
       return 64;
     }
     const std::string_view mode(argv[1]);
+    const bool metocean_output = mode == "--forecast" && argc == 4 &&
+                                 std::string_view(argv[3]) == "--metocean-output";
     if ((mode != "--forecast" && mode != "--inspect-grid" && mode != "--inspect-clock" && mode != "--initialize-only") ||
-        (argc == 4 && mode != "--initialize-only")) {
+        (argc == 4 && !metocean_output && mode != "--initialize-only")) {
       std::cerr << "ww3_cuda: invalid command or output path\n";
       return 64;
     }
     const std::filesystem::path dir(argv[2]);
-    const Grid grid = read_grid(dir / "mod_def.ww3");
+    Grid grid = read_grid(dir / "mod_def.ww3");
+    if (metocean_output) grid.output_slots = 25;
     std::cout << grid.nx << " x " << grid.ny << ", " << grid.nsea << " sea points, "
               << grid.nth << " directions, " << grid.nk << " frequencies\n";
     if (mode != "--inspect-grid") {
