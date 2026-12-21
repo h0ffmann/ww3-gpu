@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #include <cuda_runtime.h>
 #include "dispersion.cuh"
+#include "../src/fortran_iface/ww_kokkos_c.hpp"
+#include <sstream>
 
 #include <array>
 #include <cstdint>
@@ -220,9 +222,71 @@ __global__ void check_calm_columns(const float* spectrum, unsigned int nspec,
   column_bits[point] = bits;
 }
 
+struct Wind {
+  float speed, direction, temperature;
+};
+
+// Accept only the timed bench_small layout, including the runner's hourly HS edit.
+Wind read_wind(const std::filesystem::path& path) {
+  std::ifstream input(path);
+  if (!input) throw std::runtime_error("cannot open " + path.string());
+  auto expect = [&](const char* expected) {
+    std::string token;
+    if (!(input >> token) || token != expected)
+      throw std::runtime_error(std::string("expected full-case namelist token ") + expected);
+  };
+  std::istringstream layout(
+      "&DOMAIN_NML DOMAIN%START = '20200101 000000' DOMAIN%STOP = '20200101 120000' / "
+      "&INPUT_NML INPUT%FORCING%WINDS = 'H' / &OUTPUT_TYPE_NML TYPE%FIELD%LIST = 'HS' / "
+      "&OUTPUT_DATE_NML DATE%FIELD = '20200101 000000' '3600' '20200101 120000' / "
+      "&HOMOG_COUNT_NML HOMOG_COUNT%N_WND = 1 / &HOMOG_INPUT_NML "
+      "HOMOG_INPUT(1)%NAME = 'WND' HOMOG_INPUT(1)%DATE = '20200101 000000'");
+  for (std::string token; layout >> token;) expect(token.c_str());
+  auto value = [&](const char* name) {
+    expect(name);
+    expect("=");
+    float number;
+    if (!(input >> number) || !std::isfinite(number))
+      throw std::runtime_error("invalid homogeneous wind value");
+    return number;
+  };
+  const Wind wind{value("HOMOG_INPUT(1)%VALUE1"), value("HOMOG_INPUT(1)%VALUE2"),
+                  value("HOMOG_INPUT(1)%VALUE3")};
+  expect("/");
+  input >> std::ws;
+  if (!input.eof() || wind.speed != 12.f || wind.direction != 270.f || wind.temperature != 0.f)
+    throw std::runtime_error("expected the pinned full-case wind");
+  return wind;
+}
+
+// WW3 cd057c92, w3fldsmd.F90:2391–2400, w3updtmd.F90:649–671,767–768.
+// A single homogeneous record supplies both endpoints. No currents are active.
+__global__ void initialize_forcing(Wind wind, float depth, unsigned nsea, float* inputs) {
+  const unsigned point = blockIdx.x * blockDim.x + threadIdx.x;
+  if (point >= nsea) return;
+  const float angle = (270.f - wind.direction) * (0.7853981633974483f / 45.f);
+  float sine, cosine;
+  ww::libm::sincosf<true>(angle, &sine, &cosine);
+  const float x = wind.speed * cosine;
+  const float y = wind.speed * sine;
+  const float speed = sqrtf(x * x + y * y);
+  constexpr float two_pi = 2.f * 3.141592653589793f;
+  const float direction = speed > 1.e-7f ? fmodf(two_pi + ww::libm::atan2f(y, x), two_pi) : 0.f;
+  // W3KOKKOS_SRCE_BATCH, w3kokkosmd.F90:2410–2416. Ice is absent,
+  // air density uses constants.F90:64 and ASF is one under STAB0.
+  float* packet = inputs + point * WW_SRCE_NPIN;
+  packet[WW_SRCE_IN_D_INP] = depth;
+  packet[WW_SRCE_IN_U10ABS] = fmaxf(speed, 0.001f);
+  packet[WW_SRCE_IN_U10DIR] = direction;
+  packet[WW_SRCE_IN_AS] = wind.temperature;
+  packet[WW_SRCE_IN_ICE] = 0.f;
+  packet[WW_SRCE_IN_DAIR] = 1.225f;
+  packet[WW_SRCE_IN_COEF] = 1.f;
+}
+
 class Spectrum {
  public:
-  explicit Spectrum(const Grid& grid) {
+  Spectrum(const Grid& grid, Wind wind) {
     // W3WDATMD:491 includes the column at index zero. The LN1 calm start
     // without a restart file sets every bin to +0 (W3INITMD:1180–1182).
     const std::size_t bytes = std::size_t{grid.nth} * grid.nk * (grid.nsea + 1) * sizeof(float);
@@ -231,8 +295,11 @@ class Spectrum {
       check(cudaMemset(bins_, 0, bytes), "initialize calm spectrum");
       check(cudaMalloc(&dispersion_, sizeof(*dispersion_)), "allocate dispersion state");
       full_case::initialize_dispersion<<<1, 128>>>(grid.frequencies, grid.depth, dispersion_);
+      check(cudaMalloc(&inputs_, grid.nsea * WW_SRCE_NPIN * sizeof(float)), "allocate source inputs");
+      initialize_forcing<<<(grid.nsea + 127) / 128, 128>>>(wind, grid.depth, grid.nsea, inputs_);
       check(cudaDeviceSynchronize(), "complete calm initialization");
     } catch (...) {
+      cudaFree(inputs_);
       cudaFree(dispersion_);
       cudaFree(bins_);
       throw;
@@ -242,6 +309,7 @@ class Spectrum {
   Spectrum(const Spectrum&) = delete;
   Spectrum& operator=(const Spectrum&) = delete;
   ~Spectrum() {
+    cudaFree(inputs_);
     cudaFree(dispersion_);
     cudaFree(bins_);
   }
@@ -278,6 +346,7 @@ class Spectrum {
   }
 
  private:
+  float* inputs_ = nullptr;
   float* bins_ = nullptr;
   full_case::Dispersion* dispersion_ = nullptr;
 };
@@ -312,7 +381,7 @@ int main(int argc, char** argv) {
         print_schedule(grid);
         return 0;
       }
-      const Spectrum spectrum(grid);
+      const Spectrum spectrum(grid, read_wind(dir / "ww3_shel.nml"));
       if (argc == 4) spectrum.write_initial_grid(grid, argv[3]);
       std::cout << "Calm spectrum initialized on CUDA device 0\n";
     }
