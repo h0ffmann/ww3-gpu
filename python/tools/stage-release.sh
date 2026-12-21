@@ -9,7 +9,7 @@ tag=${2:-}
 version=""
 revision=HEAD
 if [[ -n "$tag" ]]; then
-  [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail "invalid release tag: $tag"
+  [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc[1-9][0-9]*)?$ ]] || fail "invalid release tag: $tag"
   revision="$(git rev-parse --verify "refs/tags/$tag^{commit}")" || fail "tag $tag does not exist"
   git merge-base --is-ancestor "$revision" refs/remotes/origin/main || fail "$tag is outside origin/main"
   if [[ ${GITHUB_EVENT_NAME:-} == create ]]; then
@@ -41,6 +41,6 @@ for name in ("Cargo.toml", "Cargo.lock"):
     path.write_text(updated)
 
 notes = root / "CHANGELOG.md"
-notes.write_text(re.sub(r"(?m)^## (?:Unreleased|\d+\.\d+\.\d+)$", f"## {version}", notes.read_text(), count=1))
+notes.write_text(re.sub(r"(?m)^## (?:Unreleased|\d+\.\d+\.\d+(?:-rc[1-9][0-9]*)?)$", f"## {version}", notes.read_text(), count=1))
 PY
 fi

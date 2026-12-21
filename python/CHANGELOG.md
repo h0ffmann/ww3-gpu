@@ -1,5 +1,10 @@
 # Python package release notes
 
+## 1.0.0-rc1
+
+- Select Kokkos OpenMP, Kokkos Hybrid or standalone CUDA for prebuilt runs.
+- Resolve the installed Python version `1.0.0rc1` to Git tag `v1.0.0-rc1`.
+
 ## 0.3.1
 
 - Add `WaveRunner` with typed forecast cases, model runtimes, Kokkos presets

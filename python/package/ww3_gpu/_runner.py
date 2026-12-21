@@ -118,9 +118,9 @@ class WaveRunner:
     def from_release(cls, directory: _Path, *, tag: str | None = None) -> WaveRunner:
         """Fetch a release tag. Default to the tag for the installed package version."""
         if tag is None:
-            tag = f"v{version('ww3-gpu')}"
-        if not re.fullmatch(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", tag):
-            raise ValueError("expected a release tag in vMAJOR.MINOR.PATCH format")
+            tag = "v" + version("ww3-gpu").replace("rc", "-rc")
+        if not re.fullmatch(r"v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-rc[1-9][0-9]*)?", tag):
+            raise ValueError("expected a release tag in vMAJOR.MINOR.PATCH format with optional -rcN")
         return cls._fetch(directory, f"refs/tags/{tag}")
 
     @classmethod
