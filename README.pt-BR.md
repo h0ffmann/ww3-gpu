@@ -114,6 +114,8 @@ aos da referência Fortran com OpenMP. A exportação NetCDF ficou fora da medi�
 
 [![Tempos do caso de 12 h](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
 
+[![Comparação bit a bit por modo de execução](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#output-checks)
+
 (v) No i9-14900 com 32 CPUs lógicas e uma RTX 4090, o Kokkos híbrido levou
 **5,560 s para 24 h** e **25,085 s para 7 dias**. O Fortran ainda controla
 a previsão. Esses casos usam outra grade. As novas

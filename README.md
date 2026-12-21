@@ -112,6 +112,8 @@ Timing includes raw grid output and excludes NetCDF export.
 
 [![12-hour full-case medians](docs/media/full-model-timing.png)](docs/WW3_FULL_MODEL_TIMING_202612.md)
 
+[![Output bit parity by runtime](docs/media/full-output-parity.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#output-checks)
+
 (v) On an i9-14900 with 32 logical CPUs and one RTX 4090, hybrid Kokkos
 took **5.560 s for 24 h** and **25.085 s for seven days**. Fortran still
 controls the forecast. These longer cases use a different grid. New seven-day

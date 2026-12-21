@@ -18,13 +18,19 @@ saved OpenMP Fortran reference (archive `7a993e3`, dirty, WW3 `5123f40d`).
 The standalone translation follows WW3 `cd057c92`. The raw grid contains
 13 hourly frames, including time zero. The separate `ww3_ounf` exports took
 0.09, 0.08 and 0.08 s. The [file hashes](../notebooks/profiling/full-parity.tsv)
-also show where cross-build parity failed or could not be checked.
+record each complete file and the packed significant wave height field separately.
 
 ![Output bit parity by runtime](media/full-output-parity.png)
 
 (v) The saved NOAA grid matched, but the NetCDF file first differed at byte 29.
-The Kokkos Hybrid diagnostic grid first differed at byte 269374. Its Fortran
-counterpart matched. The original timed hybrid and MetOcean files were unavailable.
+The 24-rank MetOcean MPI replay at `92e2cf66` first differed at byte 82
+in the grid and byte 29 in NetCDF. Both NOAA and MetOcean matched the
+stored wave height bits across all frames. The Kokkos Hybrid diagnostic
+grid first differed at byte 269374 and its stored wave heights also differed. Its Fortran
+counterpart matched. The separate archived Kokkos Hybrid run and its Fortran control both
+matched the reference byte for byte. Its log confirms a resident CUDA spectrum.
+The Hybrid and MetOcean comparisons use separate runs because the original
+timing files were unavailable. The checks do not replace any timing samples.
 The [timing table](../site/data/full-model-timing.tsv) preserves their original medians.
 
 ### Reproduce the standalone measurement
@@ -59,7 +65,6 @@ for i in 1 2 3; do
   bash WW3/regtests/bin/test.comp "$results" fortran "$i"
 done
 sort -n "$results"/[123]/wall_s | sed -n '2p'
-python3 notebooks/profiling/full_parity.py "$WW3GPU_RUNS" "$results"
 mkdir "$results/profile"
 (cd "$results/profile" && nsys profile --trace=cuda,osrt --sample=process-tree \
   -o forecast "$exe" --forecast "$ref" && nsys stats --report cuda_gpu_kern_sum forecast.nsys-rep)
@@ -110,6 +115,26 @@ The one-minute load averages at the start and end of the timed windows were 15.8
 shared workstation.
 
 ## Output checks
+
+(v) The report above compares all runtimes to the saved OpenMP Fortran files.
+The script checks the grid and forecast namelists, depth and mask before
+comparing output bytes. For `hs`, it reads every frame without scaling or
+masking and compares the stored bits, shape, type and packing information.
+A matching height field cannot override a file difference.
+
+Set `HYBRID` to the saved `ww3-gpu-full-cuda` directory containing the
+`fortran` and `kokkos` runs. Use the same inputs and results directory as
+above. Run the MPI command inside the pinned WW3 shell. The comparison
+prints all verdicts and exits with an error if any differ.
+
+```bash
+WW3GPU_RUNS="$results/replay" WW3GPU_SWITCH=switch_lab_mpi WW3GPU_MPI_RANKS=24 \
+  bash scripts/ww3-gpu.sh --ww3 full --cpu
+uv run --with netCDF4==1.7.6 --with numpy==2.5.5 python notebooks/profiling/full_parity.py \
+  "$WW3GPU_RUNS" "$results" "$HYBRID" > /tmp/full-parity.tsv
+```
+
+### Original timing series
 
 (v) For both Kokkos backends, all three copies of `out_grd.ww3` and `ww3.field.nc`
 matched the corresponding same-executable Fortran run with `cmp`. The first comparison

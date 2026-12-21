@@ -181,19 +181,22 @@ def output_parity() -> Figure:
     """Summarize complete-file comparisons. Never pool diagnostics with timed runs."""
     rows = records(HERE / "full-parity.tsv")
     names = list(dict.fromkeys(r["runtime"] for r in rows))
-    fig, ax = plt.subplots(figsize=(9, 4.5), layout="constrained")
+    required = {"100% GPU", "Kokkos OpenMP", "NOAA Fortran", "MetOcean MPI replay", "Kokkos Hybrid"}
+    if not required.issubset(names):
+        raise ValueError(f"Missing runtime checks: {required.difference(names)}")
+    fig, ax = plt.subplots(figsize=(11, 5.3), layout="constrained")
     ax.axis("off")
     fig.patch.set_facecolor("#05090E")
-    ax.set_xlim(0, 10)
+    ax.set_xlim(0, 12)
     ax.set_ylim(-1.2, len(names) + 1.7)
     ax.text(.2, len(names) + .96, "12 h full case  |  Output bit parity", color="white",
             weight="bold", fontsize=16)
-    ax.text(.2, len(names) + .25, "Reference: archived OpenMP Fortran   ·   Complete files, byte for byte",
+    ax.text(.2, len(names) + .25, "Reference: archived OpenMP Fortran   ·   Whole files and packed wave heights checked separately",
             color="#b4c4d1")
     colors = {"identical": "#44D4B0", "different": "#FFB547", "unavailable": "#b4c4d1"}
-    for j, file in enumerate(("out_grd.ww3", "ww3.field.nc")):
-        x = 4.65 + 2.75 * j
-        ax.text(x, len(names) - .55, file, color="white", weight="bold")
+    for j, file in enumerate(("out_grd.ww3", "ww3.field.nc", "hs")):
+        x = 3.8 + 2.76 * j
+        ax.text(x, len(names) - .55, "Wave height bits" if file == "hs" else file, color="white", weight="bold")
         for i, name in enumerate(names):
             y = len(names) - 1.35 - i * .89
             if j == 0:
@@ -212,7 +215,7 @@ def output_parity() -> Figure:
                 raise ValueError("Inconsistent output hashes")
             suffix = f" ({len(group)} runs)" if len(group) > 1 else ""
             ax.text(x, y, verdict.capitalize() + suffix, color=colors[verdict], weight="bold")
-    ax.text(.2, -.76, "Unavailable means no saved output. Diagnostic runs are separate from the timed series.",
+    ax.text(.2, -.76, "Replay and diagnostic checks are separate from the timing series. A field match does not imply a file match.",
             fontsize=9, color="#b4c4d1")
     return fig
 
