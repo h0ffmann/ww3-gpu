@@ -1048,6 +1048,7 @@ int ww_srce_init(int igrid, const float* rpar, int nrpar, const int* ipar, int n
       return WW_KOKKOS_ERR_UNSUPPORTED;
     }
     Params p = unpack(rpar, ipar);
+    p.metocean714 = env_is_one("WW_KOKKOS_METOCEAN_714");
     if (p.nk <= 0 || p.nth <= 0 || p.nspec != p.nk * p.nth) {
       set_error(WW_KOKKOS_ERR_BAD_SHAPE, "ww_srce_init: nspec != nk*nth");
       return WW_KOKKOS_ERR_BAD_SHAPE;

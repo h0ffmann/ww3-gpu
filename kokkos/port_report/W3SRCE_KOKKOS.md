@@ -12,6 +12,14 @@ The source-term integration of one sea point: the semi-implicit dynamic time ste
 limiter, the MLIM shallow-water cap, the high-frequency tail, and the flux diagnostics, with every
 source term it calls on the device.
 
+## MetOcean 7.14 GFS comparison
+
+(v) `WW_KOKKOS_METOCEAN_714=1` selects the initial friction velocity and
+both 0.001 m/s minima from `model/src/w3srcemd.F90:1071,1178,1891` at
+`7b9081da` in the scalar and team paths. The NOAA path remains the default.
+See the [GFS replay and scope](../../docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes).
+WW3 regtest pending ⚠.
+
 ## What was ported
 
 | | |
