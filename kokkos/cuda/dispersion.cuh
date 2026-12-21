@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 #pragma once
+#include "shape.cuh"
 #include "../tools/libm_bits/coremath_f.hpp"
 
 namespace full_case {
 // WW3 cd057c92, w3dispmd.F90:183-195, 290-334, 652-677.
 // The pinned full case has uniform depth, no water level changes and no currents.
 struct Frequencies {
-  float sigma[26], dden[24], fte;
+  float sigma[shape::freq], dden[shape::nk], fte, dsii[shape::nk], fttr, dth, xfr;
 };
 
 struct Dispersion {
-  float wn[26], cg[26];
+  float wn[shape::freq], cg[shape::freq], depth, dx, dy;
 };
 
-__global__ void initialize_dispersion(Frequencies frequencies, float depth, Dispersion* result) {
+__global__ void initialize_dispersion(Frequencies frequencies, const float* depths, Dispersion* result) {
   constexpr float gravity = 9.806f;
   const float spacing = sqrtf(gravity * 6.f) / 120.f;
   __shared__ float wave[122], speed[122];
@@ -39,7 +40,22 @@ __global__ void initialize_dispersion(Frequencies frequencies, float depth, Disp
     speed[i] = omega / k * 0.5f * (1.f + (2.f * k) / ww::libm::sinhf(2.f * k));
   }
   __syncthreads();
-  if (i >= 26) return;
+  if (i >= shape::freq) return;
+  const int point = blockIdx.x;
+  const float depth = depths[point];
+  result += point;
+  if (!i) {
+    // W3DZXY, MetOcean 7b9081da:3260-3345. Rectilinear, dry perimeter.
+    constexpr float pi = 3.141592653589793f;
+    constexpr float scale = 1.f / ((pi / 180.f) * (4.e7f * (1.f / (2.f*pi))));
+    const int x = point % (shape::nx-2), y = point / (shape::nx-2);
+    const int stride = shape::nx-2;
+    const int xm = x ? -1 : 0, xp = x < stride-1 ? 1 : 0;
+    const int ym = y ? -stride : 0, yp = y < shape::ny-3 ? stride : 0;
+    result->depth = depth;
+    result->dx = (depths[point+xp]-depths[point+xm]) * (xm && xp ? .5f : 1.f) * 4.f * scale;
+    result->dy = (depths[point+yp]-depths[point+ym]) * (ym && yp ? .5f : 1.f) * 4.f * scale;
+  }
   const float sigma = frequencies.sigma[i];
   const float root = sqrtf(depth);
   const float index = sigma * root / spacing;
@@ -60,16 +76,17 @@ __global__ void significant_height(const float* va, unsigned nsea, Frequencies f
                                    const Dispersion* dispersion, unsigned* heights) {
   const unsigned point = blockIdx.x * blockDim.x + threadIdx.x;
   if (point >= nsea) return;
-  const float* column = va + (point + 1) * 576;
+  const float* column = va + (point + 1) * shape::bins;
+  dispersion += point;
   float energy = 0;
   float band = 0;
-  for (int k = 0; k < 24; ++k) {
+  for (int k = 0; k < shape::nk; ++k) {
     band = 0;
-    for (int direction = 0; direction < 24; ++direction)
-      band += column[k * 24 + direction];
+    for (int direction = 0; direction < shape::nth; ++direction)
+      band += column[k * shape::nth + direction];
     energy += band * (frequencies.dden[k] / dispersion->cg[k + 1]);
   }
-  energy += frequencies.fte * (band / dispersion->cg[24]);
+  energy += frequencies.fte * (band / dispersion->cg[shape::nk]);
   heights[point] = __float_as_uint(4.f * sqrtf(energy));
 }
 }  // namespace full_case

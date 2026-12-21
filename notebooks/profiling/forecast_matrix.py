@@ -36,6 +36,24 @@ def samples(hours: int) -> dict[str, list[float]]:
             if len({r["wind_sha256"] for r in batch}) != len(batch):
                 raise ValueError("Repeated wind forcing")
             data[LABELS[key]] = [float(r["wall_s"]) for r in batch]
+        gpu_path = BOOKS / "hindcast/cuda-results.tsv"
+        if gpu_path.exists():
+            refs = {int(r["member"]): r for r in rows
+                    if r["runtime"] == "metocean" and r["repeat"] == "1"}
+            gpu = records(gpu_path)
+            if len(gpu) != 100 or any(r["runtime"] != "cuda" or r["repeat"] != "1" for r in gpu):
+                raise ValueError("Expected one standalone CUDA run per historical window")
+            times = []
+            for member, row in enumerate(gpu, 1):
+                if int(row["member"]) != member or any(
+                    row[key] != refs[member][key] for key in ("wind_sha256", "grid_sha256")
+                ):
+                    raise ValueError(f"Unpaired CUDA hindcast for member {member}")
+                seconds = float(row["wall_s"])
+                if not math.isfinite(seconds) or seconds <= 0:
+                    raise ValueError(f"Invalid CUDA wall time for member {member}")
+                times.append(seconds)
+            data = {HYBRID: data[HYBRID], DEVICE: times, MOS: data[MOS]}
         return data
     if hours not in (24, 168):
         raise ValueError("Expected 24, 168 or 720 hours")
@@ -413,7 +431,8 @@ def verify_hindcast() -> None:
     for row in rows:
         if fields.setdefault(row["member"], row["wind_sha256"]) != row["wind_sha256"]:
             raise ValueError("Different forcing for the same window")
-    print(f"{len(rows)} successful solver runs with valid output. No standalone GPU grid.")
+    gpu = samples(720).get(DEVICE, [])
+    print(f"{len(rows)} archived runs. Verified standalone GPU windows: {len(gpu)}/100.")
     audit = records(root / "comparison.tsv")
     if len(audit) != 100 or any(r["wind_equal"] != "True" for r in audit):
         raise ValueError("Missing or mismatched forcing")

@@ -48,9 +48,9 @@ std::array<unsigned char, Size> read_record(std::istream& input) {
 
 struct SpectralGrid {
   ww::prop::Ktp3Params params;
-  float sig[26], dsip[26], ecos[600], esin[600], ec2[600], esc[600], es2[600];
-  int mapwn[600];
-  float curvature[9204], clats[9205];
+  float sig[shape::freq], dsip[shape::freq], ecos[shape::ext], esin[shape::ext], ec2[shape::ext], esc[shape::ext], es2[shape::ext];
+  int mapwn[shape::ext];
+  float curvature[shape::sea], clats[(shape::sea+1)];
 };
 
 struct Grid {
@@ -60,7 +60,7 @@ struct Grid {
   std::vector<std::uint32_t> mask;
   float dtmax, dtcfli, dth;
   full_case::Frequencies frequencies{};
-  float depth{};
+  float depths[shape::sea]{};
   std::vector<int> sea_xy;
   SpectralGrid pr3{};
   ww::prop::Params spatial{};
@@ -83,8 +83,8 @@ Grid read_grid(const std::filesystem::path& path) {
   Grid grid{read_word(dims), read_word(dims + 4), read_word(dims + 8),
                   read_word(dims + 12), read_word(dims + 16),
                   std::string(reinterpret_cast<const char*>(dims + 28), 30), {}, 0, 0, 0};
-  if (grid.nx != 120 || grid.ny != 80 || grid.nsea != 9204 || grid.nth != 24 ||
-      grid.nk != 24 || read_word(dims + 20) != 0 || read_word(dims + 24) != 0) {
+  if (grid.nx != shape::nx || grid.ny != shape::ny || grid.nsea != shape::sea || grid.nth != shape::nth ||
+      grid.nk != shape::nk || read_word(dims + 20) != 0 || read_word(dims + 24) != 0) {
     throw std::runtime_error("expected the full-case dimensions with no boundary points");
   }
 
@@ -98,7 +98,7 @@ Grid read_grid(const std::filesystem::path& path) {
   const auto spacing = read_record<16>(input);  // Rectilinear spacing and origin.
   // W3IOGR writes ZB followed by MAPTMP in Fortran (NY,NX) order.
   // W3IOGO writes the same map with IX as the inner index.
-  const auto maps = read_record<224068>(input);
+  const auto maps = read_record<shape::month ? 2268 : 224068>(input);
   grid.mask.resize(grid.nx * grid.ny);
   for (std::uint32_t iy = 0; iy < grid.ny; ++iy) {
     for (std::uint32_t ix = 0; ix < grid.nx; ++ix) {
@@ -127,9 +127,9 @@ Grid read_grid(const std::filesystem::path& path) {
   }
   if (read_word(maps.data() + maps.size() - 4) != 0)
     throw std::runtime_error("unsupported transparency tables");
-  const auto parameters = read_record<110616>(input);
+  const auto parameters = read_record<shape::month ? 1140 : 110616>(input);
   read_record<8>(input);
-  const auto spectral = read_record<21952>(input);
+  const auto spectral = read_record<shape::month ? 43200 : 21952>(input);
   auto real = [](const unsigned char* data) {
     const auto bits = read_word(data);
     float value;
@@ -140,13 +140,19 @@ Grid read_grid(const std::filesystem::path& path) {
   grid.dtcfli = real(parameters.data() + 4);
   grid.dtmax = real(parameters.data() + 8);
   grid.dth = real(spectral.data() + 8 * (grid.nk + 1) * grid.nth);
-  if (grid.dtmax != 2820.f || grid.dtcfli != 1410.f || !(grid.dth > 0.26f && grid.dth < 0.27f))
-    throw std::runtime_error("unexpected full-case time steps or angular spacing");
-  grid.depth = -real(maps.data());
-  if (grid.depth != 500.f) throw std::runtime_error("unexpected full-case depth");
-  for (unsigned point = 1; point < grid.nsea; ++point)
-    if (-real(maps.data() + 4 * point) != grid.depth)
-      throw std::runtime_error("expected uniform bathymetry");
+  if (grid.dtmax != (shape::month ? 1200.f : 2820.f) ||
+      grid.dtcfli != (shape::month ? 600.f : 1410.f) ||
+      !(std::abs(grid.dth * grid.nth - 6.2831853f) < 1.e-5f))
+    throw std::runtime_error("unexpected time steps or angular spacing");
+  for (unsigned point = 0; point < grid.nsea; ++point) {
+    const float depth = -real(maps.data() + 4 * point);
+    if (!std::isfinite(depth) || depth <= 0 || (!shape::month && depth != 500.f))
+      throw std::runtime_error("unexpected bathymetry");
+    if (shape::month && (grid.sea_xy[point] != 2 + point % 9 ||
+                        grid.sea_xy[grid.nsea + point] != 2 + point / 9))
+      throw std::runtime_error("expected row-major Atlantic sea points");
+    grid.depths[point] = depth;
+  }
 
   // W3IOGR:1155-1158 and W3GDATMD:2058-2072, in four-byte words.
   const unsigned extended = (grid.nk + 1) * grid.nth;
@@ -161,7 +167,7 @@ Grid read_grid(const std::filesystem::path& path) {
   // W3IOGR:917-920,1155-1157 and W3GDATMD:2058-2072 at cd057c92.
   auto& pr = grid.pr3;
   const auto spec = [&](unsigned i) { return real(spectral.data() + 4 * i); };
-  pr.params = {24, 24, 576, 26, int(read_word(parameters.data() + 52)),
+  pr.params = {shape::nk, shape::nth, shape::bins, shape::freq, int(read_word(parameters.data() + 52)),
                int(read_word(parameters.data() + 56)), 0, real(parameters.data() + 16),
                real(parameters.data() + 20), spec(dden + grid.nk + bins + 7)};
   const unsigned sine = 2 * extended + 1 + grid.nth;
@@ -207,6 +213,11 @@ Grid read_grid(const std::filesystem::path& path) {
   q.fte = spec(tail);
   q.ftf = spec(tail + 1);
   p.fttr = spec(tail + 3);
+  grid.frequencies.fttr = p.fttr;
+  grid.frequencies.dth = grid.dth;
+  grid.frequencies.xfr = q.xfr;
+  for (unsigned k = 0; k < grid.nk; ++k)
+    grid.frequencies.dsii[k] = spec(dden - grid.nk + k);
   p.facti1 = spec(tail + 5);
   p.facti2 = spec(tail + 6);
   p.fachfa = spec(tail + 7);
@@ -221,13 +232,13 @@ Grid read_grid(const std::filesystem::path& path) {
   grid.sx = real(spacing.data());
   grid.sy = real(spacing.data() + 4);
   if (geographic) {
-    if (grid.sx != .25f || grid.sy != .25f || real(spacing.data() + 8) != -40.f ||
-        real(spacing.data() + 12) != -42.f)
+    if (grid.sx != .25f || grid.sy != .25f || real(spacing.data() + 8) != (shape::month ? -44.f : -40.f) ||
+        real(spacing.data() + 12) != (shape::month ? -34.f : -42.f))
       throw std::runtime_error("expected the South Atlantic GFS grid");
-  } else if (grid.sx != 20000.f || grid.sy != 20000.f || real(spacing.data() + 8) != 0 ||
+  } else if (shape::month || grid.sx != 20000.f || grid.sy != 20000.f || real(spacing.data() + 8) != 0 ||
       real(spacing.data() + 12) != 0)
     throw std::runtime_error("unexpected Cartesian coordinates");
-  grid.spatial = {120, 80, 9204, 24, 24, 576, ww::prop::kIcloseNone,
+  grid.spatial = {shape::nx, shape::ny, shape::sea, shape::nk, shape::nth, shape::bins, ww::prop::kIcloseNone,
                   int(read_word(parameters.data() + 44)), int(read_word(parameters.data() + 48)),
                   int(geographic), 0, real(parameters.data()), grid.dth, spec(sigma - 2),
                   real(spreading.data()), real(spreading.data() + 4)};
@@ -311,7 +322,7 @@ __global__ void full_case_clock(float dtmax, float dtcfli, float dth, Step* step
 
 void print_schedule(const Grid& grid) {
   // With the validated DTMAX each hourly interval has two global steps.
-  std::array<Step, 24> steps{};
+  std::array<Step, 12 * shape::steps> steps{};
   Step* device = nullptr;
   check(cudaMalloc(&device, sizeof steps), "allocate clock");
   full_case_clock<<<12, 1>>>(grid.dtmax, grid.dtcfli, grid.dth, device);
@@ -338,7 +349,23 @@ __global__ void check_calm_columns(const float* spectrum, unsigned int nspec,
 struct Wind {
   float speed, direction, temperature;
   int hours = 12;
+  int start = 20250115;
 };
+
+// Calendar date of an hourly output or a forcing record. Starts are midnight UTC.
+int date_after(int date, int days) {
+  int y = date / 10000, m = date / 100 % 100, d = date % 100;
+  constexpr int lengths[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+  for (;;) {
+    if (y < 2015 || y > 2025 || m < 1 || m > 12) throw std::runtime_error("invalid wind date");
+    const int length = lengths[m-1] + (m == 2 && y % 4 == 0);
+    if (d < 1 || d > length) throw std::runtime_error("invalid day");
+    if (d + days <= length) return y*10000 + m*100 + d + days;
+    days -= length + 1 - d;
+    d = 1;
+    if (++m > 12) { ++y; m = 1; }
+  }
+}
 
 // Accept only the timed bench_small layout, including the runner's hourly HS edit.
 Wind read_wind(const std::filesystem::path& path, bool geographic) {
@@ -349,6 +376,22 @@ Wind read_wind(const std::filesystem::path& path, bool geographic) {
     if (!(input >> token) || token != expected)
       throw std::runtime_error(std::string("expected full-case namelist token ") + expected);
   };
+  if (shape::month) {
+    expect("&DOMAIN_NML"); expect("DOMAIN%START"); expect("=");
+    std::string day;
+    input >> day;
+    if (day.size() != 9 || day[0] != 39 || day.find_first_not_of("0123456789", 1) != std::string::npos)
+      throw std::runtime_error("invalid Atlantic start date");
+    const int start = std::stoi(day.substr(1));
+    const auto end = "'" + std::to_string(date_after(start, 30));
+    std::istringstream layout("000000' DOMAIN%STOP = " + end +
+        " 000000' / &INPUT_NML INPUT%FORCING%WINDS = 'T' / &OUTPUT_TYPE_NML "
+        "TYPE%FIELD%LIST = 'HS T01 T0M1 FP DIR SPR WND DPT ' / &OUTPUT_DATE_NML DATE%FIELD = "
+        + day + " 000000' '3600' " + end + " 000000' /");
+    for (std::string token; layout >> token;) expect(token.c_str());
+    if (input >> day) throw std::runtime_error("unexpected Atlantic namelist data");
+    return {0, 0, 0, 720, start};
+  }
   if (geographic) {
     std::string stop_day, stop_time;
     for (auto token : {"&DOMAIN_NML", "DOMAIN%START", "=", "'20250115", "000000'",
@@ -394,24 +437,24 @@ Wind read_wind(const std::filesystem::path& path, bool geographic) {
 }
 
 // The staged GFS case uses three-hourly WND records with separate WX and WY arrays.
-std::vector<float> read_gfs(const std::filesystem::path& path, unsigned hours) {
+std::vector<float> read_fields(const std::filesystem::path& path, Wind wind) {
   std::ifstream input(path, std::ios::binary);
   const auto header = read_record<40>(input);
   if (std::memcmp(header.data(), "WAVEWATCH IIIWND", 16) ||
-      read_word(header.data() + 16) != 120 || read_word(header.data() + 20) != 80)
-    throw std::runtime_error("expected 120 x 80 wind.ww3");
-  const unsigned frames = hours / 3 + 1;
-  std::vector<float> fields(frames * 2 * 9600);
+      read_word(header.data() + 16) != shape::nx || read_word(header.data() + 20) != shape::ny)
+    throw std::runtime_error("wind.ww3 dimensions differ from grid");
+  const unsigned frames = wind.hours / shape::interval + 1;
+  std::vector<float> fields(frames * 2 * shape::cells);
   for (unsigned frame = 0; frame < frames; ++frame) {
     const auto stamp = read_record<8>(input);
-    if (read_word(stamp.data()) != 20250115 + frame / 8 ||
-        read_word(stamp.data() + 4) != (frame % 8) * 30000)
+    if (read_word(stamp.data()) != date_after(wind.start, frame * shape::interval / 24) ||
+        read_word(stamp.data() + 4) != (frame * shape::interval % 24) * 10000)
       throw std::runtime_error("unexpected GFS time");
     for (unsigned component = 0; component < 2; ++component) {
-      const auto values = read_record<38400>(input);
-      for (unsigned i = 0; i < 9600; ++i) {
+      const auto values = read_record<4 * shape::cells>(input);
+      for (unsigned i = 0; i < shape::cells; ++i) {
         const auto bits = read_word(values.data() + 4*i);
-        auto& value = fields[(frame*2 + component)*9600 + i];
+        auto& value = fields[(frame*2 + component)*shape::cells + i];
         std::memcpy(&value, &bits, sizeof(value));
         if (!std::isfinite(value) || std::abs(value) > 150.f)
           throw std::runtime_error("invalid GFS wind component");
@@ -425,11 +468,12 @@ std::vector<float> read_gfs(const std::filesystem::path& path, unsigned hours) {
 // W3UWND at cd057c92:649-669,684,706-712,767-768. WNT1, no current.
 __global__ void update_gfs(const float* fields, const int* xy, int step, float* inputs) {
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
-  if (i >= 9204) return;
-  const int interval = step ? (step - 1) / 6 : 0;
-  const int cell = xy[i] - 1 + 120 * (xy[9204 + i] - 1);
-  const float* w = fields + interval * 19200 + cell;
-  const float x = w[0], y = w[9600], xn = w[19200], yn = w[28800];
+  if (i >= shape::sea) return;
+  constexpr int stride = shape::steps * shape::interval;
+  const int interval = step ? (step - 1) / stride : 0;
+  const int cell = xy[i] - 1 + shape::nx * (xy[shape::sea + i] - 1);
+  const float* w = fields + interval * (2 * shape::cells) + cell;
+  const float x = w[0], y = w[shape::cells], xn = w[(2 * shape::cells)], yn = w[3 * shape::cells];
   const float a = sqrtf(x*x + y*y), b = sqrtf(xn*xn + yn*yn);
   constexpr float pi = 3.141592653589793f, tpi = 2.f*pi;
   float d = a > 1.e-7f ? fmodf(tpi + ww::libm::atan2f(y,x), tpi) : 0.f;
@@ -437,7 +481,7 @@ __global__ void update_gfs(const float* fields, const int* xy, int step, float* 
   if (a <= 1.e-7f) d = dn;
   float delta = dn - d;
   if (fabsf(delta) > pi) delta -= copysignf(tpi, delta);
-  const float rd = float((step - interval*6)*1800) / 10800.f;
+  const float rd = float((step - interval*stride)*(3600/shape::steps)) / (3600.f*shape::interval);
   float* packet = inputs + i * WW_SRCE_NPIN;
   packet[WW_SRCE_IN_U10ABS] = fmaxf(.001f, a + rd*(b-a));
   packet[WW_SRCE_IN_U10DIR] = d + rd*delta;
@@ -445,7 +489,7 @@ __global__ void update_gfs(const float* fields, const int* xy, int step, float* 
 
 // WW3 cd057c92, w3fldsmd.F90:2391–2400, w3updtmd.F90:649–671,767–768.
 // A single homogeneous record supplies both endpoints. No currents are active.
-__global__ void initialize_forcing(Wind wind, float depth, unsigned nsea, float* inputs) {
+__global__ void initialize_forcing(Wind wind, const full_case::Dispersion* disp, unsigned nsea, float* inputs) {
   const unsigned point = blockIdx.x * blockDim.x + threadIdx.x;
   if (point >= nsea) return;
   const float angle = (270.f - wind.direction) * (0.7853981633974483f / 45.f);
@@ -459,7 +503,7 @@ __global__ void initialize_forcing(Wind wind, float depth, unsigned nsea, float*
   // W3KOKKOS_SRCE_BATCH, w3kokkosmd.F90:2410–2416. Ice is absent,
   // air density uses constants.F90:64 and ASF is one under STAB0.
   float* packet = inputs + point * WW_SRCE_NPIN;
-  packet[WW_SRCE_IN_D_INP] = depth;
+  packet[WW_SRCE_IN_D_INP] = disp[point].depth;
   packet[WW_SRCE_IN_U10ABS] = fmaxf(speed, 0.001f);
   packet[WW_SRCE_IN_U10DIR] = direction;
   packet[WW_SRCE_IN_AS] = wind.temperature;
@@ -479,18 +523,18 @@ struct MapView {
 };
 
 struct SeaCoordinates {
-  int values[3 * 9204];
-  __device__ int operator()(int point, int column) const { return values[point + 9204 * column]; }
+  int values[3 * shape::sea];
+  __device__ int operator()(int point, int column) const { return values[point + shape::sea * column]; }
 };
 
 struct PropagationMaps {
   SeaCoordinates sea;
-  int status[9600], x[9600], y[9600], active[9600];
-  int center[9204], direction[624], frequency[600], counts[8];
+  int status[shape::cells], x[shape::cells], y[shape::cells], active[shape::cells];
+  int center[shape::sea], direction[shape::bins + 2 * shape::nth], frequency[shape::ext], counts[8];
 };
 
 __global__ void initialize_maps(PropagationMaps* maps) {
-  constexpr ww::prop::Map3Scalars grid{120, 80, 9204, 24, 24, 1};
+  constexpr ww::prop::Map3Scalars grid{shape::nx, shape::ny, shape::sea, shape::nk, shape::nth, 1};
   for (int point = 0; point < grid.nsea; ++point) {
     const int cell = (maps->sea(point, 0) - 1) * grid.ny + maps->sea(point, 1);
     maps->sea.values[2 * grid.nsea + point] = cell;
@@ -502,11 +546,12 @@ __global__ void initialize_maps(PropagationMaps* maps) {
 
 // W3WAVE:1866-1878,1961-1966,2389-2394. Flat bottom, no currents.
 __global__ void spectral_split(const SpectralGrid* grid, const PropagationMaps* maps,
-                               const full_case::Dispersion* dispersion, float depth,
+                               const full_case::Dispersion* dispersion,
                                const Step* clock, int index, bool after, float* bins,
                                float* scratch) {
   const int point = blockIdx.x * blockDim.x + threadIdx.x;
-  if (point >= 9204) return;
+  if (point >= shape::sea) return;
+  dispersion += point;
   const auto step = clock[index];
   const auto& p = grid->params;
   if (!p.flcth && !p.flck) return;
@@ -517,14 +562,14 @@ __global__ void spectral_split(const SpectralGrid* grid, const PropagationMaps* 
   float cth = 0, ck = 0;
   for (int i = 0; i < (after ? step.after : step.before); ++i)
     ww::prop::w3ktp3(p, g, index + 1, point + 1, step.facth, step.fack, grid->curvature[point],
-                     dispersion->cg, dispersion->wn, depth, 0, 0, 0, 0, 0, 0, 0, 0,
+                     dispersion->cg, dispersion->wn, dispersion->depth, dispersion->dx, dispersion->dy, 0, 0, 0, 0, 0, 0,
                      nullptr, nullptr, bins + (point + 1) * p.nspec, cth, ck, work);
 }
 
 struct SpatialGrid {
-  float clats[9205], cg[9205 * 26], dpdx[9600], dqdy[9600], cross[9600], area[9600];
-  float transmission[3 * 9600];
-  int maptrn[9600], list[576];
+  float clats[(shape::sea+1)], cg[(shape::sea+1) * shape::freq], dpdx[shape::cells], dqdy[shape::cells], cross[shape::cells], area[shape::cells];
+  float transmission[3 * shape::cells];
+  int maptrn[shape::cells], list[shape::bins];
 };
 
 // cd057c92: w3gsrumd.F90:4312-4322, w3updtmd.F90:2917-2925,
@@ -532,11 +577,11 @@ struct SpatialGrid {
 __global__ void spatial_grid(SpatialGrid* g, const full_case::Dispersion* dispersion,
                              float sx, float sy, const SpectralGrid* spectral) {
   const unsigned i = blockIdx.x * blockDim.x + threadIdx.x;
-  if (i < 576) g->list[i] = i + 1;
-  if (i <= 9204) g->clats[i] = spectral->clats[i];
-  if (i < 9205 * 26) g->cg[i] = dispersion->cg[i % 26];
-  if (i < 3 * 9600) g->transmission[i] = 1.f;
-  if (i < 9600) {
+  if (i < shape::bins) g->list[i] = i + 1;
+  if (i <= shape::sea) g->clats[i] = spectral->clats[i];
+  if (i < (shape::sea+1) * shape::freq) g->cg[i] = dispersion[i < shape::freq ? 0 : i/shape::freq - 1].cg[i % shape::freq];
+  if (i < 3 * shape::cells) g->transmission[i] = 1.f;
+  if (i < shape::cells) {
     const float area = sx * sy;
     g->area[i] = area;
     g->dpdx[i] = sy / area;
@@ -544,6 +589,68 @@ __global__ void spatial_grid(SpatialGrid* g, const full_case::Dispersion* disper
     g->cross[i] = -0.f;
     g->maptrn[i] = 0;
   }
+}
+
+// MetOcean 7b9081da w3iogomd.F90:1567-1590,1973-2059,2092-2205,3242-3251.
+// One thread per sea point preserves the direction and frequency sum order.
+__global__ void atlantic_fields(const float* va, const float* inputs, const SpectralGrid* g,
+                                full_case::Frequencies f, const full_case::Dispersion* disp,
+                                unsigned* out) {
+  constexpr int nk = shape::nk, nth = shape::nth, n = shape::sea;
+  constexpr float pi = 3.141592653589793f, tpi = 2.f*pi, rade = 180.f/pi;
+  const int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i >= n) return;
+  const auto& water = disp[i];
+  const float* x = inputs + i * WW_SRCE_NPIN;
+  float sn, cs;
+  ww::libm::sincosf<true>(x[WW_SRCE_IN_U10DIR], &sn, &cs);
+  va += (i + 1) * shape::bins;
+  float et = 0, etr = 0, et1 = 0, et02 = 0, etx = 0, ety = 0;
+  float ab = 0, abx = 0, aby = 0, ebd[nk];
+  for (int k = 0; k < nk; ++k) {
+    ab = abx = aby = 0;
+    for (int d = 0; d < nth; ++d) {
+      const float a = va[k*nth+d];
+      ab += a;
+      abx += a*g->ecos[d];
+      aby += a*g->esin[d];
+    }
+    const float sig = f.sigma[k+1], factor = f.dden[k]/water.cg[k+1], e = ab*factor;
+    et += e;
+    etr += e/sig;
+    et1 += e*sig;
+    et02 += e*(sig*sig);
+    etx += abx*factor;
+    ety += aby*factor;
+    ebd[k] = e/f.dsii[k];
+  }
+  const float sig = f.sigma[nk], cg = water.cg[nk], band = ab/cg;
+  et += f.fte*band;
+  etr += f.fttr*band;
+  et1 += .3333f*(sig*sig)*f.dth*sig*band;
+  et02 += band*.5f*((sig*sig)*(sig*sig))*f.dth;
+  etx += f.fte*abx/cg;
+  ety += f.fte*aby/cg;
+  const float t0m1 = et > 1.e-7f ? etr/et*tpi : tpi/sig;
+  const float t01 = et02 > 1.e-7f && et > 0 ? tpi*et/et1 : tpi/sig;
+  const float dir = fabsf(etx)+fabsf(ety) > 1.e-7f ? ww::libm::atan2f(ety,etx) : 0.f;
+  float spr = et > 1.e-7f ? rade*sqrtf(fmaxf(0.f,2.f*(1.f-
+      sqrtf(fmaxf(0.f,(etx*etx+ety*ety)/(et*et)))))) : 0.f;
+  if (spr < .01f*rade*f.dth) spr = 0;
+  int k = nk-1;
+  for (int j = nk-2; j >= 0; --j)
+    if (ebd[j] > ebd[k]) k = j;
+  float fp = -999.9f;
+  if (k != nk-1) {
+    const float xl = 1.f/f.xfr-1.f, xh = f.xfr-1.f;
+    const float el = k ? ebd[k-1]-ebd[k] : -ebd[k], eh = ebd[k+1]-ebd[k];
+    const float denom = xl*eh-xh*el;
+    fp = f.sigma[k+1]*(1.f/tpi)*(1.f+.5f*((xl*xl)*eh-(xh*xh)*el)/
+        copysignf(fmaxf(fabsf(denom),1.e-15f),denom));
+  }
+  const float fields[] = {water.depth, x[WW_SRCE_IN_U10ABS]*cs, x[WW_SRCE_IN_U10ABS]*sn,
+                          4.f*sqrtf(et), t0m1, t01, fp, dir, spr};
+  for (int j = 0; j < 9; ++j) out[j*n+i] = __float_as_uint(fields[j]);
 }
 
 class Spectrum {
@@ -565,7 +672,7 @@ class Spectrum {
       check(cudaGetLastError(), "initialize DIA");
       int high;
       check(cudaMemcpy(&high, &dia_->nfrhgh, sizeof(high), cudaMemcpyDeviceToHost), "read DIA extent");
-      if (high != 31) throw std::runtime_error("unsupported full-case DIA extent");
+      if (high != shape::high) throw std::runtime_error("unsupported full-case DIA extent");
       const auto& src = *grid.sources;
       if (ww::st4::nint(src.q.ssdsc[0]) != 1 || src.q.stab3)
         throw std::runtime_error("unsupported ST4 switch combination");
@@ -580,12 +687,13 @@ class Spectrum {
       check(cudaMalloc(&source_r_, grid.nsea * (nr_ + 6 * full_case::dia_length) * sizeof(float)),
             "allocate source work");
       check(cudaMalloc(&source_i_, grid.nsea * ni_ * sizeof(int)), "allocate source indices");
-      check(cudaMalloc(&hs_, grid.nsea * sizeof(unsigned)), "allocate wave height");
-      schedule_.resize(2 * wind.hours);
+      check(cudaMalloc(&hs_, (shape::month ? 9 : 1) * grid.nsea * sizeof(unsigned)), "allocate output fields");
+      start_ = wind.start;
+      schedule_.resize(shape::steps * wind.hours);
       check(cudaMalloc(&clock_, schedule_.size() * sizeof(Step)), "allocate forecast clock");
       full_case_clock<<<wind.hours, 1>>>(grid.dtmax, grid.dtcfli, grid.dth, clock_);
       check(cudaGetLastError(), "forecast clock");
-      check(cudaMalloc(&scratch_, grid.nsea * ww::prop::ktp3_work_reals(24, 24) * sizeof(float)),
+      check(cudaMalloc(&scratch_, scratch_size * sizeof(float)),
             "allocate spectral propagation work");
       check(cudaMalloc(&maps_, sizeof(*maps_)), "allocate propagation maps");
       check(cudaMemset(maps_, 0, sizeof(*maps_)), "clear propagation maps");
@@ -600,10 +708,11 @@ class Spectrum {
           counts[7] != static_cast<int>((grid.nx - 4) * (grid.ny - 4)))
         throw std::runtime_error("unexpected active or interior sea point count");
       check(cudaMemset(bins_, 0, bytes), "initialize calm spectrum");
-      check(cudaMalloc(&dispersion_, sizeof(*dispersion_)), "allocate dispersion state");
-      full_case::initialize_dispersion<<<1, 128>>>(grid.frequencies, grid.depth, dispersion_);
+      check(cudaMalloc(&dispersion_, grid.nsea * sizeof(*dispersion_)), "allocate dispersion state");
+      check(cudaMemcpy(scratch_, grid.depths, sizeof(grid.depths), cudaMemcpyHostToDevice), "upload depths");
+      full_case::initialize_dispersion<<<shape::sea, 128>>>(grid.frequencies, scratch_, dispersion_);
       check(cudaMalloc(&spatial_, sizeof(*spatial_)), "allocate Cartesian metrics");
-      spatial_grid<<<(9205 * 26 + 127) / 128, 128>>>(spatial_, dispersion_, grid.sx, grid.sy, spectral_);
+      spatial_grid<<<((shape::sea+1) * shape::freq + 127) / 128, 128>>>(spatial_, dispersion_, grid.sx, grid.sy, spectral_);
       check(cudaGetLastError(), "initialize Cartesian metrics");
       check(cudaMemcpy(schedule_.data(), clock_, schedule_.size() * sizeof(Step), cudaMemcpyDeviceToHost),
             "read launch schedule");
@@ -614,7 +723,7 @@ class Spectrum {
         check(cudaMalloc(&wind_, size), "allocate GFS fields");
         check(cudaMemcpy(wind_, fields.data(), size, cudaMemcpyHostToDevice), "upload GFS");
       }
-      initialize_forcing<<<(grid.nsea + 127) / 128, 128>>>(wind, grid.depth, grid.nsea, inputs_);
+      initialize_forcing<<<(grid.nsea + 127) / 128, 128>>>(wind, dispersion_, grid.nsea, inputs_);
       check(cudaDeviceSynchronize(), "complete calm initialization");
     } catch (...) {
       release();
@@ -649,8 +758,8 @@ class Spectrum {
 
  public:
   void propagate_spectral(const Grid& grid, int index, bool after) const {
-    spectral_split<<<(grid.nsea + 127) / 128, 128>>>(
-        spectral_, maps_, dispersion_, grid.depth, clock_, index, after, bins_, scratch_);
+    spectral_split<<<shape::month ? shape::sea : (grid.nsea + 127) / 128, shape::month ? 1 : 128>>>(
+        spectral_, maps_, dispersion_, clock_, index, after, bins_, scratch_);
     check(cudaGetLastError(), "W3KTP3");
   }
 
@@ -668,14 +777,14 @@ class Spectrum {
     ww::prop::Step step{};
     step.cg = a->cg;
     step.dsec_day = static_cast<float>(clock.seconds);
-    const full_case::Cols columns{bins_, 576};
-    for (int k = 0; k < 576; k += chunk) {
+    const full_case::Cols columns{bins_, shape::bins};
+    for (int k = 0; k < shape::bins; k += chunk) {
       full_case::native_prop::xyp3<<<chunk, 128>>>(
           grid.spatial, geometry, step, k, a->list, scratch_, nwr, indices_, nwi,
-          nf, 9204, 79, columns, clock.dt, m->status);
+          nf, shape::sea, shape::ny-1, columns, clock.dt, m->status);
       check(cudaGetLastError(), "W3XYP3");
-      full_case::native_prop::scatter<<<(9204 + 127) / 128, 128>>>(
-          geometry, k, chunk, a->list, scratch_, nwr, 9204, 79, columns, m->status);
+      full_case::native_prop::scatter<<<(shape::sea + 127) / 128, 128>>>(
+          geometry, k, chunk, a->list, scratch_, nwr, shape::sea, shape::ny-1, columns, m->status);
       check(cudaGetLastError(), "scatter propagated bins");
     }
     propagate_spectral(grid, index, true);
@@ -708,7 +817,7 @@ class Spectrum {
     write_height(output, grid, 0);
     for (int i = 0; i < static_cast<int>(schedule_.size()); ++i) {
       propagate(grid, i);
-      source(grid, 1 + i % 2, schedule_[i].dt, i + 1);
+      source(grid, 1 + i % shape::steps, schedule_[i].dt, i + 1);
       if (schedule_[i].seconds % 3600 == 0)
         write_height(output, grid, schedule_[i].seconds / 3600);
     }
@@ -735,13 +844,29 @@ class Spectrum {
   }
 
   void write_height(std::ostream& output, const Grid& grid, unsigned hour) const {
+    if constexpr (shape::month) {
+      atlantic_fields<<<1, 128>>>(bins_, inputs_, spectral_, grid.frequencies, dispersion_, hs_);
+      check(cudaGetLastError(), "W3OUTG Atlantic");
+      std::vector<unsigned> fields(9 * grid.nsea);
+      check(cudaMemcpy(fields.data(), hs_, fields.size()*sizeof(unsigned), cudaMemcpyDeviceToHost),
+            "read Atlantic fields");
+      std::vector<std::uint32_t> flags(2 + 10 * grid.output_slots);
+      flags[0] = date_after(start_, hour / 24);
+      flags[1] = (hour % 24) * 10000;
+      for (int j : {0, 1, 20, 31, 41, 51, 61, 71}) flags[2+j] = 1;
+      write_words(output, flags);
+      write_words(output, grid.mask);
+      for (auto it = fields.begin(); it != fields.end(); it += grid.nsea)
+        write_words(output, std::vector<std::uint32_t>(it, it + grid.nsea));
+      return;
+    }
     full_case::significant_height<<<(grid.nsea + 127) / 128, 128>>>(
         bins_, grid.nsea, grid.frequencies, dispersion_, hs_);
     check(cudaGetLastError(), "W3OUTG");
     std::vector<std::uint32_t> heights(grid.nsea);
     check(cudaMemcpy(heights.data(), hs_, grid.nsea * sizeof(unsigned), cudaMemcpyDeviceToHost),
           "read significant wave height");
-    write_hs_frame(output, grid, wind_ ? 20250115 + hour / 24 : 20200101,
+    write_hs_frame(output, grid, wind_ ? date_after(start_, hour / 24) : 20200101,
                    (hour % 24) * 10000, heights);
   }
 
@@ -752,11 +877,14 @@ class Spectrum {
   float* source_r_ = nullptr;
   int* source_i_ = nullptr;
   unsigned* hs_ = nullptr;
-  static constexpr int chunk = 288;
-  static constexpr int nf = 80 * (120 + 3);
-  static constexpr int nwr = nf + ww::prop::xyp3_work_reals(120, 80, 9204);
-  static constexpr int nwi = ww::prop::xyp3_work_ints(120, 80, 9204);
-  static_assert(576 % chunk == 0 && chunk * nwr <= 9204 * ww::prop::ktp3_work_reals(24, 24));
+  static constexpr int chunk = shape::month ? shape::bins : 288;
+  static constexpr int nf = shape::ny * (shape::nx + 3);
+  static constexpr int nwr = nf + ww::prop::xyp3_work_reals(shape::nx, shape::ny, shape::sea);
+  static constexpr int nwi = ww::prop::xyp3_work_ints(shape::nx, shape::ny, shape::sea);
+  static_assert(shape::bins % chunk == 0);
+  static constexpr auto spectral_size = shape::sea * ww::prop::ktp3_work_reals(shape::nk, shape::nth);
+  static constexpr auto scratch_size = spectral_size > chunk * nwr ? spectral_size : chunk * nwr;
+  int start_ = 0;
   int counts_[ww::prop::kMap3NCounts]{};
   std::vector<Step> schedule_;
   SpatialGrid* spatial_ = nullptr;
@@ -810,7 +938,7 @@ int main(int argc, char** argv) {
       const bool gfs = grid.spatial.flagll != 0;
       const auto wind = read_wind(dir / "ww3_shel.nml", gfs);
       const Spectrum spectrum(grid, wind,
-                              gfs ? read_gfs(dir / "wind.ww3", wind.hours) : std::vector<float>{});
+                              gfs ? read_fields(dir / "wind.ww3", wind) : std::vector<float>{});
       if (mode == "--forecast") {
         spectrum.forecast(grid, "out_grd.ww3");
         std::cout << "Completed " << wind.hours << " h on CUDA device 0\n";

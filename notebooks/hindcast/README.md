@@ -87,3 +87,34 @@ depth agreed for all members. These checks do not identify the cause.
 "$py" notebooks/hindcast/compare.py build/month > build/field-comparison.tsv
 cmp build/field-comparison.tsv notebooks/hindcast/comparison.tsv
 ```
+
+## Standalone CUDA
+
+(v) The first historical window fails at the grid check in
+[`ww3_cuda.cu`](../../kokkos/cuda/ww3_cuda.cu) at `c291fa6`. The solver
+expects 120 × 80 cells with 24 directions and 24 frequencies. The archived
+hindcast has 11 × 11 cells, 36 directions, 32 frequencies, spatially varying
+depths and six-hourly wind. A successful run needs all nine fields and
+721 hourly frames, including the starting time. No standalone time is
+available for this case yet ⚠.
+
+Run the first window from the repository root with the pinned WW3
+preprocessors, MetOcean export tools and a standalone executable. Only
+the standalone forecast process is timed. The other programs prepare
+inputs and read the closed native grid.
+
+```bash
+"$py" notebooks/hindcast/run.py build/month-cuda \
+  --cuda build/wfip-0009-pinned/ww3_cuda \
+  --prepare build/ww3-gpu-cuda/ww3/bin \
+  --export build/mos-omp/build/bin --members 1
+```
+
+After the first window passes, use `--members 100` with the same
+executable. Use a fresh directory if the executable changes. The runner
+checks each wind file and native grid against the archived MetOcean
+SHA-256 values. It keeps rejected runs out of the timing table.
+Place the complete standalone `results.tsv` beside this page as
+`cuda-results.tsv`. Rebuild with the [chart command](../profiling/FORECASTS.md).
+The chart accepts exactly one matching run per member in chronological
+order. It never substitutes a GFS timing for a historical run.
