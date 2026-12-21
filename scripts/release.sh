@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # release — cut a citable release from main in one command:
 #   1. refuse unless on main, clean, and level with origin/main
-#   2. refuse a version that isn't vMAJOR.MINOR.PATCH, whose tag already exists, or
+#   2. refuse a version that isn't vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rcN, whose tag already exists, or
 #      that would release nothing new since the previous tag
 #   3. tag and push; .github/workflows/release.yml publishes the GitHub release and
 #      Zenodo's webhook archives it and mints the version DOI
@@ -23,14 +23,15 @@ fi
 git fetch -q --tags origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
   || { echo "release: main is not level with origin/main — pull or push first" >&2; exit 1; }
-prev="$(git tag -l 'v*' --sort=-v:refname | head -1)"
+prev="$(git -c versionsort.suffix=-rc tag -l 'v*' --sort=-v:refname | head -1)"
 if [ -z "$version" ]; then
   [ -n "$prev" ] || { echo "release: no previous tag; name the first version, e.g. just release 0.1.0" >&2; exit 1; }
+  [[ $prev != *-rc* ]] || { echo "release: choose the next version explicitly after $prev" >&2; exit 1; }
   IFS=. read -r major minor patch <<<"${prev#v}"
   version="$major.$minor.$((patch + 1))"
 fi
 tag="v${version#v}"
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release: '$version' is not MAJOR.MINOR.PATCH" >&2; exit 1; }
+[[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc[1-9][0-9]*)?$ ]] || { echo "release: '$version' must be MAJOR.MINOR.PATCH with optional -rcN" >&2; exit 1; }
 if [ -n "$prev" ] && [ "$(git rev-list --count "$prev..HEAD")" -eq 0 ]; then
   echo "release: nothing new since $prev — every release is a permanent DOI, so none is cut" >&2
   exit 1

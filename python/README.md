@@ -324,6 +324,10 @@ confirm that the binary contains code for the assigned GPU.
 
 ## Release versions
 
+Install the candidate with `python -m pip install ww3-gpu==1.0.0rc1`
+after publication. `WaveRunner.from_release` maps it to `v1.0.0-rc1`.
+The wheel requires separately installed solver programs for prebuilt runs.
+
 Python package versions match repository tags. For example, `v0.3.1`
 builds `ww3-gpu==0.3.1` from the tagged source. The Python distribution
 workflow tests the Linux x86-64 wheel before publishing it and the source

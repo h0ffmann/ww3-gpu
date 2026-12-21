@@ -38,6 +38,13 @@ class WaveRunnerTest(unittest.TestCase):
         self.assertIn("168", argv)
         self.assertEqual(argv[-2:], ["--runtime", "openmp"])
 
+    def test_installed_candidate_fetches_semver_tag(self):
+        with TemporaryDirectory() as tmp, patch("ww3_gpu._runner.version", return_value="1.0.0rc1"), patch(
+            "ww3_gpu._runner.WaveRunner._fetch"
+        ) as fetch:
+            WaveRunner.from_release(Path(tmp))
+            fetch.assert_called_once_with(Path(tmp), "refs/tags/v1.0.0-rc1")
+
     def test_invalid_tag_does_not_spawn_git(self):
         with TemporaryDirectory() as tmp, patch("ww3_gpu._runner.subprocess.run") as git:
             with self.assertRaises(ValueError):
