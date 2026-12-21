@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
+#include "ww_libm_tables.hpp"
 #include <cuda_runtime.h>
 #include "dispersion.cuh"
 #include "../src/ww_kokkos/prop_map3_core.hpp"
@@ -6,6 +7,7 @@
 #include "propagation.cuh"
 #include "source_grid.cuh"
 #include "dia.cuh"
+#include "source_step.cuh"
 #include <memory>
 #include <sstream>
 
@@ -483,6 +485,21 @@ class Spectrum {
       int high;
       check(cudaMemcpy(&high, &dia_->nfrhgh, sizeof(high), cudaMemcpyDeviceToHost), "read DIA extent");
       if (high != 31) throw std::runtime_error("unsupported full-case DIA extent");
+      const auto& src = *grid.sources;
+      if (ww::st4::nint(src.q.ssdsc[0]) != 1 || src.q.stab3)
+        throw std::runtime_error("unsupported ST4 switch combination");
+      nr_ = ww::srce::srce_work_reals(src.p, src.q);
+      ni_ = ww::srce::srce_work_ints(src.p, src.q);
+      check(cudaMalloc(&bindings_, sizeof(*bindings_)), "allocate source bindings");
+      check(cudaMemset(bindings_, 0, sizeof(*bindings_)), "clear source bindings");
+      full_case::bind_sources<<<1, 1>>>(bindings_, sources_, spectral_, dia_);
+      check(cudaGetLastError(), "bind source tables");
+      check(cudaMalloc(&points_, grid.nsea * sizeof(*points_)), "allocate source state");
+      check(cudaMemset(points_, 0, grid.nsea * sizeof(*points_)), "clear source state");
+      check(cudaMalloc(&source_r_, grid.nsea * (nr_ + 6 * full_case::dia_length) * sizeof(float)),
+            "allocate source work");
+      check(cudaMalloc(&source_i_, grid.nsea * ni_ * sizeof(int)), "allocate source indices");
+      check(cudaMalloc(&hs_, grid.nsea * sizeof(unsigned)), "allocate wave height");
       check(cudaMalloc(&clock_, 24 * sizeof(Step)), "allocate forecast clock");
       full_case_clock<<<12, 1>>>(grid.dtmax, grid.dtcfli, grid.dth, clock_);
       check(cudaGetLastError(), "forecast clock");
@@ -526,6 +543,11 @@ class Spectrum {
   void release() {
     cudaFree(indices_);
     cudaFree(spatial_);
+    cudaFree(hs_);
+    cudaFree(source_i_);
+    cudaFree(source_r_);
+    cudaFree(points_);
+    cudaFree(bindings_);
     cudaFree(dia_);
     cudaFree(sources_);
     cudaFree(spectral_);
@@ -586,23 +608,56 @@ class Spectrum {
     for (const auto bits : checks) {
       if (bits != 0) throw std::runtime_error("non-calm spectrum in initial output");
     }
-    std::uint32_t* device_hs = nullptr;
-    check(cudaMalloc(&device_hs, bytes), "allocate wave height");
-    full_case::significant_height<<<(grid.nsea + 127) / 128, 128>>>(
-        bins_, grid.nsea, grid.frequencies, dispersion_, device_hs);
-    std::vector<std::uint32_t> heights(grid.nsea);
-    const auto copied = cudaMemcpy(heights.data(), device_hs, bytes, cudaMemcpyDeviceToHost);
-    cudaFree(device_hs);
-    check(copied, "read significant wave height");
-    if (std::filesystem::exists(path)) throw std::runtime_error("output already exists");
-    std::ofstream output(path, std::ios::binary);
-    output.exceptions(std::ios::failbit | std::ios::badbit);
-    write_grid_header(output, grid);
-    write_hs_frame(output, grid, 20200101, 0, heights);
+    auto output = begin_output(grid, path);
+    write_height(output, grid, 0);
+    output.close();
+  }
+
+  void forecast(const Grid& grid, const std::filesystem::path& path) const {
+    auto output = begin_output(grid, path);
+    // W3WAVE:1109-1117,2430,2466. The time-zero pass initializes stress.
+    source(grid, 0, 1.f);
+    write_height(output, grid, 0);
+    for (int i = 0; i < 24; ++i) {
+      propagate(grid, i);
+      source(grid, 1 + i % 2, schedule_[i].dt);
+      if (schedule_[i].seconds % 3600 == 0)
+        write_height(output, grid, schedule_[i].seconds / 3600);
+    }
     output.close();
   }
 
  private:
+  void source(const Grid& grid, int it, float dt) const {
+    full_case::integrate<<<grid.nsea, 64>>>(bindings_, sources_, dispersion_, inputs_,
+        bins_, points_, it, dt, source_r_, nr_, source_i_, ni_);
+    check(cudaGetLastError(), "W3SRCE");
+  }
+
+  static std::ofstream begin_output(const Grid& grid, const std::filesystem::path& path) {
+    if (std::filesystem::exists(path)) throw std::runtime_error("output already exists");
+    std::ofstream output(path, std::ios::binary);
+    output.exceptions(std::ios::failbit | std::ios::badbit);
+    write_grid_header(output, grid);
+    return output;
+  }
+
+  void write_height(std::ostream& output, const Grid& grid, unsigned hour) const {
+    full_case::significant_height<<<(grid.nsea + 127) / 128, 128>>>(
+        bins_, grid.nsea, grid.frequencies, dispersion_, hs_);
+    check(cudaGetLastError(), "W3OUTG");
+    std::vector<std::uint32_t> heights(grid.nsea);
+    check(cudaMemcpy(heights.data(), hs_, grid.nsea * sizeof(unsigned), cudaMemcpyDeviceToHost),
+          "read significant wave height");
+    write_hs_frame(output, grid, 20200101, hour * 10000, heights);
+  }
+
+  int nr_ = 0, ni_ = 0;
+  full_case::SourceBindings* bindings_ = nullptr;
+  full_case::Point* points_ = nullptr;
+  float* source_r_ = nullptr;
+  int* source_i_ = nullptr;
+  unsigned* hs_ = nullptr;
   static constexpr int chunk = 288;
   static constexpr int nf = 80 * (120 + 3);
   static constexpr int nwr = nf + ww::prop::xyp3_work_reals(120, 80, 9204);
@@ -655,9 +710,9 @@ int main(int argc, char** argv) {
       }
       const Spectrum spectrum(grid, read_wind(dir / "ww3_shel.nml"));
       if (mode == "--forecast") {
-        spectrum.propagate(grid, 0);
-        check(cudaDeviceSynchronize(), "complete first propagation step");
-        throw std::runtime_error("forecast incomplete after propagation: W3SRCE pending");
+        spectrum.forecast(grid, "out_grd.ww3");
+        std::cout << "Completed 12 h on CUDA device 0\n";
+        return 0;
       }
       if (argc == 4) spectrum.write_initial_grid(grid, argv[3]);
       std::cout << "Calm spectrum initialized on CUDA device 0\n";
