@@ -189,6 +189,18 @@ void print_schedule(const Grid& grid) {
               << ' ' << step.facth << ' ' << step.fack << '\n';
 }
 
+// W3INITMD:1180–1182 at cd057c92 sets every calm-start bin to positive
+// zero. A nonzero or invalid bin requires the general W3OUTG integration.
+__global__ void check_calm_columns(const float* spectrum, unsigned int nspec,
+                                   unsigned int nsea, unsigned int* column_bits) {
+  const unsigned int point = blockIdx.x * blockDim.x + threadIdx.x;
+  if (point >= nsea) return;
+  const float* column = spectrum + static_cast<size_t>(point + 1) * nspec;
+  unsigned int bits = 0;
+  for (unsigned int i = 0; i < nspec; ++i) bits |= __float_as_uint(column[i]);
+  column_bits[point] = bits;
+}
+
 class Spectrum {
  public:
   explicit Spectrum(const Grid& grid) {
@@ -212,12 +224,23 @@ class Spectrum {
   // The calm-start spectrum has positive zero in all bins and zero energy.
   // Export only an HS frame, never a full-spectrum host copy.
   void write_initial_grid(const Grid& grid, const std::filesystem::path& path) const {
-    std::vector<std::uint32_t> hs(grid.nsea, 0);
+    std::vector<std::uint32_t> checks(grid.nsea);
+    unsigned int* column_bits = nullptr;
+    const auto bytes = grid.nsea * sizeof(unsigned int);
+    check(cudaMalloc(&column_bits, bytes), "allocate calm-start check");
+    check_calm_columns<<<(grid.nsea + 127) / 128, 128>>>(
+        bins_, grid.nth * grid.nk, grid.nsea, column_bits);
+    const auto status = cudaMemcpy(checks.data(), column_bits, bytes, cudaMemcpyDeviceToHost);
+    cudaFree(column_bits);
+    check(status, "read calm-start check");
+    for (const auto bits : checks) {
+      if (bits != 0) throw std::runtime_error("non-calm spectrum in initial output");
+    }
     if (std::filesystem::exists(path)) throw std::runtime_error("output already exists");
     std::ofstream output(path, std::ios::binary);
     output.exceptions(std::ios::failbit | std::ios::badbit);
     write_grid_header(output, grid);
-    write_hs_frame(output, grid, 20200101, 0, hs);
+    write_hs_frame(output, grid, 20200101, 0, std::vector<std::uint32_t>(grid.nsea, 0));
     output.close();
   }
 
