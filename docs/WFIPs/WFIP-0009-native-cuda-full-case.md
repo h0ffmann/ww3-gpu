@@ -72,9 +72,31 @@ Keep the spectrum resident through the time loop. Transfer forcing inputs and
 the results required for output.
 
 Use the original case inputs, simulation clock, output schedule and file formats.
-Time the standalone process from invocation through the final output write using
-`/usr/bin/time`. Prepare inputs outside the timed interval, matching the baseline
-timing boundary. Use a fresh run directory each time and profile separately.
+Time the standalone forecast process from invocation through the final raw grid
+write using `/usr/bin/time`. Prepare inputs and export NetCDF outside that interval.
+(v) The baseline runner brackets `ww3_shel` with timestamps and runs `ww3_ounf`
+afterward. For rental scenarios that include NetCDF delivery, record the export
+time separately and include it in the billed duration. Use fresh run directories
+and profile separately.
+
+### Full-case port inventory
+
+(v) The runner loads [bench_small](../../kokkos/tests/fixtures/bench_small),
+enables hourly significant wave height output, and selects
+[`switch_lab_ompg`](../../switches/switch_lab_ompg) for the archived timed build.
+The fixture uses homogeneous wind and the timed runner has no `ww3_strt` namelist
+for this case. The following entry points were checked in WW3 at
+`cd057c92bee0775f176203b4edec5b35be400f58`. They bound the implementation work.
+A standalone execution trace is pending ⚠.
+
+| Operation | Pinned source | Standalone work |
+|---|---|---|
+| Grid and initial model state | `model/src/ww3_shel.F90:1946`, `model/src/w3initmd.F90:750,1115` | Read the prepared grid on the host. Reproduce initial model arithmetic on the device. |
+| Time advancement | `model/src/ww3_shel.F90:2584`, `model/src/w3wavemd.F90:1164` | Reproduce time and step selection on the device. |
+| Homogeneous wind and wind update | `model/src/ww3_shel.F90:2134`, `model/src/w3wavemd.F90:1255–1269` | Port homogeneous forcing setup. Reuse [the wind update arithmetic](../../kokkos/src/ww_kokkos/updt_uwnd.hpp) for the applicable branch. |
+| Spectral and spatial propagation | `model/src/w3wavemd.F90:1895,2107,2324` | Reuse [the CUDA propagation arithmetic](../../kokkos/cuda/generated/K_prop3.cu) and supply the coefficient and index state it currently receives through the shims. |
+| Source integration | `model/src/w3wavemd.F90:2466,2559` | Reuse [the CUDA source integration arithmetic](../../kokkos/cuda/generated/K_srce.cu) after reproducing its input and scratch state. |
+| Significant wave height and output | `model/src/w3wavemd.F90:2763,2767,2962` | Reuse [the CUDA field calculation](../../kokkos/cuda/generated/K_outg.cu), then serialize the raw grid records on the host. |
 Archive device identity, revisions, compile options, raw times and output hashes.
 
 ## 6. Parity and physics impact
@@ -132,6 +154,50 @@ timer measures selected device work and cannot provide billable process time.
 ### Checked live
 
 - 2026-12-21, local `nvidia-smi -L` and repository sources at `197a063`.
+
+### Existing output comparisons
+
+(v) On 2026-12-21, file comparisons against the saved OpenMP Fortran run gave
+the following results. The OpenMP archive's `perf.tsv` identifies a dirty tree
+at `7a993e3` with WW3 at `5123f40d`. The CUDA diagnostic is a separate archive.
+These are comparisons of saved files, and the original timing series and
+standalone output still need separate comparisons ⚠.
+
+| Saved output | Raw grid | NetCDF |
+|---|---|---|
+| OpenMP Kokkos, all three repeats | identical | identical |
+| NOAA | identical | different bytes |
+| CUDA diagnostic with host-spectrum poisoning, Fortran path | identical | identical |
+| CUDA diagnostic with host-spectrum poisoning, Kokkos path | different bytes | different bytes |
+
+Set `WW3GPU_RUNS` to the parent directory of the saved runs to repeat these checks.
+
+```bash
+ref="$WW3GPU_RUNS/ww3-gpu-full-openmp/fortran"
+diagnostic="$WW3GPU_RUNS/cuda-diagnostic-full-current-poison-on/ww3-gpu-full-cuda"
+for run in "$WW3GPU_RUNS"/ww3-gpu-full-openmp/{kokkos,kokkos-2,kokkos-3} \
+  "$WW3GPU_RUNS/ww3-noaa-full" "$diagnostic"/{fortran,kokkos}; do
+  for file in out_grd.ww3 ww3.field.nc; do
+    if [ -s "$ref/$file" ] && [ -s "$run/$file" ]; then
+      cmp "$ref/$file" "$run/$file"
+      printf 'cmp exit=%s %s/%s\n' "$?" "$run" "$file"
+    else
+      printf 'missing or empty %s/%s\n' "$run" "$file"
+    fi
+  done
+done
+```
+
+### Build checked
+
+(v) In the lab CUDA shell, the existing target built with CUDA 12.9.86 for
+the RTX 4090. It produces a static boundary-loop library. The solver target
+in §7 still has to be implemented.
+
+```bash
+cmake -S kokkos/cuda -B build/wfip-0009-pinned -DCMAKE_CUDA_ARCHITECTURES=89
+cmake --build build/wfip-0009-pinned
+```
 
 ### Not checked
 
