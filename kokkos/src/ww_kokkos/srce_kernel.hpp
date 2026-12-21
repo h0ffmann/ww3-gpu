@@ -328,7 +328,8 @@ struct SrcePoint {
       for (int is = 0; is < nspec; ++is) llws[is] = 1;
       o.tauwx = 0;
       o.tauwy = 0;
-      o.ustar = 0;
+      // MetOcean 7.14 w3srcemd.F90:1071,1178,1891 (7b9081da).
+      o.ustar = p.metocean714 ? 0.001f : 0.f;
       o.ustdir = 0;
     } else {
       // :1080 reads LLWS before anything sets it; its only output that depends on
@@ -342,6 +343,7 @@ struct SrcePoint {
     for (int is = 0; is < nspec; ++is) specinit[is] = spec[is];  // :1134
     st.fage = 0;
     // :1178, FAGE = 0 kept as the build's "+ 0.0".
+    if (p.metocean714) o.ustar = mx(0.001f, o.ustar);
     st.fhigh = mx((p.ffxfm + static_cast<Real>(0.)) * mx(st.fmeanws, st.fmean1),
                   p.ffxpm / o.ustar);
     st.done = 0;
@@ -554,6 +556,7 @@ struct SrcePoint {
     st.fage = p.ffxfa * dm::tanhf((((in.u10abs * static_cast<Real>(0.3)) * st.fmeanws) *
                                       kTpi) / kGrav);
     const Real fh1 = (p.ffxfm + st.fage) * st.fmean1;
+    if (p.metocean714) o.ustar = mx(0.001f, o.ustar);
     const Real fh2 = p.ffxpm / o.ustar;
     st.fhigh = mn(mx(fh1, fh2), g.sig[nk - 1]);
     st.nkh = mxi(mni(st.nkh1, st4::fint(p.facti1 *
@@ -836,6 +839,7 @@ KOKKOS_FUNCTION inline void srce_post_spr4_single(const Params& p, const Grid& g
   stc.fage = p.ffxfa * dm::tanhf((((ctx->spr4.u * static_cast<Real>(0.3)) * stc.fmeanws) * kTpi) /
                                  kGrav);
   const Real fh1 = (p.ffxfm + stc.fage) * stc.fmean1;
+  if (p.metocean714) oc.ustar = mx(0.001f, oc.ustar);
   const Real fh2 = p.ffxpm / oc.ustar;
   stc.fhigh = mn(mx(fh1, fh2), g.sig[nk - 1]);
   stc.nkh = mxi(mni(stc.nkh1, st4::fint(p.facti1 *
@@ -1182,7 +1186,8 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
     if (in.it == 0) {
       o.tauwx = 0;
       o.tauwy = 0;
-      o.ustar = 0;
+      // MetOcean 7.14 w3srcemd.F90:1071,1178,1891 (7b9081da).
+      o.ustar = p.metocean714 ? 0.001f : 0.f;
       o.ustdir = 0;
     }
   });
@@ -1205,6 +1210,7 @@ KOKKOS_INLINE_FUNCTION void w3srce_team_device(
     State& stc = *ctx->st;
     oc.tws = static_cast<Real>(1.) / stc.fmeanws;
     stc.fage = 0;
+    if (p.metocean714) oc.ustar = mx(0.001f, oc.ustar);
     stc.fhigh = mx((p.ffxfm + static_cast<Real>(0.)) * mx(stc.fmeanws, stc.fmean1),
                    p.ffxpm / oc.ustar);
     stc.done = 0;
