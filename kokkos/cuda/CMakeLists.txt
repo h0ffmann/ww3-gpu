@@ -49,7 +49,7 @@ if(TARGET ww3_cuda)
   set(pr3_dir "${CMAKE_CURRENT_BINARY_DIR}/pr3")
   file(MAKE_DIRECTORY "${pr3_dir}")
   target_include_directories(ww3_cuda PRIVATE "${pr3_dir}" "${CMAKE_CURRENT_SOURCE_DIR}/../src")
-  foreach(unit real st4_params prop_loops prop_params prop_qck1 prop_qck2 prop_qck3 prop_ktp3 prop_xyp3)
+  foreach(unit real st4_params srce_params prop_loops prop_params prop_qck1 prop_qck2 prop_qck3 prop_ktp3 prop_xyp3)
     set(header "${CMAKE_CURRENT_SOURCE_DIR}/../src/ww_kokkos/${unit}.hpp")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${header}")
     file(READ "${header}" body)
@@ -72,4 +72,16 @@ if(TARGET ww3_cuda)
     string(REPLACE "Kokkos::quiet_NaN_v<Real>" "NAN" body "${body}")
     file(CONFIGURE OUTPUT "${pr3_dir}/${unit}.hpp" CONTENT "@body@" @ONLY)
   endforeach()
+endif()
+
+if(TARGET ww3_cuda)
+  set(math_src "${CMAKE_CURRENT_SOURCE_DIR}/../tools/libm_bits")
+  find_program(WW_LIBM_HOST_CXX NAMES g++ c++ REQUIRED)
+  add_custom_command(OUTPUT "${pr3_dir}/ww_libm_tables.hpp"
+    COMMAND "${WW_LIBM_HOST_CXX}" -std=c++20 -O2 -ffp-contract=off -o "${pr3_dir}/gen_tables"
+            "${math_src}/gen_tables.cpp" -lmvec -lm
+    COMMAND "${pr3_dir}/gen_tables" "${pr3_dir}/ww_libm_tables.hpp"
+    DEPENDS "${math_src}/gen_tables.cpp" "${math_src}/glibc_mathf.hpp" VERBATIM)
+  target_sources(ww3_cuda PRIVATE "${pr3_dir}/ww_libm_tables.hpp")
+  target_include_directories(ww3_cuda PRIVATE "${math_src}")
 endif()

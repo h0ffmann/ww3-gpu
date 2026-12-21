@@ -4,6 +4,9 @@
 #include "../src/ww_kokkos/prop_map3_core.hpp"
 #include "../src/fortran_iface/ww_kokkos_c.hpp"
 #include "propagation.cuh"
+#include "source_grid.cuh"
+#include "dia.cuh"
+#include <memory>
 #include <sstream>
 
 #include <array>
@@ -32,7 +35,7 @@ std::array<unsigned char, Size> read_record(std::istream& input) {
   std::array<unsigned char, Size> record{};
   if (!input.read(reinterpret_cast<char*>(marker.data()), marker.size()) ||
       read_word(marker.data()) != Size ||
-      !input.read(reinterpret_cast<char*>(record.data()), record.size()) ||
+      (Size && !input.read(reinterpret_cast<char*>(record.data()), record.size())) ||
       !input.read(reinterpret_cast<char*>(marker.data()), marker.size()) ||
       read_word(marker.data()) != Size) {
     throw std::runtime_error("unexpected or truncated mod_def.ww3 record");
@@ -59,6 +62,7 @@ struct Grid {
   SpectralGrid pr3{};
   ww::prop::Params spatial{};
   float sx{}, sy{};
+  std::unique_ptr<full_case::SourceGrid> sources;
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -171,13 +175,39 @@ Grid read_grid(const std::filesystem::path& path) {
   }
   for (unsigned i = 0; i < grid.nsea; ++i)
     pr.curvature[i] = real(parameters.data() + 4 * (18 + 2 * (grid.nsea + 1) + i + 1));
-  // W3IOGR:984-991,1957. Skip the intervening source records by marker.
-  for (int i = 0; i < 12; ++i) {
-    std::array<unsigned char, 4> marker{}, end{};
-    input.read(reinterpret_cast<char*>(marker.data()), 4);
-    input.seekg(read_word(marker.data()), std::ios::cur);
-    if (!input.read(reinterpret_cast<char*>(end.data()), 4) || marker != end)
-      throw std::runtime_error("invalid source record before PR3 parameters");
+  read_record<192>(input);
+  read_record<0>(input);
+  read_record<32>(input);
+  grid.sources = std::make_unique<full_case::SourceGrid>();
+  auto& src = *grid.sources;
+  full_case::read_sources(input, src);
+  const auto param = [&](unsigned i) { return real(parameters.data() + 4 * i); };
+  auto& p = src.p;
+  auto& q = src.q;
+  p.dtmax = grid.dtmax;
+  p.dtmin = param(3);
+  p.dmin = param(4);
+  const unsigned ice = 18 + 3 * (grid.nsea + 1) + 5;
+  p.iicedisp = read_word(parameters.data() + 4 * ice);
+  for (unsigned i = 0; i < 4; ++i) p.icescales[i] = param(ice + 1 + i);
+  p.ic_numerics = read_word(parameters.data() + parameters.size() - 12);
+  q.aaircmin = param(parameters.size() / 4 - 2);
+  q.aairgb = param(parameters.size() / 4 - 1);
+  q.dth = grid.dth;
+  q.xfr = spec(sigma - 2);
+  const unsigned tail = dden + grid.nk + bins;
+  q.fte = spec(tail);
+  q.ftf = spec(tail + 1);
+  p.fttr = spec(tail + 3);
+  p.facti1 = spec(tail + 5);
+  p.facti2 = spec(tail + 6);
+  p.fachfa = spec(tail + 7);
+  src.fachfe = spec(tail + 8);
+  for (unsigned i = 0; i < grid.nth; ++i) src.th[i] = spec(2 * extended + 1 + i);
+  for (unsigned k = 0; k < grid.nk; ++k) src.dden[k] = spec(dden + k);
+  for (unsigned i = 0; i < bins; ++i) {
+    src.sig2[i] = spec(sigma + grid.nk + 2 + i);
+    src.dden2[i] = spec(dden + grid.nk + i);
   }
   const auto spreading = read_record<8>(input);
   grid.sx = real(spacing.data());
@@ -441,9 +471,18 @@ class Spectrum {
     const std::size_t bytes = std::size_t{grid.nth} * grid.nk * (grid.nsea + 1) * sizeof(float);
     check(cudaMalloc(&bins_, bytes), "allocate device spectrum");
     try {
+      check(cudaMalloc(&sources_, sizeof(*sources_)), "allocate source tables");
+      check(cudaMemcpy(sources_, grid.sources.get(), sizeof(*sources_), cudaMemcpyHostToDevice),
+            "upload source tables");
       check(cudaMalloc(&spectral_, sizeof(grid.pr3)), "allocate spectral grid");
       check(cudaMemcpy(spectral_, &grid.pr3, sizeof(grid.pr3), cudaMemcpyHostToDevice),
             "upload spectral grid");
+      check(cudaMalloc(&dia_, sizeof(*dia_)), "allocate DIA addresses");
+      full_case::initialize_dia<<<1, 1>>>(sources_, spectral_->sig, dia_);
+      check(cudaGetLastError(), "initialize DIA");
+      int high;
+      check(cudaMemcpy(&high, &dia_->nfrhgh, sizeof(high), cudaMemcpyDeviceToHost), "read DIA extent");
+      if (high != 31) throw std::runtime_error("unsupported full-case DIA extent");
       check(cudaMalloc(&clock_, 24 * sizeof(Step)), "allocate forecast clock");
       full_case_clock<<<12, 1>>>(grid.dtmax, grid.dtcfli, grid.dth, clock_);
       check(cudaGetLastError(), "forecast clock");
@@ -487,6 +526,8 @@ class Spectrum {
   void release() {
     cudaFree(indices_);
     cudaFree(spatial_);
+    cudaFree(dia_);
+    cudaFree(sources_);
     cudaFree(spectral_);
     cudaFree(clock_);
     cudaFree(scratch_);
@@ -571,6 +612,8 @@ class Spectrum {
   Step schedule_[24]{};
   SpatialGrid* spatial_ = nullptr;
   int* indices_ = nullptr;
+  full_case::DiaTables* dia_ = nullptr;
+  full_case::SourceGrid* sources_ = nullptr;
   SpectralGrid* spectral_ = nullptr;
   Step* clock_ = nullptr;
   float* scratch_ = nullptr;
