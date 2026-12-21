@@ -140,10 +140,10 @@ jobs:
 
       - name: Fetch WW3's w3kokkosmd.F90 at the pinned WW3 commit (no full WW3 clone)
         run: |
-          sha=$(git ls-tree HEAD WW3 | awk '{print $3}')
-          mkdir -p WW3/model/src
+          sha=$(git ls-tree HEAD WW3-kokkos | awk '{print $3}')
+          mkdir -p WW3-kokkos/model/src
           curl -fsSL "https://raw.githubusercontent.com/h0ffmann/WW3/$sha/model/src/w3kokkosmd.F90" \
-            -o WW3/model/src/w3kokkosmd.F90
+            -o WW3-kokkos/model/src/w3kokkosmd.F90
 
       # Upstream Nix; picasso's flake pins the toolchain it then builds. The store is cached by
       # the lock of the pratico flake: picasso's own packages (kokkos-openmp, ptscotch-static,

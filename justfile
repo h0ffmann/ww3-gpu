@@ -613,11 +613,11 @@ _picasso-full:
     @[ -f picasso/flake.nix ] || { echo "vm: checking out all of picasso (was sparse: labs/pratico)"; git -C picasso sparse-checkout disable; }
     @[ "$(git -C picasso rev-parse --is-shallow-repository)" = false ] || { echo "vm: fetching picasso's full history (was shallow)"; git -C picasso fetch --unshallow; }
 
-# Add the WW3 fork as ./WW3, or initialise it after a fresh clone.
+# Add the WW3 fork as ./WW3-kokkos, or initialise it after a fresh clone.
 src-init:
     bash {{src_script}} .
 
-# Move the WW3 pin to the fork's latest <branch> and stage it.
+# Move the WW3-kokkos pin to the fork's latest <branch> and stage it.
 src-up branch="develop":
     bash {{src_script}} . --bump --branch {{branch}}
 
@@ -625,7 +625,7 @@ src-up branch="develop":
 src-sync branch="develop":
     bash {{src_script}} . --sync --push --bump --branch {{branch}}
 
-# Pin ./WW3 to an unmerged upstream pull request, e.g. `just src-pr 1234`.
+# Pin ./WW3-kokkos to an unmerged upstream pull request, e.g. `just src-pr 1234`.
 src-pr n:
     bash {{src_script}} . --pr {{n}}
 
@@ -636,10 +636,10 @@ ww3-base *args:
 
 # WW3 pinned commit vs. fork and upstream tips.
 src-st:
-    @git submodule status -- WW3
-    @git -C WW3 fetch --quiet origin develop && git -C WW3 fetch --quiet upstream develop
-    @echo "pinned: $(git -C WW3 rev-parse --short HEAD)  fork/develop: $(git -C WW3 rev-parse --short origin/develop)  upstream/develop: $(git -C WW3 rev-parse --short upstream/develop)"
-    @echo "fork is $(git -C WW3 rev-list --count origin/develop..upstream/develop) commits behind upstream"
+    @git submodule status -- WW3 WW3-kokkos
+    @git -C WW3-kokkos fetch --quiet origin develop && git -C WW3-kokkos fetch --quiet upstream develop
+    @echo "pinned: $(git -C WW3-kokkos rev-parse --short HEAD)  fork/develop: $(git -C WW3-kokkos rev-parse --short origin/develop)  upstream/develop: $(git -C WW3-kokkos rev-parse --short upstream/develop)"
+    @echo "fork is $(git -C WW3-kokkos rev-list --count origin/develop..upstream/develop) commits behind upstream"
 
 # Fast-forward the h0ffmann/WW4 fork from NOAA-EMC/WW4, push it, and bump ./WW4.
 ww4-sync branch="develop":

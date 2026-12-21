@@ -454,7 +454,7 @@ def write_or_check(check):
 def measure():
     meta_w, _ = meta_and_rows(PORTS)
     rev = meta_w["ww3_rev"]
-    ww3 = ROOT / "WW3"
+    ww3 = ROOT / "WW3-kokkos"
     files = subprocess.run(["git", "-C", str(ww3), "ls-tree", "-r", "--name-only", rev, "model/src"],
                            check=True, capture_output=True, text=True).stdout.split()
     routine = re.compile(r"^\s*(?:(?:recursive|pure|elemental|module)\s+)*(?:subroutine|(?:[a-z ()*0-9=,]*\s)?function)\s+\w+", re.I)

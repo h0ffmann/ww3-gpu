@@ -1,7 +1,7 @@
 # docker/Dockerfile reads only these; everything else stays out of the build context.
 *
 !kokkos/
-!WW3/
+!WW3-kokkos/
 !WW3-noaa/
 !WW4/
 !switches/switch_lab_shrd
@@ -12,10 +12,10 @@
 kokkos/build/
 **/.git
 **/__pycache__
-WW3/regtests/*/work*
-WW3/regtests/
-!WW3/regtests/ww3_ts1/
-WW3/manual/
+WW3-kokkos/regtests/*/work*
+WW3-kokkos/regtests/
+!WW3-kokkos/regtests/ww3_ts1/
+WW3-kokkos/manual/
 WW3-noaa/regtests/
 WW3-noaa/manual/
 WW3-noaa/docs/

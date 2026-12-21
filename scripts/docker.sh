@@ -46,7 +46,7 @@ labels() {
     "org.opencontainers.image.revision=$(git -C "$root" rev-parse HEAD 2>/dev/null || echo "?")" \
     "org.opencontainers.image.licenses=MIT" \
     "io.github.h0ffmann.ww3-gpu.ww3-noaa=$(noaa_rev)" \
-    "io.github.h0ffmann.ww3-gpu.ww3=$(pin WW3)"
+    "io.github.h0ffmann.ww3-gpu.ww3=$(pin WW3-kokkos)"
 }
 
 if [ "${1:-}" = --self-test ]; then
@@ -96,7 +96,7 @@ cmd="${1:-}"; [ -n "$cmd" ] || usage; shift
 case "$cmd" in
   build)
     tag="${1:-local}"
-    # --ww3-noaa is built from pure NOAA WW3 (WW3-noaa/, the fork's base commit), --ww3-gpu from the fork (WW3/).
+    # --ww3-noaa is built from pure NOAA WW3 (WW3-noaa/, the fork's base commit), --ww3-gpu from the fork (WW3-kokkos/).
     [ -n "$dry" ] || bash "$root/scripts/ww3_base.sh" export >/dev/null
     # WW4's sources and its yaml-cpp/googletest are compiled in the build stage.
     [ -n "$dry" ] || [ -f "$root/WW4/externals/yaml-cpp/CMakeLists.txt" ] || {
@@ -105,7 +105,7 @@ case "$cmd" in
     }
     mapfile -t lab < <(labels ww3-gpu "WW3 (NOAA, --ww3-noaa) and ww3-gpu (Kokkos OpenMP, --ww3-gpu) compiled side by side, and WW4; binaries only")
     do_or_say docker build -f "$root/docker/Dockerfile" -t "ww3-gpu:$tag" "${lab[@]}" \
-      --build-arg "WW3_GPU_REV=$(rev "$root")" --build-arg "WW3_REV=$(rev "$root/WW3")" \
+      --build-arg "WW3_GPU_REV=$(rev "$root")" --build-arg "WW3_REV=$(rev "$root/WW3-kokkos")" \
       --build-arg "WW3_NOAA_REV=$(noaa_rev)" \
       --build-arg "WW4_REV=$(rev "$root/WW4")" "$root" ;;
   run)
@@ -125,7 +125,7 @@ case "$cmd" in
     [ -z "${WW3GPU_CUDA_DEVEL:-}" ] || cuda_args+=(--build-arg "CUDA_DEVEL=$WW3GPU_CUDA_DEVEL")
     [ -z "${WW3GPU_CUDA_RUNTIME:-}" ] || cuda_args+=(--build-arg "CUDA_RUNTIME=$WW3GPU_CUDA_RUNTIME")
     do_or_say docker build -f "$root/docker/Dockerfile.cuda" -t "ww3-gpu-cuda:${1:-local}" "${lab[@]}" "${cuda_args[@]}" \
-      --build-arg "WW3_GPU_REV=$(rev "$root")" --build-arg "WW3_REV=$(rev "$root/WW3")" \
+      --build-arg "WW3_GPU_REV=$(rev "$root")" --build-arg "WW3_REV=$(rev "$root/WW3-kokkos")" \
       --build-arg "WW3_NOAA_REV=$(noaa_rev)" "$root" ;;
   run-cuda)
     # --gpus all needs the NVIDIA Container Toolkit on the host. -it when there is a terminal: the
@@ -151,7 +151,7 @@ case "$cmd" in
     # .gitmodules uses ssh URLs, hence https; a pin on a topic branch may not be fetched by
     # `submodule update`, so the fallback fetches the SHA itself.
     export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf GIT_CONFIG_VALUE_0=git@github.com:
-    for sm in WW3 WW4; do
+    for sm in WW3-kokkos WW4; do
       if [ -n "$dry" ]; then say git submodule update --init --depth 1 "$sm"; continue; fi
       git -C "$root" submodule update --init --depth 1 "$sm" || {
         sha=$(git -C "$root" ls-tree HEAD "$sm" | awk '{print $3}')

@@ -60,7 +60,7 @@ if [ "$(cat "$out/ww3.toolchain" 2>/dev/null)" != "$toolchain" ]; then
   printf '%s\n' "$toolchain" > "$out/ww3.toolchain"
 fi
 printf '%s\n' "$switch_now" > "$out/switch"
-[ -f "$wb/CMakeCache.txt" ] || cmake -S "$root/WW3" -B "$wb" -DSWITCH="$out/switch" -DCMAKE_BUILD_TYPE=Release \
+[ -f "$wb/CMakeCache.txt" ] || cmake -S "$root/WW3-kokkos" -B "$wb" -DSWITCH="$out/switch" -DCMAKE_BUILD_TYPE=Release \
   -DWW_KOKKOS=ON -DCMAKE_PREFIX_PATH="$kprefix;${CMAKE_PREFIX_PATH:-}" > "$out/ww3.configure.log" 2>&1 \
   || { tail -30 "$out/ww3.configure.log"; exit 1; }
 cmake --build "$wb" -j"$jobs" > "$out/ww3.build.log" 2>&1 || { grep -E -A8 "Error|error:" "$out/ww3.build.log" | head -40; exit 1; }
@@ -74,7 +74,7 @@ echo ">> built: WW3 ($switch_now) in $wb, the driver $drv"
 prepare() { # <case> <dir>: the case's inputs, as scripts/ww3-gpu.sh prepares them
   rm -rf -- "$2" && mkdir -p "$2"
   if [ "$1" = ww3_ts1 ]; then
-    cp "$root"/WW3/regtests/ww3_ts1/input/* "$2"/
+    cp "$root"/WW3-kokkos/regtests/ww3_ts1/input/* "$2"/
     cp "$2/ww3_grid_ST4_T475.nml" "$2/ww3_grid.nml"
     sed -i 's#\.\./input/#./#g' "$2"/*.nml "$2"/*.inp
   else

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The GPU image: --ww3-gpu on Kokkos' CUDA backend (scripts/ww3-gpu.sh --ww3-gpu <case> --gpu), the
-# fork WW3/ with the KOKKOS switch linked to the port built with the cuda-release preset. No Nix:
+# fork WW3-kokkos/ with the KOKKOS switch linked to the port built with the cuda-release preset. No Nix:
 # NVIDIA's CUDA image on Ubuntu 26.04, Kokkos built from its tarball with CUDA, and a final image
 # that keeps the compiled programs, their runtime libraries and the case inputs, not the sources.
 # --ww4 stays in the CPU image (docker/Dockerfile); this one runs --ww3-gpu --gpu, and --ww3-noaa on the
@@ -47,7 +47,7 @@ ENV PATH=/opt/kokkos/bin:$PATH
 
 WORKDIR /src
 COPY kokkos/ kokkos/
-COPY WW3/ WW3/
+COPY WW3-kokkos/ WW3-kokkos/
 COPY WW3-noaa/ WW3-noaa/
 COPY switches/switch_lab_ompg switches/
 
@@ -69,12 +69,12 @@ RUN cat switches/switch_lab_ompg > /tmp/switch_ww3 \
  && cmake --build /build/ww3 -j"$(nproc)" \
  && mkdir -p "$P/ww3" && cp -r /build/ww3/bin "$P/ww3/bin" \
  && printf '%s KOKKOS\n' "$(cat switches/switch_lab_ompg)" > /tmp/switch_ww3gpu \
- && cmake -S WW3 -B /build/ww3-gpu -DSWITCH=/tmp/switch_ww3gpu -DCMAKE_BUILD_TYPE=Release \
+ && cmake -S WW3-kokkos -B /build/ww3-gpu -DSWITCH=/tmp/switch_ww3gpu -DCMAKE_BUILD_TYPE=Release \
       -DWW_KOKKOS=ON "-DCMAKE_PREFIX_PATH=/opt/ww_kokkos;/opt/kokkos" -DCMAKE_CXX_COMPILER=nvcc_wrapper \
  && cmake --build /build/ww3-gpu -j"$(nproc)" \
  && mkdir -p "$P/ww3-gpu-cuda" && cp -r /build/ww3-gpu/bin "$P/ww3-gpu-cuda/bin" \
  && mkdir -p "$P/cases/ww3_ts1" \
- && cp -r WW3/regtests/ww3_ts1/input "$P/cases/ww3_ts1/input" \
+ && cp -r WW3-kokkos/regtests/ww3_ts1/input "$P/cases/ww3_ts1/input" \
  && cp -r kokkos/tests/fixtures/bench_small "$P/cases/bench_small"
 
 # The runtime packages: the packages (Ubuntu's and NVIDIA's) that own every library loaded.

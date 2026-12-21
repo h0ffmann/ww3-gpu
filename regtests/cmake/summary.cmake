@@ -1,6 +1,6 @@
 # record:summary (FIXTURES_CLEANUP): assemble <build>/summary.tsv from the rows the entries of
 # this run wrote, under a header naming the date, both commits, the machine, the command, the
-# selection and the backend; then fail if WW3/ was written (`git -C WW3 status --porcelain` not empty).
+# selection and the backend; then fail if WW3-kokkos/ was written (`git -C WW3-kokkos status --porcelain` not empty).
 # Columns: n, test, switch, built, ran, kokkos_log, test_comp (files differing/compared, WW3's
 # test.comp), nccmp_tol (PASS/FAIL/MISSING/n/a, kokkos/tools/nccmp-tol/tolerances.txt), judged
 # variables, wall_s, kokkos_spectra (the spectra the Kokkos routine computed, summed over the
@@ -111,5 +111,5 @@ message(STATUS "${nrows} row(s) in ${WW3GPU_OUT}/summary.tsv; logs in ${WW3GPU_O
 
 sh(st git -C "${WW3GPU_WW3}" status --porcelain)
 if(NOT st STREQUAL "")
-  message(FATAL_ERROR "ww3gpu_matrix: WW3/ was written (git -C WW3 status --porcelain):\n${st}")
+  message(FATAL_ERROR "ww3gpu_matrix: WW3-kokkos/ was written (git -C WW3-kokkos status --porcelain):\n${st}")
 endif()

@@ -64,7 +64,7 @@ jobs:
       # (scripts/ww3_base.sh), which it fetches by its SHA.
       - name: Fetch the pratico toolchain and the WW3 fork at their pinned commits
         run: |
-          for sm in picasso WW3; do
+          for sm in picasso WW3-kokkos; do
             depth=""; [ "$sm" != picasso ] && depth="--depth 1"
             # shellcheck disable=SC2086
             git -c url.https://github.com/.insteadOf=git@github.com: \
