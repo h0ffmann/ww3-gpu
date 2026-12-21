@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+from filecmp import cmp
 from pathlib import Path
 from statistics import median
 
@@ -189,3 +190,36 @@ def verify_hindcast() -> None:
     print("All nine NetCDF fields agree on valid bits:", 100 - len(different), "/ 100")
     print("Members with differences:", ", ".join(different))
     print("Largest absolute Hs difference (mm):", round(max(float(r["max_abs_hs"]) for r in audit)*1000, 6))
+
+
+def verify_kokkos_fortran(root: Path | None) -> None:
+    """Compare saved outputs for each same-executable Fortran and Kokkos pair."""
+    if root is None:
+        print("Set WW3_PARITY_RUNS to a saved run directory to compare its output files.")
+        return
+    if not root.is_dir():
+        raise FileNotFoundError(root)
+    cases = sorted({p.parent for p in root.rglob("kokkos") if p.is_dir()}
+                   | {p.parent for p in root.rglob("fortran") if p.is_dir()})
+    if not cases:
+        print("No saved fortran/ or kokkos/ run directories found.")
+        return
+    counts = dict.fromkeys(("identical", "different", "unavailable"), 0)
+    for case in cases:
+        repeats = sorted(p for p in case.glob("kokkos*")
+                         if p.is_dir() and (p.name == "kokkos" or
+                             p.name.removeprefix("kokkos-").isdigit()))
+        for candidate in repeats or [case / "kokkos"]:
+            for name in ("out_grd.ww3", "ww3.field.nc"):
+                reference = case / "fortran" / name
+                output = candidate / name
+                if any(not path.is_file() or not path.stat().st_size
+                       for path in (reference, output)):
+                    verdict = "unavailable"
+                else:
+                    verdict = "identical" if cmp(reference, output, shallow=False) else "different"
+                counts[verdict] += 1
+                print(f"{reference.relative_to(root)} vs {output.relative_to(root)}: {verdict}")
+    print(", ".join(f"{verdict}: {count}" for verdict, count in counts.items()))
+    if counts["different"]:
+        raise AssertionError("Saved outputs differ byte for byte.")

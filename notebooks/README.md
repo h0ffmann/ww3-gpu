@@ -1,11 +1,23 @@
 # WAVEWATCH III benchmark notebooks
 
-[24-hour quarter-degree benchmark](24h-quarter-degree-benchmark.ipynb)
-walks through a single runtime or a CPU and CUDA comparison. Its default
-analysis uses the repository's archived timings and produces figures
-without compiling WAVEWATCH III. For a user-supplied grid or a Gmsh mesh,
-see the [custom-grid forecast notebook](custom-grid-forecast.ipynb). Review [safety and personal verification](SAFETY.md)
-before enabling either live mode.
+Start with the [runtime comparison](runtime-comparison.ipynb) for timing figures
+and rental projections. It uses saved measurements and does not start a model run.
+
+| Notebook | Use it for |
+|---|---|
+| [24-hour forecast](24h-quarter-degree-benchmark.ipynb) | Quarter-degree forecast timing and output checks |
+| [Seven-day forecast](7d-quarter-degree-benchmark.ipynb) | Repeated forecasts, resource use, and pricing |
+| [30-day hindcast](30d-hindcast.ipynb) | South Atlantic historical wind cases |
+| [Custom-grid forecast](custom-grid-forecast.ipynb) | Run your own grid or Gmsh mesh |
+
+Shared code lives in [the notebook package](src/ww3_benchmark_notebooks/) and
+[plot and report helpers](profiling/). Past runs are under [executed](executed/)
+and [hindcast](hindcast/). The former speedups notebook links to the runtime
+comparison so older references still work.
+
+To compare saved files byte for byte, set `WW3_PARITY_RUNS` to the directory
+with paired `fortran/` and `kokkos/` runs and run the verification cell.
+Read the [hardware safety instructions](SAFETY.md) before enabling a live run.
 
 From the repository root, build the notebook helper package and start Jupyter
 in its locked uv environment.
@@ -40,7 +52,7 @@ uv run --isolated --no-project --python 3.12 --with ./build/python/dist/ww3_gpu-
 ~~~
 
 See the [forecast examples](../python/README.md#run-an-ocean-wave-forecast)
-for model and toolchain requirements. The [speedups notebook](speedups.ipynb)
+for model and toolchain requirements. The [runtime comparison notebook](runtime-comparison.ipynb)
 replays the saved timings without launching the model.
 
 Run the archived analysis with Papermill through uv.

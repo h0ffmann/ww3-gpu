@@ -206,6 +206,18 @@ initialization request with a restart file both fail before CUDA setup.
 The allocation call is compiled. Execution of `--initialize-only` on the
 device is pending owner-supervised validation under [the GPU rule](../../AGENTS.md#running-on-the-gpu-hard-rule) ⚠.
 
+### Initial raw grid output
+
+(v) The standalone raw grid serializer writes the model header, time, output
+flags, map and significant wave height. A host-side round trip passed `cmp`
+for the complete saved OpenMP Fortran file when the serializer received its
+archived height values. This checks serialization. The forecast must compute
+its own fields before comparison against the archived reference.
+
+The optional `INITIAL_GRID` argument to `--initialize-only` requests the calm
+start frame. This mode requires the same owner-supervised CUDA execution as
+device initialization. Later forecast frames and standalone parity are pending ⚠.
+
 ### Build checked
 
 (v) In the lab CUDA shell, the existing target built with CUDA 12.9.86 for

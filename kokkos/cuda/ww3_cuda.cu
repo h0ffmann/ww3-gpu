@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 
@@ -35,6 +36,8 @@ std::array<unsigned char, Size> read_record(std::istream& input) {
 
 struct Grid {
   std::uint32_t nx, ny, nsea, nth, nk;
+  std::string name;
+  std::vector<std::uint32_t> mask;
 };
 
 Grid read_grid(const std::filesystem::path& path) {
@@ -47,8 +50,9 @@ Grid read_grid(const std::filesystem::path& path) {
   if (id != expected) throw std::runtime_error("unsupported model definition identifier or version");
 
   const auto* dims = header.data() + expected.size();
-  const Grid grid{read_word(dims), read_word(dims + 4), read_word(dims + 8),
-                  read_word(dims + 12), read_word(dims + 16)};
+  Grid grid{read_word(dims), read_word(dims + 4), read_word(dims + 8),
+                  read_word(dims + 12), read_word(dims + 16),
+                  std::string(reinterpret_cast<const char*>(dims + 28), 30), {}};
   if (grid.nx != 120 || grid.ny != 80 || grid.nsea != 9204 || grid.nth != 24 ||
       grid.nk != 24 || read_word(dims + 20) != 0 || read_word(dims + 24) != 0) {
     throw std::runtime_error("expected the full-case dimensions with no boundary points");
@@ -61,7 +65,64 @@ Grid read_grid(const std::filesystem::path& path) {
     throw std::runtime_error("expected an open rectilinear Cartesian grid");
   }
   read_record<16>(input);  // Rectilinear spacing and origin.
+  // W3IOGR writes ZB followed by MAPTMP in Fortran (NY,NX) order.
+  // W3IOGO writes the same map with IX as the inner index.
+  const auto maps = read_record<224068>(input);
+  grid.mask.resize(grid.nx * grid.ny);
+  for (std::uint32_t iy = 0; iy < grid.ny; ++iy) {
+    for (std::uint32_t ix = 0; ix < grid.nx; ++ix) {
+      const auto mask = read_word(maps.data() + 4 * (grid.nsea + ix * grid.ny + iy));
+      if (mask != 0 && mask != 1 && mask != 8) {
+        throw std::runtime_error("unsupported full-case grid mask");
+      }
+      grid.mask[iy * grid.nx + ix] = mask;
+    }
+  }
   return grid;
+}
+
+// W3IOGO at cd057c92, lines 2670–2672, 2807 and 2833–2835.
+// The HS flag is FLOGRD(2,1), in Fortran array order.
+void write_word(std::ostream& output, std::uint32_t value) {
+  const unsigned char bytes[] = {static_cast<unsigned char>(value >> 24),
+                                 static_cast<unsigned char>(value >> 16),
+                                 static_cast<unsigned char>(value >> 8),
+                                 static_cast<unsigned char>(value)};
+  output.write(reinterpret_cast<const char*>(bytes), sizeof bytes);
+}
+
+void write_words(std::ostream& output, const std::vector<std::uint32_t>& words) {
+  const auto size = static_cast<std::uint32_t>(words.size() * 4);
+  write_word(output, size);
+  for (const auto word : words) write_word(output, word);
+  write_word(output, size);
+}
+
+void write_grid_header(std::ostream& output, const Grid& grid) {
+  constexpr std::string_view id = "WAVEWATCH III GRID OUTPUT FILE2019-10-04";
+  constexpr std::uint32_t groups = 10, fields_per_group = 20;
+  constexpr std::uint32_t undefined_bits = 0xc479f99a;  // -999.9f
+  constexpr std::uint32_t swell_partitions = 5;
+  constexpr auto size = static_cast<std::uint32_t>(id.size() + 30 + 7 * 4);
+  write_word(output, size);
+  output << id << grid.name;
+  for (const auto word : {groups, fields_per_group, grid.nsea, grid.nx, grid.ny,
+                          undefined_bits, swell_partitions}) {
+    write_word(output, word);
+  }
+  write_word(output, size);
+}
+
+void write_hs_frame(std::ostream& output, const Grid& grid, std::uint32_t day,
+                    std::uint32_t hhmmss, const std::vector<std::uint32_t>& hs_bits) {
+  if (hs_bits.size() != grid.nsea) throw std::runtime_error("unexpected HS field size");
+  std::vector<std::uint32_t> timestamp_and_flags(2 + 10 * 20);
+  timestamp_and_flags[0] = day;
+  timestamp_and_flags[1] = hhmmss;
+  timestamp_and_flags[3] = 1;
+  write_words(output, timestamp_and_flags);
+  write_words(output, grid.mask);
+  write_words(output, hs_bits);
 }
 
 void check(cudaError_t status, const char* operation) {
@@ -90,6 +151,18 @@ class Spectrum {
   Spectrum& operator=(const Spectrum&) = delete;
   ~Spectrum() { cudaFree(bins_); }
 
+  // The calm-start spectrum has positive zero in all bins and zero energy.
+  // Export only an HS frame, never a full-spectrum host copy.
+  void write_initial_grid(const Grid& grid, const std::filesystem::path& path) const {
+    std::vector<std::uint32_t> hs(grid.nsea, 0);
+    if (std::filesystem::exists(path)) throw std::runtime_error("output already exists");
+    std::ofstream output(path, std::ios::binary);
+    output.exceptions(std::ios::failbit | std::ios::badbit);
+    write_grid_header(output, grid);
+    write_hs_frame(output, grid, 20200101, 0, hs);
+    output.close();
+  }
+
  private:
   float* bins_ = nullptr;
 };
@@ -98,12 +171,13 @@ class Spectrum {
 
 int main(int argc, char** argv) {
   try {
-    if (argc != 3) {
-      std::cerr << "usage: ww3_cuda --inspect-grid|--initialize-only CASE_DIR\n";
+    if (argc < 3 || argc > 4) {
+      std::cerr << "usage: ww3_cuda --inspect-grid|--initialize-only CASE_DIR [INITIAL_GRID]\n";
       return 64;
     }
     const std::string_view mode(argv[1]);
-    if (mode != "--inspect-grid" && mode != "--initialize-only") {
+    if ((mode != "--inspect-grid" && mode != "--initialize-only") ||
+        (argc == 4 && mode != "--initialize-only")) {
       std::cerr << "ww3_cuda: forecast time stepping is unavailable\n";
       return 64;
     }
@@ -120,10 +194,12 @@ int main(int argc, char** argv) {
       if (devices != 1) throw std::runtime_error("expose exactly one CUDA device");
       check(cudaSetDevice(0), "select device");
       const Spectrum spectrum(grid);
+      if (argc == 4) spectrum.write_initial_grid(grid, argv[3]);
       std::cout << "Calm spectrum initialized on CUDA device 0\n";
     }
   } catch (const std::exception& error) {
     std::cerr << "ww3_cuda: " << error.what() << '\n';
     return 1;
   }
+  return 0;
 }
