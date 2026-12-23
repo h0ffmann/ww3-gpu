@@ -9,7 +9,7 @@
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
 [![release](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=release&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0)
-[![PyPI 1.0.0](https://img.shields.io/badge/PyPI-1.0.0-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0/)
+[![PyPI 1.0.1](https://img.shields.io/badge/PyPI-1.0.1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.1/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
 [![CPU OpenMP · 32 threads](https://img.shields.io/badge/CPU_OpenMP-32_threads_2.35x-1682D4?style=flat-square)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
 
@@ -293,35 +293,11 @@ Recalculate with `python3 pubs/preprint/component_cost.py`.
 | Software archive, every release with its own DOI (digital object identifier) | [Zenodo](https://doi.org/10.5281/zenodo.23221351), [release notes](RELEASES.md) |
 | Website, with the progress of the port | [wave.piabrota.art](https://wave.piabrota.art/) |
 
-> [!IMPORTANT]
-> **I dedicate ww3-gpu 1.0.0 to the memory of the woman who inspired me to return to university.**
->
-> “I create new possibilities for being, living and sharing.”
->
-> She was a historian, writer and entrepreneur who earned her doctorate in art history at UFRJ.
-> She passed away in late October 2025.
->
-> I returned to university in late 2026 to finish my degree. Her words guide my work on
-> [piabrota.art](https://piabrota.art/), marola-dev and ww3-gpu. I hope to start my master’s
-> in the second half of 2027.
->
-> Matheus Hoffmann
-
-> [!WARNING]
-> **v1.0.0 is planned for mid-January 2027.** Release requires 100% bit-for-bit parity with
-> Fortran for the ported routines across the supported WW3 regtest matrix. Full validation
-> is pending ⚠. See the [current port status](kokkos/PORT_STATUS.md).
-
-> [!IMPORTANT]
-> **Used by the Federal University of Santa Catarina (UFSC).** The operational wave forecast of
-> LabECO/UFSC, [ondaseventos.ufsc.br](https://ondaseventos.ufsc.br/), is the first user of
-> ww3-gpu; [marola](https://github.com/marola-dev/marola) is the second.
-
 ## Python and notebooks
 
 [Run the Python example on an H100, A100, or RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
 
-[Python 1.0.0](https://pypi.org/project/ww3-gpu/1.0.0/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/setup/SAFETY.md) · [uv guide](notebooks/README.md)
+[Python 1.0.0](https://pypi.org/project/ww3-gpu/1.0.1/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/setup/SAFETY.md) · [uv guide](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist
