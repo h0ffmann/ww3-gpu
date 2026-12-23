@@ -1,0 +1,232 @@
+% SPDX-License-Identifier: MIT
+% From h0ffmann/closed-source format/tex/template.tex at 6b3aae5; one change: the author line prints the ORCID iD.
+% Paper Fabric article template for pandoc. Compiles with XeLaTeX (the local and CI build) and
+% with pdfLaTeX, which is the engine arXiv runs on submitted sources (just arxiv). Modelled on the layout of Sandy Maguire's
+% book templates (isovector/thinking-with-types, format/tex/template.tex): one hand-written
+% template, metadata from the paper's metadata.md, and the Git revision stamped on every page.
+% The CSL and table blocks follow pandoc's default LaTeX template (pandoc -D latex).
+\documentclass[11pt,a4paper,]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{amssymb}
+\else
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\defaultfontfeatures{Ligatures=TeX}
+\fi
+\usepackage[top=14mm,bottom=17mm,left=18mm,right=18mm]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\definecolor{fabric}{HTML}{C2410C}
+\usepackage{graphicx}
+\usepackage{calc}
+\usepackage{fancyhdr}
+\usepackage{titling}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage[english]{babel}
+\usepackage{csquotes}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\emergencystretch}{3em}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+
+\usepackage{longtable,booktabs,array}
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+\usepackage{footnotehyper}
+\makesavenoteenv{longtable}
+
+
+\setcounter{secnumdepth}{3}
+
+\AtBeginEnvironment{longtable}{\small}
+\newfontfamily\markfont{DejaVuSans.ttf}
+\catcode`\⚠=\active
+\protected\def⚠{{\markfont\char"26A0\relax}}
+
+\usepackage{xurl}
+\usepackage{hyperref}
+\hypersetup{
+  pdftitle={Wave models on GPUs},
+  pdfauthor={Matheus Hoffmann; Pedro Veras Guimarães, PhD; Pedro Cruz,
+D.Sc.},
+  pdfkeywords={WAVEWATCH III, bit-for-bit reproducibility, Kokkos, wave
+forecasting, GPU porting, significant wave height},
+  colorlinks=true, linkcolor=fabric, citecolor=fabric, urlcolor=fabric,
+  pdfcreator={Paper Fabric (pandoc + XeLaTeX)}}
+\urlstyle{same}
+
+% The build writes the short Git hash and commit count here (justfile, build/.current-revision).
+\newcommand{\revision}{d853c0b (data)}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\footnotesize\color{gray}Wave models on
+GPUs \textperiodcentered{} v11 (preprint, not peer reviewed)}
+\fancyfoot[R]{\footnotesize\color{gray}rev.~\revision{} \textperiodcentered{} \thepage}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Wave models on GPUs\par}
+\vspace{4pt}
+{\large An 18.68× speedup for a one-hour global WAVEWATCH III forecast
+on an RTX 4090\par}
+\vspace{12pt}
+{\large Matheus
+Hoffmann}\,\href{https://orcid.org/0009-0009-1056-7661}{\footnotesize\color{fabric}ORCID 0009-0009-1056-7661}\\
+{\small\itshape Escola Politécnica, Universidade Federal do Rio de
+Janeiro, Brazil}\par\vspace{4pt}
+{\large Pedro Veras Guimarães,
+PhD}\,\href{https://orcid.org/0000-0002-1686-4722}{\footnotesize\color{fabric}ORCID 0000-0002-1686-4722}\\
+{\small\itshape Co-advisor of the first author. Universidade Federal de
+Santa Catarina, Brazil}\par\vspace{4pt}
+{\large Pedro Cruz,
+D.Sc.}\,\href{https://orcid.org/0000-0002-2019-133X}{\footnotesize\color{fabric}ORCID 0000-0002-2019-133X}\\
+{\small\itshape Advisor of the first author. Universidade Federal do Rio
+de Janeiro, Brazil}\par\vspace{4pt}
+\vspace{6pt}
+{\small 23 December 2026 \textperiodcentered{} v11 (preprint, not peer
+reviewed) \textperiodcentered{} rev.~\revision\par}
+\end{center}
+
+\begin{quote}
+\small\textbf{Abstract.} We compared two WAVEWATCH III configurations on
+the same workstation. Each simulated one hour on a global 0.25° grid.
+MetOcean 7.14 used 32 OpenMP threads on an Intel Core i9-14900. Kokkos
+Hybrid used eight host threads and one NVIDIA RTX 4090. We subtracted
+recorded cooling pauses from each run. The median of three runs fell
+from 1,845.114 s to 98.772 s, a speedup of 18.68×. All six native
+significant wave height files had the same SHA-256 digest. This
+comparison covers one wind cycle and one output field. Full WW3
+regression testing remains pending.
+
+\textbf{Keywords:} WAVEWATCH III; bit-for-bit
+reproducibility; Kokkos; wave forecasting; GPU porting; significant wave
+height.
+\end{quote}
+
+\section{Global forecast}\label{global-forecast}
+
+How much faster can the hybrid solver produce the same wave height file?
+We used the \href{https://doi.org/10.5281/zenodo.25580465}{global case
+in ww3-gpu v1.0.1}. The grid contains 562,519 sea points. Each point has
+50 frequencies and 36 directions. The Global Forecast System supplied
+the wind.
+
+Kokkos Hybrid partitions the XYP3 propagation work by row. The workspace
+limits were 8,192 MiB for propagation and 1,024 MiB for source terms.
+The two configurations differ in software and hardware. The ratio
+measures their combined effect.
+
+\subsection{Time to produce the
+output}\label{time-to-produce-the-output}
+
+The timer includes startup and native output. The CPU runs paused for
+cooling. The hybrid runs had no recorded pauses. The table gives medians
+in seconds (v).
+
+\begin{longtable}[]{@{}lrr@{}}
+\toprule\noalign{}
+Configuration & With pauses & Without pauses \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+MetOcean 7.14 OpenMP & 1,850.325 & 1,845.114 \\
+Kokkos Hybrid & 98.772 & 98.772 \\
+Speedup & 18.73× & 18.68× \\
+\end{longtable}
+
+The adjusted time still includes input and output. It does not measure
+GPU kernel time alone.
+
+\subsection{Scope}\label{scope}
+
+The recorded hashes agree for the wind, the namelist and the native wave
+height file (v). File agreement does not establish forecast accuracy
+against observations. Other fields, restart files and longer global
+forecasts remain unverified ⚠. Three trials per configuration give
+little information about timing variability.
+
+The \href{https://aixiv.online/abs/2611.01104v10}{earlier regional
+study} compared standalone CUDA with MetOcean over 12 hours (11.41×).
+The grid, solver and duration differ. The two ratios cannot measure
+progress between releases.
+
+\newpage
+
+\section{Check the result}\label{check-the-result}
+
+\subsection{Individual measurements}\label{individual-measurements}
+
+The
+\href{https://github.com/h0ffmann/ww3-gpu/blob/v1.0.1/notebooks/profiling/global-heavy.tsv}{trial
+records} give wall time and cooling time in seconds. Subtract the pause
+in each row before you find the median.
+
+\begin{longtable}[]{@{}lrrrr@{}}
+\toprule\noalign{}
+Configuration & Run & Wall (s) & Pause (s) & Adjusted (s) \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+MetOcean & 1 & 1,880.539 & 6.255 & 1,874.284 \\
+MetOcean & 2 & 1,847.541 & 5.212 & 1,842.329 \\
+MetOcean & 3 & 1,850.325 & 5.211 & 1,845.114 \\
+Hybrid & 1 & 98.772 & 0 & 98.772 \\
+Hybrid & 2 & 100.147 & 0 & 100.147 \\
+Hybrid & 3 & 97.979 & 0 & 97.979 \\
+\end{longtable}
+
+Divide the MetOcean median by the hybrid median for each timing
+definition.
+
+\[
+S_{\mathrm{adjusted}} = \frac{1845.114}{98.772} \approx 18.68\times
+\qquad
+S_{\mathrm{wall}} = \frac{1850.325}{98.772} \approx 18.73\times
+\]
+
+\subsection{Reproduce the calculation}\label{reproduce-the-calculation}
+
+Run this Python code from the root of the extracted v1.0.1 archive. It
+checks the recorded hashes and prints both ratios. It does not rerun the
+solver.
+
+\begin{verbatim}
+import csv
+from statistics import median
+
+with open("notebooks/profiling/global-heavy.tsv") as f:
+    rows = list(csv.DictReader(f, delimiter="\t"))
+for key in ("wind_sha256", "namelist_sha256", "grid_sha256"):
+    assert len({r[key] for r in rows}) == 1 and len(rows[0][key]) == 64
+
+def time(name, adjusted):
+    runs = [r for r in rows if r["runtime"] == name]
+    assert sorted(r["trial"] for r in runs) == ["1", "2", "3"]
+    return median(float(r["wall_s"]) - adjusted * float(r["cooling_s"])
+                  for r in runs)
+
+for flag in (True, False):
+    print(round(time("MetOcean 7.14 OpenMP", flag) /
+                time("Kokkos Hybrid", flag), 2))
+\end{verbatim}
+
+\textbf{AI assistance.} Coding agents helped develop the port. Codex
+revised this paper and checked the arithmetic against the archived
+records.
+
+\end{document}
