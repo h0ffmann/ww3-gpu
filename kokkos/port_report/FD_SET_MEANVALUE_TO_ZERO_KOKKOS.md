@@ -1,13 +1,15 @@
 # FD_SET_MEANVALUE_TO_ZERO_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Removes the area-weighted mean from a field on the `NX` points of a finite-difference grid:
 `TheMean = SUM(SI*TheVar) / SUM(SI)`, then `TheVar = TheVar - TheMean`. It fixes the free constant
 of the Neumann wave setup solution (`FD_WAVE_SETUP_COMPUTATION`, `w3wavset.F90:3043`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -45,8 +47,10 @@ openmp-release flags (g++ 16.2, `-march=x86-64-v3 -ffp-contract=off`), 2026-10-1
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

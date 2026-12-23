@@ -13,7 +13,9 @@ The explicit scheme of WW3's unstructured grids for all spectral components at o
 form, `EXPTOTAL = T`): per frequency, wavenumbers by `WAVNU3`, element velocities and CFL
 sub-stepping, then N-scheme updates with the boundary applied, under `PDLIB`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -63,9 +65,11 @@ and the reviewer.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Wired 2026-12-04 (unit M6b): `just kokkos-test serial-debug` and `openmp-release` build the
 shim; the fork built with `WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full

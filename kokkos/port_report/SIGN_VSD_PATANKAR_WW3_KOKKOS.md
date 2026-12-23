@@ -1,13 +1,15 @@
 # SIGN_VSD_PATANKAR_WW3_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Clips the linearised source terms of one spectrum Patankar style, `VD = MIN(0,VD)` and
 `VS = MAX(0,VS)`, before the implicit unstructured-grid (PDLIB) solver; the Fortran calls it
 experimental.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -46,8 +48,10 @@ CMake object, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can reach it while `optionCall` stays 3.
+## WW3 regtests
+
+The port did not run. No regtest can reach it while `optionCall` stays 3.

@@ -1,7 +1,7 @@
 # FIFO_FIRST_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Pops the oldest point of the ring queue `PT_FLD` uses to flood one level of the watershed
 partitioning: `IV = IQ(IQ_START)`, then `IQ_START` advances and wraps at `NSPEC`. It is an internal
@@ -10,7 +10,9 @@ is called only by `W3PART`, which `W3CPRT` (`w3iosfmd.F90:278`), `ww3_outp` (`ww
 and `ww3_ounp` (`ww3_ounp.F90:2067`) call for partitioned output. `w3partmd.F90` is in every build
 (`model/src/cmake/src_list.cmake:39`); no switch selects it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -47,8 +49,10 @@ non-empty, and at `:1042` `FIFO_EMPTY` is tested first (`:1040-1041`). The trans
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

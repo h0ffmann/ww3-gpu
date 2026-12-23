@@ -1,7 +1,7 @@
 # UPPDIR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the SPARSKIT banded iterative solvers that `W3PROFSMD` carries: in REAL(8), it
 subtracts from `y` the stored conjugate directions `p(:, j)` scaled by `u(ju)/usav(j)` for the
@@ -11,7 +11,9 @@ column `p(:, indp)`. It is `PRIVATE` (`w3profsmd.F90:61`) and nothing in `model/
 (`git -C WW3-noaa grep -n -i uppdir -- model/src` finds only its definition and the `PRIVATE`
 list): it is translated for completeness and can never be exercised by a regtest.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -53,8 +55,10 @@ its `-fdump-tree-optimized-lineno` GIMPLE and disassembly, against a throwaway C
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: nothing calls `UPPDIR`.
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: nothing calls `UPPDIR`.

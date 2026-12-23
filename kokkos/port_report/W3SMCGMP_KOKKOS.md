@@ -1,7 +1,7 @@
 # W3SMCGMP_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The cell of Spherical Multiple-Cell (SMC) grid `IMOD` that holds each of `NC` longitude-latitude
 points: longitudes below `XI0 = X0 - 0.5*SX` are wrapped by `+360`, each point becomes the base
@@ -12,7 +12,9 @@ Its callers, both under `W3_SMC`: `W3IOBC` (`w3iobcmd.F90:515`), for the boundar
 SMC grid read from a nest file, and `WMSMCEQL` (`wmgridmd.F90:5636`), for the boundary points
 `ww3_multi` exchanges between grids.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -60,8 +62,10 @@ with a throwaway C++ unit compiled with the openmp-release flags (g++ 16.2.0, wa
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

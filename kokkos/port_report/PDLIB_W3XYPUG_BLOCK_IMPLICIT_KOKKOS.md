@@ -1,7 +1,7 @@
 # PDLIB_W3XYPUG_BLOCK_IMPLICIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim, the `W3WAVE` hunk
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim, the `W3WAVE` hunk
 and the hooks of `PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK`.
 
 - (v) Fresh review 2026-10-16: an independent CMake Release build of `ww3_lib` under
@@ -21,7 +21,9 @@ is set to Jacobi (`B_JGS_USE_JACOBI`) it calls `PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK`
 the implicit action balance for all spectral components of each node at once; otherwise it writes
 an error line and stops. The routine has no floating-point arithmetic of its own.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -86,10 +88,12 @@ same way. 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`). The PDLIB profile gives it 0.00 s self time
+None. Verify parity before you report a time (`AGENTS.md`). The PDLIB profile gives it 0.00 s self time
 (`docs/data/ww3_pdlib_gprof.tsv`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet, and the port's code was not run. What was done, 2026-10-16 (v):
 

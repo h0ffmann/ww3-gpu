@@ -1,6 +1,8 @@
 # TAU_WAVE_ATMOS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SIN6`, behind `WW_KOKKOS_SIN6` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3SIN6`.
+The switch defaults to off (`WW_KOKKOS_SIN6`).
 
 `TAU_WAVE_ATMOS(S, CINV, SIG, DSII, TAUNWX, TAUNWY)`, a private subroutine of the ST6 source-term
 module `W3SRC6MD`: the stress carried from the waves back to the atmosphere by the negative part
@@ -13,7 +15,9 @@ with the resolved spectrum extended to 10 Hz by S_in prop. f^-2 and 1/c = sigma/
 (`:522-531`), after `LFACTOR` (`:506`); the `SIN6A0` default is `SINA0 = 0.09`
 (`w3gridmd.F90:1759`, `:1858`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -122,8 +126,10 @@ object; the two objects have the same code. Compared with a throwaway C++ unit c
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

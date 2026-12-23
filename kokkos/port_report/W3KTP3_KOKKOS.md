@@ -4,7 +4,9 @@
 
 Propagation in spectral space for one sea point: refraction in direction and the wavenumber shift from depth and current gradients, through `W3QCK1` and `W3QCK2`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -47,7 +49,9 @@ the OpenMP backend: the kernels read WW3's arrays in place. The gain comes from 
 spectral components of `W3XYP3` in parallel, where WW3's `DO ISPEC` loop is serial under this
 switch, not from any change of arithmetic.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 On 2026-12-06, strict comparison passed for all seven resident serial ST4/NL1 entries (v).
 Entries 003 to 006 recorded positive KTP3 counters.
@@ -56,7 +60,7 @@ records the commands and the scope of the verdict.
 
 ### Earlier checks
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): the `serial-debug`, `openmp-release`
+The port did not run. Checks on 2026-10-16 (v): the `serial-debug`, `openmp-release`
 and `cuda-release` presets compiled with the header included (`prop.cpp`), with no warning from it.
 Nothing calls the function yet, so the compilers parse and type-check it without generating its
 code; code generation, CUDA's included, comes with the shim ⚠.

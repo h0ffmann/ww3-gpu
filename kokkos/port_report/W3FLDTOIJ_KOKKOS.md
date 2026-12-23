@@ -1,7 +1,7 @@
 # W3FLDTOIJ_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Output set-up: one output field name, as a user writes it in the namelist (`'HS'`, `'DIR'`,
 `'WND'`), is mapped to its group `I` and field `J` in the output tables (`HS` is group 2, field
@@ -31,7 +31,9 @@ on the output processor. No floating-point arithmetic.
   `free` of the trimmed selector after the branch stores; it comes before them. No defect in the
   header.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -97,9 +99,11 @@ directly and through `w3flgrdflag`) compiled warning-free with the `openmp-relea
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet: no WW3 regtest, smoke or matrix entry was run. The fresh review's throwaway comparison
 of the header with a gfortran build of the same `SELECT CASE` (above) lives in scratch, is not a

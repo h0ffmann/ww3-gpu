@@ -33,9 +33,8 @@ plainly rather than filling the gap with a plausible-sounding invention.
 
 1. **One-sentence answer first.** What it is, in words a first-year student knows. No jargon in
    this sentence, not even *spectrum* or *kernel*.
-2. **A picture.** A Mermaid diagram or a small ASCII sketch that shows the thing working: the
-   grid and the spectrum at a point, the time loop, the CPU–GPU hop. Label the parts with the
-   words you just used. Keep it under ten nodes; a diagram nobody can read is decoration.
+2. **A picture.** Use a dark Archify drawing and its reading card. Reuse an existing drawing when it fits.
+   Label the parts with the words from your answer. Keep the diagram below ten nodes.
 3. **The words the field uses.** Now name it properly: *action balance equation*, *source terms*,
    *CFL condition*, *bit-for-bit parity*, *backend*. One line each, tied back to the picture, so
    the reader can follow a paper or a code comment afterwards.

@@ -1,7 +1,7 @@
 # PTSORT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The ordering step of `W3PART`'s watershed partitioning: a counting sort of the digitised,
 inverted spectrum `IMI` (levels `1..IHMAX`, `w3partmd.F90:349`) into `IND`, the spectral indices
@@ -9,7 +9,9 @@ by ascending level, which `PT_FLD` floods in that order. `W3PART` calls it once 
 under `PTMETH` 1, 2 and 3 (`w3partmd.F90:353`); `PTMETH` 4 and 5 return before it
 (`:281-308`, `:313-338`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -62,8 +64,10 @@ for the last).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

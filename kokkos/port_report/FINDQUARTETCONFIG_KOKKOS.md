@@ -1,7 +1,7 @@
 # FINDQUARTETCONFIG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A subroutine of the generalized kinetic equation module of the `NL5` nonlinear source term
 (switch `NL5`, `W3GKEMD`, Gramstad and Stiassnie 2013). It lists every quartet
@@ -11,7 +11,9 @@ k4 = k1 + k2 - k3 inside [kmin, kmax] (or [kmin/9, 9 kmax] with `qi_interp = 1`)
 grid point to k4 (`MINLOC`) different from k1 and k2, not below k3, and the column index above the
 row index. It stores the four indices, k4 and w4 = sqrt(g q(k4)) per quartet.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -79,8 +81,10 @@ openmp-release flags, read statement by statement, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

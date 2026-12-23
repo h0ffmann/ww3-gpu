@@ -1,13 +1,17 @@
 # W3SRC3MD_TABU_STRESS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3KOKKOS_ST3_SETUP (INSIN3)`, behind `WW_KOKKOS_SPR3, SIN3 or SDS3` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3KOKKOS_ST3_SETUP (INSIN3)`.
+The switch defaults to off (`WW_KOKKOS_SPR3, SIN3 or SDS3`).
 
 The ST3 (WAM4+) friction velocity table `TAUT(0:ITAUMAX,0:JUMAX)` = `SQRT(TAU)` as a function of
 the wave-supported stress and the 10 m wind, and its steps `DELU`, `DELTAUW`, built once by
 `INSIN3` (`w3src3md.F90:808`) and read by `CALC_USTAR` of the same module. The ST4 routine of the
 same name is [`TABU_STRESS_KOKKOS.md`](TABU_STRESS_KOKKOS.md).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -55,8 +59,10 @@ Compared with the GIMPLE and the object of a throwaway C++ unit under the `openm
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

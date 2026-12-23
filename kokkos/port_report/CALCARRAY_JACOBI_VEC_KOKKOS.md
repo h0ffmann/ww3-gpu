@@ -1,14 +1,16 @@
 # CALCARRAY_JACOBI_VEC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The geographic-space part of the PDLIB implicit scheme's sparse matrix (`ASPAR_JAC`) and right-hand
 side (`B_JAC`): advection coefficients per element, assembled into each node's CSR row, for every
 spectral component. It is 20.4 % of the attributed time of the PDLIB profile
 (`docs/data/ww3_pdlib_gprof.tsv`, `ww3_tp2.17` grid c), the third routine in that profile.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +46,10 @@ reviews, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

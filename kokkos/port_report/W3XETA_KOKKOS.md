@@ -1,7 +1,7 @@
 # W3XETA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3IOGO`/`W3MPIO` wiring first, and no lab-switch run calls it (every caller at the pin
 is under `W3_MPI` or `PDLIB`, see below).
 
@@ -21,7 +21,9 @@ it checks `IMOD`, writes `IADATA` and, when `AINIT2` holds, points 93 output poi
 W3ADATMD at the `X*` (full-grid, expanded) components of `WADATS(IMOD)` that `W3XDMA`
 allocates. It does no floating-point arithmetic and touches no array element.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -152,9 +154,11 @@ the pinned `ww3` shell, the Fortran flags of WW3's CMake Release build
 
 None. No timing without parity (`AGENTS.md`); the routine is a pointer swap with no arithmetic.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v), in
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v), in
 `/tmp/claude-1000/xeta-scratch/` and the pinned shell
 `nix develop "path:<worktree>/picasso/labs/pratico#ww3"`:
 

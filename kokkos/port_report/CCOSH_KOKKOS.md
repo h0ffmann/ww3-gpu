@@ -1,13 +1,15 @@
 # CCOSH_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Complex hyperbolic cosine of a `COMPLEX(4)` argument, a helper of the fluid-mud dissipation
 `W3SBT8` (Dalrymple and Liu 1978 two-layer model, switch `BT8`), called at
 `w3sbt8md.F90:338`, `:340`, `:347`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -46,8 +48,10 @@ object, compared with a throwaway C++ unit under the `openmp-release` flags, 202
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

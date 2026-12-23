@@ -8,7 +8,9 @@ density `AMAX`, with the parametric tail added through `FTE`, `FTF`, `FTWN`. `W3
 per sea point (`w3srcemd.F90:1038`, `:1866`); the point post-processors call it too
 (`ww3_outp.F90:1958`, `:2132`, `ww3_ounp.F90:2116`, `:2293`, `gx_outp.F90:1061`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -63,9 +65,11 @@ checked identical to the CMake object, against the C++ under the `openmp-release
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 (v) The [single-part CUDA replay](../../docs/log/2026-12-05-cuda-w3sin1-parity.md) of
 `ww3_ts3:ST1_PR1_OMP` recorded SPR1 execution and zero differing files

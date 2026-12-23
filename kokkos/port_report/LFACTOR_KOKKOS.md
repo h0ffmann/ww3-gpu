@@ -1,6 +1,8 @@
 # LFACTOR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SIN6`, behind `WW_KOKKOS_SIN6` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3SIN6`.
+The switch defaults to off (`WW_KOKKOS_SIN6`).
 
 `LFACTOR`, a private subroutine of the ST6 source-term module `W3SRC6MD`, called once per point by
 `W3SIN6` (`w3src6md.F90:506`). It reduces the positive wind input `S_in(f)` by a factor
@@ -11,7 +13,9 @@ iteration of at most 80 steps. The routine also returns the Charnock parameter
 `CHKMIN / SQRT(1 - MIN(tau_w/tau_tot, 0.99))`, with the optional high-wind cap of `CHKMIN`
 (`:1101-1108`). Rogers et al. (2012), doi:10.1175/JTECH-D-11-00092.1.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -98,8 +102,10 @@ unit compiled with the `openmp-release` flags (warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

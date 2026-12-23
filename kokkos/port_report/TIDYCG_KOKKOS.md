@@ -1,13 +1,15 @@
 # TIDYCG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The closing step of the SPARSKIT `BCGSTAB` solver in `W3PROFSMD`: sets the return code
 `IPAR(1)`, the convergence rate `FPAR(7) = log10(FPAR(3)/FPAR(6)) / (IPAR(7)-IPAR(13))`, and
 adds the last correction to the solution, `SOL = SOL + DELX`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +46,10 @@ identical to the CMake object; against a throwaway C++ unit with the `openmp-rel
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # SMCKUNO2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Refraction shift of the spectrum in wavenumber space on the Spherical Multiple-Cell (SMC) grid,
 by the second-order UNO2 scheme. For each direction `n` the wave action `Spectr(-1:NK+2)` is
@@ -16,11 +16,13 @@ extended by zero below the first bin and by two factors `XFR**(-7)` above the la
 
 then `SpeTHK(n,j) = MAX(0, Spectr(j) + (F(j-1)-F(j))/DKC(j))` for `j = 1..NK`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `SMCkUNO2`, `model/src/w3psmcmd.F90:2821-2890` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called only by `W3KRTN` (`w3psmcmd.F90:1253`, `:1266`, under `FLCK`), itself called by `W3WAVE` for an SMC grid (`w3wavemd.F90:1830`, `:2154`, `#ifdef W3_SMC`). No `#ifdef` inside the routine. Module `W3PSMCMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `SMCkUNO2`, `model/src/w3psmcmd.F90:2821-2890` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called only by `W3KRTN` (`w3psmcmd.F90:1253`, `:1266`, under `FLCK`), itself called by `W3WAVE` for an SMC grid (`w3wavemd.F90:1830`, `:2154`, `#ifdef W3_SMC`). No `#ifdef` inside the routine. The build includes module `W3PSMCMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/psmc_smckuno2.hpp`](../src/ww_kokkos/psmc_smckuno2.hpp): `ww::psmc::smckuno2_cnst` (`XFR**(-7)`), `ww::psmc::smckuno2_point` (one direction) and `ww::psmc::smckuno2` (`n = 1..NTH`, the Fortran order). Module state `NK`, `NTH`, `XFR`, `CTMAX` (`w3gdatmd`) are arguments |
 | Work arrays | the automatic arrays `Spectr`, `SpeRfr`, `SpeFlx(-1:NK+2)` (heap-allocated by gfortran per call, `__builtin_malloc` in the GIMPLE) are caller-provided, `NK+4` reals each, one set per concurrent direction |
 | C shim | none yet |
@@ -60,10 +62,12 @@ the C++ unit compiled warning-free with the openmp-release flags (g++ 16.2).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. `ww3_tp2.10` and `ww3_tp2.16` set `RUN%FLCK = T`
+## WW3 regtests
+
+The port did not run. `ww3_tp2.10` and `ww3_tp2.16` set `RUN%FLCK = T`
 (`regtests/ww3_tp2.10/input/ww3_grid.nml:22`, `ww3_tp2.16/input/ww3_grid.nml:22`), so their SMC
 runs reach this routine once it is wired ⚠ (read from the inputs, not run).

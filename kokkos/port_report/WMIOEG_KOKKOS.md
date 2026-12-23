@@ -10,7 +10,9 @@ grid). With the resident `VA` it is the same column path as
 [`WMIOHG_KOKKOS.md`](WMIOHG_KOKKOS.md), with a read before, since 2.a and 2.b read the columns
 they write.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -28,7 +30,9 @@ made current first. Bits move, as in `WMIOHG_KOKKOS.md`.
 None of its own: the regtest entries of `WMIOHG_KOKKOS.md` count both routines' columns
 together, untimed ⚠.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 The entries of [`WMIOHG_KOKKOS.md`](WMIOHG_KOKKOS.md). Whether those inputs reach `WMIOEG`'s 2.b
 (grids of equal rank with overlap) was not checked ⚠: `WMIOEG` runs on every grid and its 2.a

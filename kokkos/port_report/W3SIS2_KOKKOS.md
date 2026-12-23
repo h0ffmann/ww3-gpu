@@ -1,6 +1,6 @@
 # W3SIS2_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Scattering of waves by ice floes and flexural break-up of the floes (IS2, Williams et al. 2013;
 ⚠ reference not fetched while writing), for one spectral point: the attenuation coefficient comes from the
@@ -8,7 +8,9 @@ table SIS2ALPHAS (Dumont et al. 2011, ⚠ not fetched) at the floe size, the cre
 anelastic dissipation is added, and the floe size is updated from the break-up spectrum. The routine
 fills `S` and `D` for the whole spectrum and returns the new `ICEF` and `ICEDMAX`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -52,9 +54,11 @@ The reference is the `-O3` object of `w3sis2md.F90` (WW3's CMake Release flags, 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller hunk
 in the fork.

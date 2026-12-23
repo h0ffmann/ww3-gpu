@@ -1,7 +1,7 @@
 # SVD_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Least-squares solution of the tidal harmonic fit by singular value decomposition: copies the
 design matrix `Q` into `U`, decomposes it with `DSVDCMP`, zeroes the singular values below
@@ -11,7 +11,9 @@ sum of squares `SSQ`, the largest residual `RES` and the covariance `COV = V dia
 forcing preprocessor `ww3_prnc` (`ww3_prnc.F90:1675`). It never runs inside `ww3_shel` or
 `ww3_multi`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -66,8 +68,10 @@ with the openmp-release flags (`DSVDCMP` an external function behind the callabl
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

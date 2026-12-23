@@ -1,7 +1,7 @@
 # NR_CORR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The Newton-Raphson step `DK = f(k)/f'(k)` of the viscoelastic sea-ice dispersion relation of
 `W3SIC5` (switch `IC5`), `f(k) = (C1*k**4 + C2)*k*tanh(kH) - 1`, for a complex wavenumber `k`.
@@ -14,7 +14,9 @@ the declaration makes it complex), `H` is `REAL(KDP)` = `REAL(8)`. Its only call
 (`:1880`, `:1888`), which gfortran `-O3` inlines it into; the object also keeps
 `__w3sic5md_MOD_nr_corr` out of line.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -82,7 +84,9 @@ by instruction, keeping the operand order of every operation.
 
 None. No timing without parity.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Its checkpoint (ADR-0011) needs a shim and `NR_ROOT`'s caller hunk;
+## WW3 regtests
+
+The port did not run. Its checkpoint (ADR-0011) needs a shim and `NR_ROOT`'s caller hunk;
 the regtests that compile it are the `IC5` cases of `ww3_tic1.1`.

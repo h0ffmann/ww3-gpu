@@ -1,23 +1,20 @@
 # Port reports
 
-One report for each WW3 routine with a Kokkos port, named `<ROUTINE>_KOKKOS.md` after the routine
-in upper case: [`W3SNL1_KOKKOS.md`](W3SNL1_KOKKOS.md), [`INSNL1_KOKKOS.md`](INSNL1_KOKKOS.md).
-Every row of [`../ports.tsv`](../ports.tsv) has one (`scripts/port_score.py --check` fails
-without it). The owner asked for them on 14 October 2026.
+Use [the ledger](../ports.tsv) for current status. Each report describes a particular revision.
+Run `python3 scripts/port_score.py --check` to find missing reports.
 
-A report says, for one routine:
+Name the file `<ROUTINE>_KOKKOS.md`. Use uppercase letters, as in
+[W3SNL1](W3SNL1_KOKKOS.md) and [INSNL1](INSNL1_KOKKOS.md).
 
-1. **What was ported:** the WW3 file and lines at the pinned commit, and the Kokkos files.
-2. **The benchmarks:** every measured number, in the table between `<!-- bench:start -->` and
-   `<!-- bench:end -->`. The website reads that table (piabrota/nix-os, `ww3-site/content`) and draws each step as a
-   bar: the speed-up over the step's own baseline, in shades of the `--proof` light, deeper as the
-   speed-up grows; a step slower than its baseline is drawn grey and says so.
-3. **How it was regtested:** WW3's own regtests (inside WW3: `--ww3-gpu --cpu` against the Fortran
-   DIA and pair to pair against `--ww3-noaa`; the WFIP-0003 regtest matrix), the GPU, and CI. The port
-   has no tests of its own (the owner, 2026-10-14: "kokkos code should NOT have its own tests,
-   hard rule. All tests should come [from] WW3 regtests."); an L1 result from before that date
-   stays in the report as history, dated, marked removed with the tests.
-4. **GoogleTest:** none for the port since 2026-10-14; the report says which suites were removed.
+1. **Routine and implementation.** Cite the WW3 file, lines and commit. List the Kokkos files.
+   Say whether WW3 at the pin calls the routine.
+2. **Benchmarks.** Put measurements between `<!-- bench:start -->` and `<!-- bench:end -->`.
+   The website reads this table. It shows slower steps in grey and faster steps in shades of `--proof`.
+3. **WW3 regtests.** Give the commands, backend, coverage and verdict. Include the matrix and CI results.
+   Compare the Fortran and Kokkos paths in one executable. Compare each CPU pair with `--ww3-noaa`.
+   Record pending checks explicitly. Static analysis alone cannot establish a regtest result.
+4. **Historical tests.** Identify any GoogleTest suites that the project removed.
+   Keep earlier L1 evidence with its date. Since 2026-10-14, only WW3 regtests validate the port (ADR-0010).
 
 ## The bench table
 

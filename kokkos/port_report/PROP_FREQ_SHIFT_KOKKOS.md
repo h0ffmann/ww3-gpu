@@ -1,7 +1,7 @@
 # PROP_FREQ_SHIFT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The frequency-shift velocity `CAS` and the band widths `DMM` (method 1) of one node of the
 unstructured grid, for the PDLIB implicit scheme's spectral matrix; `CALCARRAY_JACOBI_SPECTRAL_1`
@@ -10,7 +10,9 @@ module variable initialised to 2 (`w3profsmd_pdlib.F90:125`) and every other lin
 (`:4494,4647,5920,7599,7686`), so this routine is translated but unreachable in WW3 as built; it
 matters only if a later WW3 makes the method selectable.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -38,8 +40,10 @@ Reference: the `-O3` object of `w3parall.F90` (WW3's CMake Release flags, gfortr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

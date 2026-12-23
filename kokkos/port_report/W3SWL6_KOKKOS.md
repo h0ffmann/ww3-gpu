@@ -9,7 +9,9 @@ every direction, and `S = D A`. `W3SRCE` calls it per sea point when `SWL6S6` is
 (`w3srcemd.F90:1330-1334`); `ww3_outp`, `ww3_ounp` and `gx_outp` call it too
 (`ww3_outp.F90:2288`, `ww3_ounp.F90:2467`, `gx_outp.F90:1211`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -96,8 +98,10 @@ flags (warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

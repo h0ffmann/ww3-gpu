@@ -1,7 +1,7 @@
 # SMCGTCRFR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Great-circle turning and refraction on a Spherical Multiple-Cell (SMC) grid, applied as a
 rotation of each frequency's directional spectrum rather than as an advection. For each
@@ -10,11 +10,13 @@ shift `K = MOD(INT(|CoRfr|), NTH)` and a fraction `CNST1 = |CoRfr| - INT(|CoRfr|
 energy goes to the bins `j±K` (weight `1 - CNST1`) and `j±(K+1)` (weight `CNST1`), wrapped
 around the circle, with `+` when `CoRfr > 0` and `-` otherwise.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `SMCGtCrfr`, `model/src/w3psmcmd.F90:2717-2790` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called twice by `W3KRTN` (`w3psmcmd.F90:1257`, `:1262`, when `FLCTH`, before or after `SMCkUNO2` by the parity of `ITIME`), which `W3WAVE` calls under `W3_SMC` (`w3wavemd.F90:1830`, `:2154`). No `#ifdef` inside the routine. Module `W3PSMCMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `SMCGtCrfr`, `model/src/w3psmcmd.F90:2717-2790` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called twice by `W3KRTN` (`w3psmcmd.F90:1257`, `:1262`, when `FLCTH`, before or after `SMCkUNO2` by the parity of `ITIME`), which `W3WAVE` calls under `W3_SMC` (`w3wavemd.F90:1830`, `:2154`). No `#ifdef` inside the routine. The build includes module `W3PSMCMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/psmc_smcgtcrfr.hpp`](../src/ww_kokkos/psmc_smcgtcrfr.hpp), `ww::psmc::smcgtcrfr`, one cell spectrum on one thread. `NK`, `NTH` (`w3gdatmd`) are arguments; the automatic arrays `SpeGCT(NTH)`, `Spectr(NTH)` (`:2725`, two `malloc` per call in the object) are caller-provided work arrays. `DTH`, `CTMAX` are in the `USE` list and never read |
 | C shim | none yet |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
@@ -58,10 +60,12 @@ the C++ unit compiled with the openmp-release flags (g++ 16.2), warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. The SMC regtests `ww3_tp2.10` and `ww3_tp2.16` (switch `SMC`)
+## WW3 regtests
+
+The port did not run. The SMC regtests `ww3_tp2.10` and `ww3_tp2.16` (switch `SMC`)
 reach `W3KRTN` when refraction or great-circle turning is on, so its checkpoint (ADR-0011) can
 exercise it once a shim and the caller's hunk exist.

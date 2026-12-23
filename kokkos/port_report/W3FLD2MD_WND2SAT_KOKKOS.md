@@ -1,7 +1,7 @@
 # W3FLD2MD_WND2SAT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Saturation level of the 1-D spectral tail as a function of the 10 m neutral wind, a piecewise
 polynomial fitted to the HWRF 2016 drag-coefficient curve and clipped to [0.002, 0.014]. Its only
@@ -9,7 +9,9 @@ caller is `W3FLD2` when `Tail_Choice = 1` (`w3fld2md.F90:278-279`), which `W3SRC
 switch `FLD2` (`w3srcemd.F90:2293`). `W3FLD1MD` has its own `WND2SAT` (`w3fld1md.F90:1377-1473`),
 translated separately.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +46,10 @@ and checked identical to the CMake object; against it, a C++ unit with the `open
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

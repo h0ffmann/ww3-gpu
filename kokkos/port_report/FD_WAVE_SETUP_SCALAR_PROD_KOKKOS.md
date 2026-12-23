@@ -1,13 +1,15 @@
 # FD_WAVE_SETUP_SCALAR_PROD_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The dot product `eScal = SUM(V1*V2)` over the `NX` points of a finite-difference grid, used by the
 preconditioned conjugate gradient of the wave setup Poisson solver
 (`FD_WAVE_SETUP_SOLVE_POISSON_NEUMANN_DIR`, `w3wavset.F90:2824`, `:2828`, `:2836`, `:2842`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +46,10 @@ openmp-release flags (g++ 16.2, `-march=x86-64-v3 -ffp-contract=off`), 2026-10-1
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -6,7 +6,9 @@ The Tolman and Chalikov (1996) wind input source term (switch `ST2`), with its i
 frequency `FPI` and the swell filter on the diagonal term. `W3SRCE` calls it per sea point
 (`w3srcemd.F90:1230-1231`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -64,8 +66,10 @@ GIMPLE and assembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

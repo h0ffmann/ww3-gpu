@@ -1,12 +1,14 @@
 # FD_WAVE_SETUP_APPLY_PRECOND_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The preconditioner of the conjugate gradient of the wave setup Poisson solver on a PDLIB grid,
 switch `SETUP`. As WW3 is written it is the identity: `TheOut = TheIn`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -38,8 +40,10 @@ with a C++ unit at the openmp-release flags (g++ 16.2, no warning), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

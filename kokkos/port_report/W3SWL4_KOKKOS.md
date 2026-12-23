@@ -1,7 +1,7 @@
 # W3SWL4_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Swell dissipation after Ardhuin et al. (2010+) as coded in `W3SWLDMD`: an orbital Reynolds number
 `RE = 4 UOSIG AORB / VA` chooses a turbulent damping `D = -(16/g)(rho_a/rho_w) FE sigma^2 UOSIG` or a
@@ -14,7 +14,9 @@ finds only the module's own lines, `w3swldmd.F90:49`, `:73`, `:93-242`; `W3SRCE`
 `ww3_outp.F90:1471`). It is translated for completeness. No regtest can exercise it, and its
 checkpoint (ADR-0011) can never show a byte of it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -74,8 +76,10 @@ with the `openmp-release` flags (warning-free), operation by operation in the op
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Nothing in WW3 calls `W3SWL4`, so no regtest can.
+## WW3 regtests
+
+The port did not run. Nothing in WW3 calls `W3SWL4`, so no regtest can.

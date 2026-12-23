@@ -1,15 +1,35 @@
 # Run the notebooks locally
 
-From the repository root, build the notebook helper package and start Jupyter
-in its locked uv environment.
+## Choose what to run
+
+You can [read the saved plots](../runtime-comparison.ipynb) on GitHub from any computer.
+The RTX 4090 labels identify the machine that produced those measurements.
+Opening a plot on your computer does not measure your hardware.
+
+| Your computer | First exercise | Live forecast |
+|---|---|---|
+| Windows, macOS or Linux on Arm | Read saved plots. Try the archive if the Python dependencies install. | Use a prepared Linux x86-64 host for the packaged model. |
+| Linux x86-64 with a CPU only, AMD graphics or Intel graphics | Replay the archive. | Use the CPU. Keep `USE_CUDA = False`. |
+| Linux x86-64 with an NVIDIA GPU | Replay the archive. Test the CPU first. | Check the GPU target and available memory before a CUDA test. |
+| Shared cluster | Read the archive on a node that allows notebook work. | Request a compute node. Use only the CPUs and GPU the scheduler assigns. |
+
+The [locked project](../pyproject.toml) installs the released model binding only on Linux x86-64 (v).
+The [24-hour launcher](../src/ww3_benchmark_notebooks/forecast24.py) uses OpenMP for CPU runs and CUDA for NVIDIA runs.
+It has no AMD or Intel GPU option. Other hardware configurations need local verification ⚠.
+
+## Replay saved data
+
+Install Git, `just` and `uv`. Open a terminal at the repository root.
+Run the first command to prepare Python. The second starts JupyterLab.
 
 ~~~sh
 just notebook-build
 uv run --locked --project notebooks --python 3.12 jupyter lab
 ~~~
 
-Open the 24-hour notebook and edit its first cell. The subsequent cells
-call functions from the typed [notebook helper package](../src/ww3_benchmark_notebooks/).
+Open the [24-hour notebook](../24h-quarter-degree-benchmark.ipynb). Leave the first cell unchanged.
+Run the cells in order. The [helper package](../src/ww3_benchmark_notebooks/) reads saved results.
+The archive can replace earlier analysis exports. Save any figures you need before another replay.
 The environment installs the released WW3-GPU binding on Linux x86-64.
 
 The helper wheel and source archive go to `build/notebooks/dist/`.
@@ -47,28 +67,89 @@ The runner saves the executed notebook at
 elsewhere, pass a path as the first argument. The original notebook stays
 available for editing.
 
-The live commands require the Python binding and a prepared Linux host.
-Read the [safety review](SAFETY.md) and complete the smoke check before
-starting either benchmark. The first argument controls the CPU worker count.
+Papermill saves the [archive replay](../executed/24h-quarter-degree-archive.ipynb) with its outputs.
+The analysis writes PDFs, PNGs, times, captions and provenance to `build/notebooks/24h-quarter-degree/archived-spot/`.
+
+## Try a small CPU run
+
+A **smoke test** runs a small example to check the installation. It can download dependencies and compile code.
+Use a separate checkout on a Linux x86-64 host with Git, Bash, Nix and the pinned toolchain.
+Read the [operator checklist](SAFETY.md#v1-personal-verification-by-the-operator) before you start.
+The notebook has no automatic thermal stop.
+
+1. Run `nproc` and `taskset -pc $$` in the terminal that starts Jupyter.
+   Check the job allocation too. A shared machine can show more CPUs than your job may use.
+2. In the first cell of the 24-hour notebook, change the existing settings as shown below.
+   This example uses one worker. Leave the other settings unchanged.
+
+   ~~~python
+   THREADS = 1
+   BUILD_JOBS = 1
+   RUN_SMOKE = True
+   RUN_BENCHMARK = False
+   USE_CUDA = False
+   COMPARE_BASELINES = False
+   ~~~
+
+3. Restart the kernel and run the cells in order. Check the smoke log for success.
+   The figures still show archived times. The small test does not time a full day.
+4. After a successful test, set `RUN_SMOKE = False` and `RUN_BENCHMARK = True`.
+   Keep `MEMBERS = 1`. Run the notebook again to time a day on your CPU.
+5. Return both run flags to `False` before you share or reopen the notebook.
+
+`THREADS` limits model workers. `BUILD_JOBS` limits simultaneous compilation jobs for the benchmark.
+Keep both positive and keep `BUILD_JOBS` at or below `THREADS`.
+For the smoke test, the worker count also controls compilation.
+See [worker selection](../src/ww3_benchmark_notebooks/common.py) and [the launcher](../src/ww3_benchmark_notebooks/forecast24.py).
+
+## Check an NVIDIA GPU
+
+1. Run `nvidia-smi -L` on the compute node. Check the GPU model and your assignment.
+   Run `nvidia-smi` to check memory use and other jobs. If the device is absent, stay on CPU.
+2. Check the **build target**, the GPU architecture for which the program was compiled.
+   Ask the system administrator which target your GPU needs if you are unsure.
+   The [default CUDA preset](../../kokkos/CMakePresets.json) and pinned Kokkos package target Ada (`ADA89`, `sm_89`) (v).
+   The device list alone cannot confirm compatibility.
+3. For an H100, the repository provides `cuda-h100-release`. It requires Kokkos built for `HOPPER90` (`sm_90`).
+   The notebook does not select this preset automatically. Changing `USE_CUDA` cannot rebuild Kokkos for another architecture.
+   For a different target, use the CPU path until your administrator verifies the matching toolchain and launcher.
+4. Keep the scheduler's `CUDA_VISIBLE_DEVICES` setting. On a private workstation, select your assigned device before you start Jupyter.
+   For example, use `export CUDA_VISIBLE_DEVICES=0` only if device 0 is yours.
+5. Repeat the small CPU test above with `USE_CUDA = True`. Monitor the device in a separate terminal.
+   [Follow the stop conditions](SAFETY.md#v1-personal-verification-by-the-operator).
+   Stop if memory runs out, the build rejects the target or the driver reports an error.
+   Return to the CPU settings before you retry. A small test cannot establish that the full grid fits.
+6. After a successful GPU test, switch from smoke to benchmark as above. Keep `USE_CUDA = True`.
+   Record the GPU, driver, CPU allocation, grid and model version with the times.
+   Compare repeated runs on the same problem. The RTX 4090 times do not predict your result.
+
+## Run from a terminal instead
+
+After the corresponding smoke test, choose **one** command. These commands launch live benchmarks.
+The example assumes two available CPU workers. Change the first argument to fit your allocation.
 
 ~~~sh
 just notebook-24h-cpu 2
+~~~
+
+For a compatible NVIDIA GPU, use the following command instead.
+
+~~~sh
 just notebook-24h-cuda 2
 ~~~
 
-Each live command selects one resident runtime and writes a separate
-executed notebook under `build/notebooks/24h-quarter-degree/`. CUDA
-requires a visible NVIDIA device. Pass a second argument to choose a
-different output path for a live run.
-
-Papermill preserves the notebook's output cells. The archived analysis
-also writes vector PDFs, PNG previews, a timing table, captions, and
-provenance under `build/notebooks/24h-quarter-degree/archived-spot/`.
-
-[View the executed archive notebook](../executed/24h-quarter-degree-archive.ipynb)
-with its timing table and plots. The saved cells use the archived data.
+Each command writes a separate notebook under `build/notebooks/24h-quarter-degree/`.
+Use a second argument to select another output path.
 
 ## Seven-day forecast benchmark
+
+**CPU only?** Leave `RUN_BENCHMARK = False` and read the archive.
+The [live seven-day comparison](../src/ww3_benchmark_notebooks/forecast7.py) requires CUDA and at least ten repeats (v).
+A single CPU or GPU run cannot supply its input.
+
+For a fresh comparison, first complete the 24-hour benchmark with `MEMBERS = 1`,
+`COMPARE_BASELINES = True` and `USE_CUDA = True`. Check that all four results are present.
+Set `SELECTION_RUN` to that output folder in the seven-day notebook.
 
 [Open the seven-day notebook](../7d-quarter-degree-benchmark.ipynb) for the
 faster Fortran build from the completed 24-hour comparison and Kokkos CUDA.
@@ -78,7 +159,9 @@ simulated horizon. The notebook shows every repeat and the arithmetic mean.
 After the [hardware safety review](SAFETY.md) and a smoke check, run from the
 repository root in the activated notebook environment. Choose the CPU IDs
 for the allocated cores and the physical ID for the visible GPU. The bundled
-sampler was written for CPU package 0 and GPU 0 on the benchmark workstation.
+sampler assumes CPU package 0 and GPU 0 on the benchmark workstation.
+The commands below are specific to that machine. Do not copy its CPU IDs or override a scheduler assignment.
+If the sampler cannot monitor your assigned hardware, use the archive until you have a suitable monitor.
 
 ~~~sh
 export CUDA_VISIBLE_DEVICES=0

@@ -1,14 +1,16 @@
 # VMIN_D_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Zakharov's (1967) transfer coefficient for the three-wave difference interaction of deep-water waves
 without current, a function internal to `SECONDHH` (`w3iogomd.F90:4622-4863`), which builds the
 second-order harmonic tables of `SKEWNESS` (`:4944`). `W3OUTG` calls `SKEWNESS` only when output
 field 8-7, 8-8 or 8-9 is requested (`:2355-2357`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -37,8 +39,10 @@ compiled with the `openmp-release` flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

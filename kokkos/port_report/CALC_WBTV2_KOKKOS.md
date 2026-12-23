@@ -1,7 +1,7 @@
 # CALC_WBTV2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The dominant wave breaking probability b_T = 85.1 [(ε_p - 0.055)(1 + H_s/d)]^2.33, capped at 1, of
 the wind-sea part of the spectrum (Babanin et al. 2001, their Fig. 12), with ε_p = k_p H_p / 2 the
@@ -10,7 +10,9 @@ E(σ)^4-weighted mean frequency, k_p comes from `WAVNU1`, and H_p integrates E(�
 [0.7 σ_p, 1.3 σ_p]. `W3SNL5` (`:283`) calls it to set the phase-mixing interval of `NL5` only when
 `QI5PMX < 0`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -65,8 +67,10 @@ GIMPLE and disassembly of both read operation by operation.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # FUNCD_FVAL_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Residual of the Robinson and Palmer (1990) dispersion relation for waves under a continuous ice
 sheet with artificial viscosity, F(k) = C5 k^5 + C1 k - ALP, with C5 = D/(rho g),
@@ -9,7 +9,9 @@ D = E h^3 / (12 (1 - nu^2)), C1 = 1 - ALP*DRAFT - i*GAMMA, ALP = sigma^2/g, for 
 `DOUBLE COMPLEX` wavenumber guess k. It is the function whose root the Newton-Raphson loop
 `FINDROOTS_NR` (`w3sis2md.F90:1204-1301`) seeks, together with `FUNCD_FDERIV`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -64,8 +66,10 @@ flags (compiled warning-free), GIMPLE and disassembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

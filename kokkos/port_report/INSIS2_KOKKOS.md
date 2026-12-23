@@ -1,13 +1,15 @@
 # INSIS2_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Initialisation of the IS2 module: the tables SIS1FTABLE, SIS1ALPHATABLE (two variants chosen by
 `IS2PARS(18)`) and SIS1ALPHATABLE2 are interpolated in frequency to the model's `SIG`, the mean
 floe diameters `ICEDAVETAB` are built, and the directional scattering matrix `IS2SCATMAT` is
 filled, diagonalised by `DIAGONALIZE`, giving `IS2EIGVEC` and `IS2EIGVAL`. Once per grid.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -35,7 +37,9 @@ filled, diagonalised by `DIAGONALIZE`, giving `IS2EIGVEC` and `IS2EIGVAL`. Once 
 
 None. No timing without parity.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired.
 

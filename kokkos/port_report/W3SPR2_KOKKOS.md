@@ -11,7 +11,9 @@ time-step loop (`:1869`); `ww3_outp` and `gx_outp` call it too (`ww3_outp.F90:19
 `gx_outp.F90:1068` pass `FP` as both `FPI` and `FP`; the object reads `FPI` before it stores
 `FP`, and the header takes `fpi` by value.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -67,8 +69,10 @@ compiled with the `openmp-release` flags and `-ffp-contract=off`, operation by o
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

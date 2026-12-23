@@ -1,6 +1,8 @@
 # W3SRC3MD_TABU_TAUHF_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3KOKKOS_ST3_SETUP (INSIN3)`, behind `WW_KOKKOS_SPR3, SIN3 or SDS3` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3KOKKOS_ST3_SETUP (INSIN3)`.
+The switch defaults to off (`WW_KOKKOS_SPR3, SIN3 or SDS3`).
 
 The table of the high-frequency wave-supported stress of the WAM4+ input term (switch `ST3`),
 `TAUHFT(0:IUSTAR,0:IALPHA)` of `W3SRC3MD`, with its steps `DELUST` and `DELALP`. `INSIN3` builds it
@@ -8,7 +10,9 @@ once per grid with `FRMAX = SIG(NK)*TPIINV` (`w3src3md.F90:809`); `W3SIN3` reads
 routine of [`TABU_TAUHF_KOKKOS.md`](TABU_TAUHF_KOKKOS.md): ST3's argument is a frequency, and
 `OMEGAC = TPI*FRMAX` (`:1061`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -68,8 +72,10 @@ identical to the CMake objects (v); the C++ unit compiled with the `openmp-relea
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -14,7 +14,9 @@ action `AC`, builds the advection velocities, calls the selected scheme
 ([N](PDLIB_W3XYPFSN2_KOKKOS.md), [PSI](PDLIB_W3XYPFSPSI2_KOKKOS.md) or
 [FCT](PDLIB_W3XYPFSFCT2_KOKKOS.md)) and stores the result back into `VA`, under `PDLIB`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -43,9 +45,11 @@ Reference: the `-O3` objects of `w3profsmd_pdlib.F90` for `switch_PDLIB` and wit
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Wired 2026-12-04 (unit M6b): `just kokkos-test serial-debug` and `openmp-release` build the
 shim; the fork built with `WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full

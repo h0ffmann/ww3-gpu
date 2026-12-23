@@ -1,7 +1,7 @@
 # W3IOBC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs a shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim
 that fills the `W3IOBC` hooks of the Kokkos `W3WAVE` (`w3iobc_read`, `w3iobc_write` in
 `wave_w3wave_hooks.hpp`), the four hooks below and the `W3WAVE` hunk.
 
@@ -41,7 +41,9 @@ back out for `ww3_multi`. It interpolates nothing: the time interpolation betwee
 `ABPIN` is `W3UBPT`, the spatial weights `IPBPI`/`RDBPI` come from `ww3_grid` through the file,
 and a change of spectral grid is `W3CSPC`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -219,9 +221,11 @@ The reference is the `-O3` object above, read as GIMPLE (`-fdump-tree-optimized`
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet: no WW3 regtest ran, and the port ran only in the review's scratch driver (below). What was
 done, 2026-10-16 (v):

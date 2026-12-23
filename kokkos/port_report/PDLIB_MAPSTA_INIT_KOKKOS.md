@@ -1,7 +1,7 @@
 # PDLIB_MAPSTA_INIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim that passes
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that passes
 `GRIDS(IMOD)`'s `MAPSTA_LOC`, `INDEX_MAP` and `NBND_MAP`, the `W3GDATMD` module pointers,
 `MAPSTA` and `iplg`, and calls `PDLIB_ABORT` with the code returned.
 
@@ -25,7 +25,9 @@ this process holds and whose `MAPSTA(1,IX)` is below 1, allocates `INDEX_MAP(NBN
 there, in increasing `IX`, the local index of each such node. Integer work only; no
 floating-point operation.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -154,11 +156,13 @@ Nothing was linked or run.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest reaches it until the shim and the `W3INIT` hunk exist;
+## WW3 regtests
+
+The port did not run. No regtest reaches it until the shim and the `W3INIT` hunk exist;
 the `PDLIB` entries of `matrix.base` would be its denominator ⚠. At the pin its outputs have no
 reader that changes an output (`MAPSTA_HACK` is `.FALSE.`; `NBND_MAP` only sizes `AC_MAP`,
 `:731`), so a regtest would show only that the port does not disturb the run.

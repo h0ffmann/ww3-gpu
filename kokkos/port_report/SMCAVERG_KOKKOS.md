@@ -1,7 +1,7 @@
 # SMCAVERG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The 1-2-1 smoothing of a sea-point field on a Spherical Multiple-Cell (SMC) grid. Each U-face
 adds `IJKUFc(3,i)*(CVQ(M)+CVQ(L))` to `AUN` of both its cells, each V-face adds
@@ -10,7 +10,9 @@ adds `IJKUFc(3,i)*(CVQ(M)+CVQ(L))` to `AUN` of both its cells, each V-face adds
 when `ARCTC`. `W3PSMC` calls it on the propagated field `CQ` when `FVERG` is set
 (`w3psmcmd.F90:900`); it is the only caller (`git grep -n SMCAverg WW3-noaa/model/src`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -73,8 +75,10 @@ warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

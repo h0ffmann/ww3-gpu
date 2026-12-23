@@ -12,7 +12,9 @@ Call site: reached through `ww_pdlib_xypug`, called at `w3wavemd.F90:2014` at fo
 Explicit advection of one spectral component on the unstructured grid by the N scheme
 (fluctuation splitting), with its CFL sub-stepping, called through `PDLIB_W3XYPUG` under `PDLIB`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -63,9 +65,11 @@ GIMPLE and assembly by the translator and by a fresh reviewer, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Wired 2026-12-04 (unit M6b): `just kokkos-test serial-debug` and `openmp-release` build the
 shim; the fork built with `WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full

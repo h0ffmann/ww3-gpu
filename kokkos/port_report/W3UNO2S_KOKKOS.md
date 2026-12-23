@@ -1,12 +1,14 @@
 # W3UNO2S_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12). Translated in the header
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran. Translated in the header
 of its sibling [`W3UNO2`](W3UNO2_KOKKOS.md), batch 4 unit U3.
 
 `W3UNO2s`: [`W3UNO2R`](W3UNO2R_KOKKOS.md) for a regular grid with sub-grid obstructions: the two
 fluxes of the update are weighted by the transparencies `TRANS(IXY,JN)` and `TRANS(IXY,JP)`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -36,9 +38,11 @@ The reference and the method are [`W3UNO2`](W3UNO2_KOKKOS.md)'s. The central and
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller hunk.
 

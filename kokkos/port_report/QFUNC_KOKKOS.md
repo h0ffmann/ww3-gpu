@@ -1,7 +1,7 @@
 # QFUNC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The first function of the generalized kinetic equation module of the `NL5` nonlinear source
 term (switch `NL5`, `W3GKEMD`, Gramstad and Stiassnie 2013): `q = ω²/g = k tanh(kd)` for a
@@ -9,7 +9,9 @@ wavenumber vector `(k_x, k_y)` and the module's water depth `d`, the `q` of the 
 (Krasitskii 1994; Janssen 2009, appendix A). For `d ≤ ε` or `d ≥ 3000 m` it returns `q = |k|`.
 `VpFunc`, `VmFunc`, `UFunc`, `TFunc`, `FindQuartetNumber` and `FindQuartetConfig` call it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -45,8 +47,10 @@ C++ unit with the openmp-release flags, read operation by operation, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

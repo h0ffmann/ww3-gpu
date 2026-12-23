@@ -1,13 +1,15 @@
 # W3SBT9_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Dissipation by a viscous fluid-mud layer after Ng (2000), for one spectral point (switch `BT9`):
 `D(IS) = -SMUDWD(MAPWN(IS))` and `S = D*AC`, where `SMUDWD(IK) = 2*DMW(IK)*CG_MUD` and `DMW`, `K_MUD`
 come from `NG` for each frequency whose rocky wave number has `k*h < KDCUTOFF` and a mud layer
 thicker than `1.0E-5`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -61,9 +63,11 @@ flags and defines of a CMake build of `switches/switch_lab_shrd` with `BS0` -> `
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller hunk
 in the fork.

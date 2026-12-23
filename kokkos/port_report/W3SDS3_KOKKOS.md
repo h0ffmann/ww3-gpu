@@ -10,7 +10,9 @@ D(k,θ) = C_ds 2π f̄ (k̄² E)² (δ₁ k/k̄ + δ₂ (k/k̄)²), S = D·N,
 
 with k̄ bounded below by 10⁻¹⁰ in the ratios only (`:1382`), not in the steepness term (`:1383`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -55,8 +57,10 @@ flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

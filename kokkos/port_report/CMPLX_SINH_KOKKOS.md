@@ -1,14 +1,16 @@
 # CMPLX_SINH_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Complex hyperbolic sine of a double-precision complex argument in the sea-ice module (switch
 `IC5`), `(EXP(X) - EXP(-X)) * 0.5`. Its only caller is `NR_CORR` (`w3sic5md.F90:1735`, `:1736`),
 the Newton-Raphson correction of the Fox-Squire dispersion relation, reached through
 `W3IC5WNCG` (`:619`) → `FSDISP` → `NR_ROOT` (`:875`) → `NR_CORR` (`:1880`, `:1888`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -46,8 +48,10 @@ CMake object; C++ unit at the `openmp-release` flags, g++ 16.2, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # W3S2XY_SMCRG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Area-weighted regridding of a scalar field on the Spherical Multiple-Cell (SMC) grid to a regular
 output grid, for `ww3_ounf` (`SMC%TYPE = 2`). Each SMC sea point `ISEA` in `SMCIDX` adds
@@ -9,11 +9,13 @@ output grid, for `ww3_ounf` (`SMC%TYPE = 2`). Each SMC sea point `ISEA` in `SMCI
 points holding `UNDEF` are skipped. A cell with `MAPSMC = 0` becomes `UNDEF`, one with coverage
 below 0.5 becomes `NOVAL`, and one with coverage below 1 is rescaled by `1/COV`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `W3S2XY_SMCRG`, `model/src/w3smcomd.F90:359-418` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called only by `W3S2XY_SMC` when `SMCOTYPE == 2` and the field is not directional (`w3smcomd.F90:844-850`), itself called by `ww3_ounf` (`ww3_ounf.F90:1277` and the other fields). No `#ifdef` inside the routine. Module `W3SMCOMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `W3S2XY_SMCRG`, `model/src/w3smcomd.F90:359-418` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called only by `W3S2XY_SMC` when `SMCOTYPE == 2` and the field is not directional (`w3smcomd.F90:844-850`), itself called by `ww3_ounf` (`ww3_ounf.F90:1277` and the other fields). No `#ifdef` inside the routine. The build includes module `W3SMCOMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/smco_w3s2xy_smcrg.hpp`](../src/ww_kokkos/smco_w3s2xy_smcrg.hpp), `ww::smco::w3s2xy_smcrg` (the whole routine, serial) and `ww::smco::w3s2xy_smcrg_mask_point` (the masking of one cell, `:401-412`). Module state `NXO`, `NYO`, `NSMC`, `SMCIDX`, `XIDX`, `YIDX`, `XSPAN`, `YSPAN`, `WTS`, `COV`, `MAPSMC`, `NOVAL` (`w3smcomd.F90:83-120`) and `UNDEF` (`constants.F90:85`, a variable) are arguments; `COV` (allocated `(NXO,NYO)` at `ww3_ounf.F90:603`) is written |
 | C shim | none yet; it passes `S` contiguous (the Fortran dummy is assumed-shape) |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
@@ -56,10 +58,12 @@ the C++ unit compiled warning-free with the openmp-release flags (g++ 16.2).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. `ww3_tp2.16` sets `SMC%TYPE = 2`
+## WW3 regtests
+
+The port did not run. `ww3_tp2.16` sets `SMC%TYPE = 2`
 (`regtests/ww3_tp2.16/input/ww3_ounf.nml:29`) and is in `matrix.base` (`regtests/bin/matrix.base:1887`),
 so its `ww3_ounf` step reaches this routine for every non-directional field once a shim exists.

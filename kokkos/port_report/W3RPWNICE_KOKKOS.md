@@ -1,7 +1,7 @@
 # W3RPWNICE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Wavenumber `WN_I`, damping rate `DAMPING` and group speed `CG_I` of waves under a continuous ice
 sheet, per frequency, from the Robinson and Palmer (1990) dispersion relation with flexural
@@ -11,7 +11,9 @@ rho_ice = 922.5 kg m^-3. Each frequency solves F(k) = 0 twice by the Newton iter
 `VISC_RP = 10` (imaginary part kept as `DAMPING`). Then
 `CG_I = (5 D k^4 + rho g - rho_ice h sigma^2) / (2 sigma (rho + rho_ice k h))`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -92,9 +94,11 @@ is kept and is equally unreachable).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest input sets `IS2DISP = T`, so even a wired port would
+## WW3 regtests
+
+The port did not run. No regtest input sets `IS2DISP = T`, so even a wired port would
 not be exercised by WW3's regtests as they stand.

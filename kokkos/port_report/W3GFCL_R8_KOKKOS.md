@@ -1,13 +1,15 @@
 # W3GFCL_R8_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Search of the grid-search-utility (GSU) object for the cell that encloses a target point
 `(XT,YT)`: the bucket that contains the point, then a cross-product test of each of its cells.
 With `FNCL`, when no cell encloses the point, the cell whose vertex centroid is nearest, searched
 over rings of neighbouring buckets.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -60,9 +62,11 @@ as GIMPLE and assembly:
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller
 hunk in the fork.

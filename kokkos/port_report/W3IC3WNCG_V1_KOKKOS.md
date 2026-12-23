@@ -1,10 +1,12 @@
 # W3IC3WNCG_V1_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Ice wavenumber, attenuation and group velocity at every frequency from the V1 dispersion relation (Wang and Shen 2010).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -19,9 +21,11 @@ Ice wavenumber, attenuation and group velocity at every frequency from the V1 di
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested, postponed to the validation phase (ADR-0016). Not wired. Differential test: the Fortran object of libww3.a against the header on random inputs (seeds 1, 2, 5), a throwaway harness that is not kept (ADR-0010).
 

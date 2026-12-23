@@ -1,7 +1,7 @@
 # W3FLDO_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs a shim,
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim,
 the `ww3_shel` wiring and the `W3FLDG` port it opens the unit for.
 
 - (v) Fresh review 2026-10-16: `w3fldsmd.F90` recompiled from `WW3-noaa/` (`03adda91`) in the
@@ -37,7 +37,9 @@ file and checks the header: the file id `WAVEWATCH III`, the field id (a `WND` f
 flag. It does no floating-point arithmetic. `W3FLDG` then reads or writes the records after the
 header through the same unit ([`W3FLDG_KOKKOS.md`](W3FLDG_KOKKOS.md)).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -186,7 +188,9 @@ wrote the same 1975 bytes as the extended probe.
 
 None. No timing without parity (`AGENTS.md`), and none was measured.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet. The port's `w3fldo` ran only in the review's throwaway driver (first bullet; the
 driver, `rev/probe/drv.cpp`, and the extended Fortran probe, `rev/probe/probe2.f90`, are in the

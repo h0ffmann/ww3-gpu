@@ -1,13 +1,15 @@
 # MAXLAM_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The largest allowed `lambda` of a Generalized Multiple DIA (switch `NL3`) quadruplet, given its
 `mu` and its angle `theta` in degrees. An internal function of `INSNL3`, which checks every
 quadruplet of the namelist against it once per grid (`w3snl3md.F90:983-990`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -42,8 +44,10 @@ its disassembly identical to the CMake object's. gfortran inlines both calls int
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

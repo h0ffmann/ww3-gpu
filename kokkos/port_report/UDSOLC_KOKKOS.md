@@ -1,30 +1,31 @@
 # UDSOLC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Solves `U x = y` for a non-unit upper triangular `U` stored in modified sparse column form (`au`,
 `jau`) with its diagonal already inverted in `au(1:n)`, by column-oriented backward elimination:
 copy `y` into `x`, then for each column `k` from `n` down to 1 scale `x(k)` by `au(k)` and
 subtract `x(k)*au(j)` from every `x(jau(j))` above it. A SPARSKIT routine kept in `w3profsmd.F90`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
 | WW3 routine | `udsolc`, `model/src/w3profsmd.F90:3626-3671` at NOAA-EMC/WW3 `03adda91`, 46 lines; no `#ifdef` inside it |
 | Callers | none: `git -C WW3-noaa grep -n -i udsolc -- model` finds only its definition, the `PRIVATE` list at `:61-65` and a comment at `:2852`, so nothing outside the module can call it either. Translated for completeness; it can never be exercised |
-| Switches | `w3profsmd.F90` is compiled with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json:115-126`), so by nearly every switch file, but no regtest can reach a routine nothing calls |
+| Switches | The build includes `w3profsmd.F90` with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json:115-126`). Nearly every switch file selects one of these options, but no regtest can reach a routine nothing calls |
 | Kokkos code | [`../src/ww_kokkos/profs_udsolc.hpp`](../src/ww_kokkos/profs_udsolc.hpp), `ww::profs::udsolc`, `KOKKOS_INLINE_FUNCTION`, `double` as `REAL*8`, arrays 0-based holding the Fortran 1-based indices |
 | C shim | none yet |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
 
 ## Arithmetic
 
-Reference: the `-O3` object of `w3profsmd.F90` under `switch_lab_shrd` (WW3's CMake Release flags,
-gfortran 16.2.0), recompiled with `-fdump-tree-optimized-lineno` and checked identical to the CMake
-object, against a throwaway C++ unit with the openmp-release flags and `-ffp-contract=off`,
-2026-10-16.
+The reference build used gfortran 16.2.0, `switch_lab_shrd` and WW3's CMake Release flags (`-O3`).
+On 2026-10-16, a second build of `w3profsmd.F90` with `-fdump-tree-optimized-lineno` gave the same object.
+The comparison used a temporary C++ unit with the openmp-release flags and `-ffp-contract=off`.
 
 - (v) The diagonal step (`:3661`) is one multiply in both objects, `x(k)` loaded and multiplied by
   `au(k)` (`mulsd` in the Fortran object, `vmulsd` in the C++ one from `-march=x86-64-v3`), stored
@@ -41,8 +42,10 @@ object, against a throwaway C++ unit with the openmp-release flags and `-ffp-con
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Nothing in WW3 calls `udsolc`, so the WW3 regtests cannot exercise it.
+## WW3 regtests
+
+The port did not run. Nothing in WW3 calls `udsolc`, so the WW3 regtests cannot exercise it.

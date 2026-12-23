@@ -10,7 +10,9 @@ Spatial propagation of one spectral component on an unstructured grid without `P
 on nodes with `IOBP = 1`), calls the selected fluctuation-splitting scheme and stores the result
 back into `VQ`. The `PDLIB` sibling is [PDLIB_W3XYPUG](PDLIB_W3XYPUG_KOKKOS.md).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -167,7 +169,9 @@ Verdict on the CPU: `FUSE_UT` helps (real at 32, 8 and 1 threads). `SKIP_H2D` he
 alone and as leave-one-out; they do not help on this CPU and do not hurt. The leave-one-out runs
 (all on except one) are in the log, 32 threads only.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 The batched kernel, 2026-10-19 (v): `WW3GPU_KOKKOS=resident WW3GPU_LAB_SWITCH=ON just ww3-gpu-matrix 4
 serial -R '^00[12]:'` at ww3-gpu `94b3118`, WW3 `aa382393` (the fork branch rebased onto `fac74069`; first run 2026-10-18 at `84df86e0` gave the same counts): `ww3_tp2.6` `ST4` and `ST4_ASCII`, `test.comp` 0 of 36

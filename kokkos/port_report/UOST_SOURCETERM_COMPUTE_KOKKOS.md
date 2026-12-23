@@ -1,14 +1,16 @@
 # UOST_SOURCETERM_COMPUTE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The `COMPUTE` method of the unresolved-obstacles source term (switch `UOST`), reached from
 `UOST_SRCTRMCOMPUTE` (`w3uostmd.F90:342`) through the vtable of `SRCTRM`. When
 `GRD%UOSTENABLED` is false it sets `S = 0` and returns; otherwise `S` and `D` are the sums of the
 local dissipation (`COMPUTE_LD`) and the shadow effect (`COMPUTE_SE`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -52,8 +54,10 @@ Reference: the `-O3` object of `w3uostmd.F90` in WW3's CMake Release build, gfor
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -5,7 +5,9 @@
 Triad wave-wave interactions by the Lumped Triad Approximation (switch `TR1`), a source term
 `W3SRCE` calls per sea point (`w3srcemd.F90:1283`). NOAA's `switch_NWS_rwps` selects it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -38,11 +40,13 @@ translator and a fresh reviewer, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.
 
 ## Resident source integration
 

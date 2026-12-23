@@ -1,6 +1,6 @@
 # W3MAP2_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12). Batch 4, unit U3.
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran. Batch 4, unit U3.
 
 The propagation maps of the `PR2` (third-order, `UQ` or `UNO`) scheme: `MAPX2` and `MAPY2` (the points of each
 one-dimensional pass, in three ranges: both neighbours wet, boundary above, boundary below;
@@ -8,7 +8,9 @@ the `MAPBOU` of [`W3UNO2`](W3UNO2_KOKKOS.md)), `MAPAXY` (its `MAPACT`), `MAPXY` 
 four wet corners, for the cross term of `W3XYP2`), their counters `NMX0..2`, `NMY0..2`, `NACT`,
 `NMXY`, and the spectral maps `MAPTH2`, `MAPWN2`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -50,9 +52,11 @@ flags, gfortran 16.2.0, `switch_PR2_UNO`), recompiled; its disassembly equals th
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller hunk.
 

@@ -1,6 +1,8 @@
 # RRANGE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SIN6`, behind `WW_KOKKOS_SIN6` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3SIN6`.
+The switch defaults to off (`WW_KOKKOS_SIN6`).
 
 `RRANGE(X0,X1,DX)`, a private helper of the ST6 source-term module `W3SRC6MD` that builds a
 `REAL` vector of evenly spaced integers. `LFACTOR` (`w3src6md.F90:956`) and `TAU_WAVE_ATMOS`
@@ -10,7 +12,9 @@ to 10 Hz, used as a real exponent in `SIG10Hz = SIG(1)*XFR**(IK10Hz-1.0)` (`:996
 under `OMPG` (the guard at `:106` tests `W3_OMPG` alone), built by whichever caller runs first on
 each thread.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -46,8 +50,10 @@ compared with a throwaway C++ unit compiled with the `openmp-release` flags, 202
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

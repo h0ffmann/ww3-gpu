@@ -1,7 +1,7 @@
 # W3INIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked for
-translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs a shim that
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that
 fills the hooks and owns the per-grid state, and a W3INIT hunk on the fork, first.
 
 - (v) Fresh review 2026-10-16: `w3initmd.F90` preprocessed again with the lab defines (identical
@@ -34,7 +34,9 @@ through `WAVNU1`, and writes the log header. The port is a host-side sequencer t
 existing ports where they exist, runs the depth bookkeeping on the host in the Fortran's order and
 the `WN`/`CG` loop as a Kokkos kernel, and reaches every other callee through a hook table.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -151,9 +153,11 @@ of a throwaway unit with the `openmp-release` flags, read the same way.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet, and nothing was run: no ctest, no regtest, no smoke. What was done, 2026-10-16 (v):
 

@@ -1,7 +1,7 @@
 # STOPBIS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The stopping test of the SPARSKIT `BCGSTAB` solver inside `W3PROFSMD`: it computes the residual
 norm `FPAR(5) = sqrt(DDOT(N,R,R))`, optionally the change of the solution `FPAR(6)`, counts the
@@ -11,7 +11,9 @@ caller, `BCGSTAB` at `:2292`, which passes `MVPI = 2` and `SX = one`. `BCGSTAB` 
 through `RUNRC` from `W3XYPFSNIMP` (`:1239`), the implicit N scheme of unstructured grids that
 `W3XYPUG` selects with `FSNIMP` (`:257-258`; namelist `UNST IMPFSN = T`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -59,8 +61,10 @@ its `-fdump-tree-optimized-lineno` GIMPLE and disassembly, against a throwaway C
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

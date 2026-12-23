@@ -1,7 +1,7 @@
 # SMCXUNO3_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Mid-flux values on the U-faces (faces normal to x) of a multi-resolution Spherical
 Multiple-Cell (SMC) grid, by the third-order UNO3 scheme, at the sub-time-step fraction `FTS`.
@@ -22,11 +22,13 @@ For each U-face `i`, with the upstream, central and downstream cells `K, L, M, N
   the third-order side, and `FU(i) = (CF(M) - CNST*(CNST3+UFLX(i)))*CNST8`;
 - `FX(i) = CNST0*CNST5*CNST8/(CLATS(ij)*CLATS(ij))` (diffusion flux).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `SMCxUNO3`, `model/src/w3psmcmd.F90:1764-1900` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called only by `W3PSMC` (`w3psmcmd.F90:688`), in the multi-resolution branch when `FUNO3` is true (`:687`), once per refinement level and sub-step. The only `#ifdef` is `W3_OMPG` (`:1794-1797`, `:1894-1897`): an OpenMP `DO` over independent faces, no arithmetic change. Module `W3PSMCMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `SMCxUNO3`, `model/src/w3psmcmd.F90:1764-1900` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called only by `W3PSMC` (`w3psmcmd.F90:688`), in the multi-resolution branch when `FUNO3` is true (`:687`), once per refinement level and sub-step. The only `#ifdef` is `W3_OMPG` (`:1794-1797`, `:1894-1897`): an OpenMP `DO` over independent faces, no arithmetic change. The build includes module `W3PSMCMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/psmc_smcxuno3.hpp`](../src/ww_kokkos/psmc_smcxuno3.hpp): `ww::psmc::smcxuno3_point` (one face), `ww::psmc::smcxuno3_cnst0` (`:1787`) and `ww::psmc::smcxuno3` (`i = NUA..NUB`, the Fortran order). Module state `IJKUFc`, `IJKCel3`, `CLATS` (`w3gdatmd`) are arguments, with the layout and bases of the siblings [`SMCXUNO2_KOKKOS.md`](SMCXUNO2_KOKKOS.md) and [`SMCXUNO3R_KOKKOS.md`](SMCXUNO3R_KOKKOS.md). No existing `psmc_*` helper applies |
 | Work arrays | none |
 | C shim | none yet |
@@ -83,11 +85,13 @@ source.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. `ww3_tp2.10` sets `LvSMC=3` and `UNO3=.TRUE.`
+## WW3 regtests
+
+The port did not run. `ww3_tp2.10` sets `LvSMC=3` and `UNO3=.TRUE.`
 (`regtests/ww3_tp2.10/input/namelists_SMC0512.nml:1`), so its SMC grid reaches this routine once
 it is wired ⚠ (read from the inputs, not run). `mww3_test_09` and `ww3_tp2.14` leave `UNO3` at
 its default (false) and take `SMCxUNO2`; `ww3_tp2.16` (`LvSMC=1`) the single-resolution routines.

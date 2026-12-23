@@ -1,14 +1,16 @@
 # W3IC5WNCG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Complex wavenumber of waves in ice for every frequency of the grid (switch `IC5`): for each
 `IK` it calls `FSDISP` (the Fox-Squire dispersion relation) at the period `TPI/SIG(IK)` and stores
 its `(k_r, k_i)` in `WN_R(IK)`, `WN_I(IK)`. Its only caller is `W3SIC5`
 (`w3sic5md.F90:427`), which passes arrays of size `NK` (`:352`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -43,8 +45,10 @@ compared with a throwaway C++ unit under the `openmp-release` flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

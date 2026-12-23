@@ -1,6 +1,6 @@
 ---
 name: routing
-description: "Find where something is in ww3-gpu in one bounded call instead of reading whole files or grepping the submodules: a glossary term, where a routine, function or recipe is defined, which pages name a file, which decision or log entry answers a why, one section of a long plan. Use before opening docs/GLOSSARY.md, a plan in docs/ or WW3/model/src, and before any repo-wide grep."
+description: "Find a ww3-gpu term, definition, decision, document or section. Use before broad searches or large file reads."
 ---
 
 **Audience.** What `route` returns is a locator, not evidence: the answer to a scientist still
@@ -9,11 +9,9 @@ pin (`just src-st`), never the route output or memory.
 
 # routing
 
-The ww3-gpu adaptation of marola's MIP-0084 (one `route` tool any session can call with nothing
-installed) and MIP-0085 (an index per kind of question: doc↔code, decisions). One repository, so
-`scripts/route.py` builds its indexes from `git ls-files` on each call, in well under a second;
-there is no bundle, no graph to build and no hook. Python 3 standard library only, so it works in
-any local, container, or remote agent session alike (`.agents/skills`).
+Run `python3 scripts/route.py` from the repository root. It uses the Python standard library.
+Read only the matching section. Check the original file before you cite it.
+A plan or log can describe an old procedure. Check `AGENTS.md` for current rules.
 
 ## One question, one call
 
@@ -33,14 +31,14 @@ narrow the question before widening the budget. `where` says when `WW3/` is not 
 
 | Question | Ask |
 |---|---|
-| The rules, where a change goes, which gate it needs | `AGENTS.md` (already loaded); a section of `CONTRIBUTING.md` with `route section` |
+| The rules, where a change goes, which gate it needs | `AGENTS.md`, then `route section AGENT_REFERENCE.md "Setup and commands"` |
 | What an abbreviation, switch, routine or tool name means | `route term <name>` |
 | Is this idea already designed or decided | `just adrs`, `docs/WFIPs/README.md`; `route why "<words>"` for the paragraph |
 | What was tried before, including failures | `route why "<words>"` (docs/log is in its index); `notes/index.md` |
-| What is translated, ported, regtested; what is next | `kokkos/PORT_STATUS.md`, `kokkos/PORT_RANKING.md`, the ledger `kokkos/ports.tsv` |
+| What is translated, ported, regtested; what is next | Find the routine in `kokkos/PORT_TABLE.tsv`. Check its row in `kokkos/ports.tsv` |
 | A measured number, its machine and command | `bench/README.md`, `bench/results/*.json`; `just results table` |
 | The WW3 pin this checkout builds against | `just src-st` |
-| A WW3 routine or line | `route where <ROUTINE>`, then read around that line |
+| A WW3 routine or line | `route where <ROUTINE>` searches upstream. Check the fork separately in `WW3-kokkos/model/src`. |
 | How WW3 works: an equation, a source term's switch, the time loop, the grids, the modules | the page of `docs/ww3-manual/` its `README.md` names (a summary of the 7.14 manual, a map and never the citation); `route why "<words>"` finds the paragraph |
 | Which page explains this file | `route docs <file>` |
 | A proposal reference and how it was checked | `pubs/proposal/REFERENCES.md`; `just refs` |
@@ -49,7 +47,7 @@ narrow the question before widening the budget. `where` says when `WW3/` is not 
 
 ## Habits that keep the context small
 
-- Never grep the whole tree: `WW3/`, `WW3-metocean-7.14/`, `chaceon/`, `WW4/` and `picasso/` are read-only submodules
+- Never grep the whole tree: `WW3/`, `WW3-kokkos/`, `WW3-metocean-7.14/`, `chaceon/`, `WW4/` and `picasso/` are read-only submodules
   far larger than the repository. Scope a search to a directory, and search `WW3/model/src` only
   for a Fortran routine.
 - Read a large file around a hit (`offset`/`limit`, or `route section`), never whole. The largest

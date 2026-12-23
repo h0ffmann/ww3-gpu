@@ -1,14 +1,16 @@
 # CMPLX_COSH_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Complex hyperbolic cosine of a `COMPLEX(KDPC)` argument, `(EXP(X) + EXP(-X)) * 0.5`, a helper of
 the viscoelastic sea-ice dispersion solver of `W3SIC5` (switch `IC5`). `KDPC = KIND((1.0D0, 1.0D0))`
 (`w3sic5md.F90:143`), so the argument is `COMPLEX(8)`. Its only caller is the Newton-Raphson
 correction `NR_CORR` (`w3sic5md.F90:1735-1736`, `FV` and `DF`), which gfortran `-O3` inlines.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -59,8 +61,10 @@ compared with a throwaway C++ unit under the `openmp-release` flags (g++ 16.2, w
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

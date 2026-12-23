@@ -1,7 +1,7 @@
 # CMPLX_ROOT_MULLER_V1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the IC3 sea-ice source term, "V1" path: Muller's method for the complex root of
 `F_ZHAO_V1`. From three guesses `X0, X1, X2` it fits a parabola through `F_ZHAO_V1` at the last
@@ -11,7 +11,9 @@ the viscoelastic-ice one (`FUNC1_ZHAO`). Callers: `WN_CMPLX_V1` (`w3sic3md.F90:9
 `:965`, `:972`, `:977`) and `WN_CMPLX_HF` (`:1090`, `:1097`), both under `W3IC3WNCG_V1`, which
 `W3SIC3` (`:549`) and `W3WAVE` (`w3wavemd.F90:1063`) call when `IC3CHENG` is false.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -59,8 +61,10 @@ function calling `cmplx_root_muller_v1`) compiled with the `openmp-release` flag
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

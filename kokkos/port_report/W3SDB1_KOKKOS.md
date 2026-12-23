@@ -5,7 +5,9 @@ inside the Kokkos `W3SRCE` batch (v). Wired: WW3 at the `WW3/` pin (`357f575c`) 
 
 Battjes and Janssen (1978) depth-induced breaking (`DB1`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -26,9 +28,11 @@ read as GIMPLE and as assembly, 2026-10-15.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 (v) The SRCE-only OpenMP replay of the 5 km Adriatic case passed strict
 comparison. See the [run record](../../docs/log/2026-12-06-adriatic-st1-openmp-replays.md#db1-in-the-openmp-source-term-batch)

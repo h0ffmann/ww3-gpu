@@ -1,7 +1,7 @@
 # ILU0_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Computes the incomplete LU factorisation with no fill-in, ILU(0), of a sparse matrix given in
 compressed sparse row form (`a`, `ja`, `ia`), writing the factors in modified sparse row form
@@ -9,23 +9,24 @@ compressed sparse row form (`a`, `ja`, `ia`), writing the factors in modified sp
 read. A SPARSKIT routine kept in `w3profsmd.F90` to build the preconditioner of the implicit N
 scheme on unstructured grids.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
 | WW3 routine | `ilu0`, `model/src/w3profsmd.F90:4241-4300` at NOAA-EMC/WW3 `03adda91`, 60 lines; no `#ifdef` inside it |
 | Callers | `W3XYPFSNIMP` (`w3profsmd.F90:1220`), with `ASPAR` (`REAL*8`), `JAA`, `IAA`, `AU`, `FLJAU`, `FLJU` zeroed just before (`:1214-1218`) and `IWKSP(20*NX)` as `iw`; it ignores `IERROR`. `W3XYPFSNIMP` is selected by `FSNIMP` in `W3XYPUG` (`:257`), called from `W3WAVE` (`w3wavemd.F90:1970-1976`). `pgmres` (`:4332`) carries its own inline copy of the same loop and does not call `ilu0` |
-| Switches | `w3profsmd.F90` is compiled with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json:117-125`), so by nearly every switch file; no regtest namelist sets `FSNIMP = T` (`git -C WW3-noaa grep -il "FSNIMP *= *T" -- regtests` is empty), so no regtest exercises it |
+| Switches | The build includes `w3profsmd.F90` with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json:117-125`). Nearly every switch file selects one of these options; no regtest namelist sets `FSNIMP = T` (`git -C WW3-noaa grep -il "FSNIMP *= *T" -- regtests` is empty), so no regtest exercises it |
 | Kokkos code | [`../src/ww_kokkos/profs_ilu0.hpp`](../src/ww_kokkos/profs_ilu0.hpp), `ww::profs::ilu0`, `KOKKOS_INLINE_FUNCTION`, `double` as `REAL*8`, arrays 0-based holding the Fortran 1-based indices, `ierr` by reference |
 | C shim | none yet |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
 
 ## Arithmetic
 
-Reference: the `-O3` object of `w3profsmd.F90` under `switch_lab_shrd` (WW3's CMake Release flags,
-gfortran 16.2.0), recompiled with `-fdump-tree-optimized-lineno` and checked identical to the CMake
-object, against a throwaway C++ unit with the openmp-release flags and `-ffp-contract=off`,
-2026-10-16.
+The reference build used gfortran 16.2.0, `switch_lab_shrd` and WW3's CMake Release flags (`-O3`).
+On 2026-10-16, a second build of `w3profsmd.F90` with `-fdump-tree-optimized-lineno` gave the same object.
+The comparison used a temporary C++ unit with the openmp-release flags and `-ffp-contract=off`.
 
 - (v) Same optimised GIMPLE in both: `iw = 0` as one `memset` of `4*n` bytes guarded by `n > 0`;
   `tl = alu(j)*alu(jrow)` with `alu(j)` as the first operand; `alu(jw) - alu(jj)*tl` (the operands
@@ -54,8 +55,10 @@ object, against a throwaway C++ unit with the openmp-release flags and `-ffp-con
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest sets `FSNIMP`, so the WW3 regtests cannot exercise it.
+## WW3 regtests
+
+The port did not run. No regtest sets `FSNIMP`, so the WW3 regtests cannot exercise it.

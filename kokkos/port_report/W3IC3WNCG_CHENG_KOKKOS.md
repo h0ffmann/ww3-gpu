@@ -1,14 +1,16 @@
 # W3IC3WNCG_CHENG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Calculation of the complex wavenumber and group velocity for waves in a viscoelastic ice layer
 (IC3 "Cheng"), outsourced from `W3SIC3` so it can be updated at each time step an ice parameter
 changes (`w3sic3md.F90:1811-1815`). It reads a pre-calculated table, then re-solves the dispersion
 relation for frequencies where the open-water/wave-in-ice transition is shallow enough.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -64,9 +66,11 @@ in this routine before the fix and 0 after. This report was written before it.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Its checkpoint (ADR-0011) needs a shim and `W3SIC3`'s caller hunk;
+## WW3 regtests
+
+The port did not run. Its checkpoint (ADR-0011) needs a shim and `W3SIC3`'s caller hunk;
 the regtests that compile it are the `IC3` cases of `ww3_tic1.1`.

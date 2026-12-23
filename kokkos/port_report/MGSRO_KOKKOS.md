@@ -1,7 +1,7 @@
 # MGSRO_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The modified Gram-Schmidt step with selective re-orthogonalisation of the SPARSKIT iterative
 solvers that `W3PROFSMD` carries: column `IND` of `VEC(LDA, M)` (REAL(8)) is orthogonalised
@@ -13,7 +13,9 @@ is `PRIVATE` (`w3profsmd.F90:61-65`) and nothing in `model/src` calls it
 and comments of the solver documentation at `:1810-1870`): it is translated for completeness and
 can never be exercised by a regtest.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -65,8 +67,10 @@ compiles warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: nothing calls `MGSRO`.
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: nothing calls `MGSRO`.

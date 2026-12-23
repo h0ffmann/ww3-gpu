@@ -1,26 +1,35 @@
 # Toolchain: reproducible gfortran, OpenMPI and NetCDF
 
-The compilers and libraries come from one locked nixpkgs revision, through the
-[`picasso/labs/pratico`](https://github.com/h0ffmann/picasso/tree/main/labs/pratico) flake in
-`picasso`, a sparse git submodule. `scripts/00_prereqs.sh` (`just prereqs`) is the host-package
-alternative on Debian/Ubuntu. The `justfile` at the repo root wraps the flake:
+Use the [picasso flake](https://github.com/h0ffmann/picasso/tree/main/labs/pratico) for reproducible builds.
+The sparse `picasso` submodule pins one nixpkgs revision for the compilers and libraries.
+On Debian or Ubuntu, `just prereqs` installs host packages instead.
+
+## Inspect the pinned environment
+
+Run these commands from the repository root. Choose the command for your task.
 
 ```bash
-just up          # bump the submodule pin to origin/main and stage it  (just st = status)
 just ww3         # enter the toolchain-only shell  (== nix develop ./picasso/labs/pratico#ww3)
 just ww3-run …   # run one command inside that shell, e.g. just ww3-run gfortran --version
 just toolchain   # exact pinned versions
 just toolchain-smoke  # Fortran 2008 + MPI + NetCDF-4 build-and-run in the Nix sandbox
-just smoke       # WW3 as written, then WW3 with the Kokkos DIA (scripts/ww3-gpu.sh)
 ```
 
+Use `just st` to inspect the pin. Only use `just up` for an intentional update.
+It moves the submodule to `origin/main` and stages the change.
+
+## WW3 builds and validation
+
+Wait for the owner to start validation before you run WW3 regtests.
+Use `just smoke` to run WW3 as written and then WW3 with the Kokkos DIA.
+
 Build and run WW3 itself in that shell. The source tree is `$WW3`, else `~/src/WW3`, the
-plain upstream NOAA-EMC clone; pass `WW3` as the last argument to use the fork submodule:
+plain upstream NOAA-EMC clone; pass `WW3-kokkos` as the last argument to use the fork submodule:
 
 ```bash
 just get                 # clone upstream develop into ~/src/WW3 (WW3_DATA=1 to also fetch the FTP bundle)
 just rt                  # the simple regtest: build with ww3_tp1.1's own switch, run it (~30 s on 32 cores)
-just rt ww3_tp2.2 PR3_UQ # another test / switch_<sw> from its input/ dir;  ... PR3_UQ WW3 = on the fork
+just rt ww3_tp2.2 PR3_UQ # another test / switch_<sw> from its input/ dir;  ... PR3_UQ WW3-kokkos = on the fork
 just build [switch]      # full rebuild with a switch file (default switches/switch_lab_shrd)
 just regtest [test]      # rerun a test step by step against the current build (no rebuild)
 ```
@@ -79,10 +88,10 @@ scratch when a pin bump changes it (`scripts/ww3-gpu.sh`, `regtests/cmake/run_en
 Nix prints `warning: Git tree '…/picasso' has uncommitted changes` because of the sparse
 checkout. There are no real edits, and `git -C picasso status` is clean.
 
-The `WW3-metocean-7.14/` submodule is MetOcean's WW3 7.14, which `--ww3` builds. Pure NOAA-EMC/WW3
-at the commit the fork branched from is not a submodule: `scripts/ww3_base.sh` writes it to
-`WW3-noaa/` from the fork's history, `--ww3-noaa` builds it, and the commit
-(`kokkos/src/fortran_iface/WW3_BASE`) moves only together with the fork's base.
-The `WW3/` submodule is the fork, kept in step with upstream by `just src-sync`
-(`just src-st` shows pinned vs. fork vs. upstream). Pass `WW3` as the last argument of
-`build`, `regtest` or `rt` to build the fork instead of `~/src/WW3`.
+Use `WW3-metocean-7.14/` for `--ww3`. The `WW3/` submodule tracks upstream NOAA-EMC/WW3.
+The fork lives in `WW3-kokkos/`. Run `just src-st` to compare the pins, fork and upstream.
+Use `just src-sync` only for an intentional update. It can push the fork and change the pin.
+
+For `--ww3-noaa`, `scripts/ww3_base.sh` exports the fork's base commit into `WW3-noaa/`.
+Only change `kokkos/src/fortran_iface/WW3_BASE` when the fork base changes.
+To select the fork for `build`, `regtest` or `rt`, pass `WW3-kokkos` as the last argument.

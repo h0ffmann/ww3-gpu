@@ -8,7 +8,9 @@ dissipation is a blend, through a frequency filter `FILT`, of a low-frequency te
 `CDIST*K**2` and a high-frequency term `CDSA0*CDISH*SIG**3*(ALFA/SDSALN)**POW`, with
 `D(ITH,IK) = D(1,IK)` and `S = D*A`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -72,8 +74,10 @@ operation with the optimised GIMPLE and assembly of a throwaway C++ unit built w
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

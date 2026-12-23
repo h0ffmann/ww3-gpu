@@ -1,7 +1,7 @@
 # SMOOTH_K_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the IC3 sea-ice source term (Cheng's viscoelastic ice layer): after the complex
 wavenumber `k = k_r + i k_i` is solved per frequency, `SMOOTH_K` marks the frequencies where
@@ -10,7 +10,9 @@ switch `SWITCHID`, and replaces `k_r` and `k_i` there by linear interpolation in
 passes; then it extrapolates the last frequency when it jumps upward. Called by
 `W3IC3WNCG_CHENG` (`w3sic3md.F90:1946`, `SWITCHID = 0`) and `IC3PRECALC_CHENG` (`:2157`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -53,8 +55,10 @@ against those of a throwaway C++ unit compiled with the `openmp-release` flags a
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

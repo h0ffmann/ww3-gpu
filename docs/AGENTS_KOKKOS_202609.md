@@ -5,7 +5,9 @@
 **Goal of the port:** cut wall-clock time of a large ensemble wave forecast (target: ~1000 members) while keeping WAVEWATCH III® (WW3) as the operational driver until each piece is proven.
 **Verification:** routine names, source files, regtest names and the WW3 version string below were checked against the `WW3/` submodule (WW3 7.14, `develop`) `(v)`. Published speed-up figures and the WW4 repository description are quoted from the sources in the last section and were not reproduced here `⚠`.
 
-> This file is written to be dropped into a repo as `AGENTS.md` / `CLAUDE.md` (Sections 1 and 3 are the operative rules) or kept as a planning doc (Sections 2 and 4). The tables are deliberately opinionated; "typical share of runtime" numbers are starting priors, **not** substitutes for profiling your configuration.
+> Start with [the current rules](../AGENTS.md). Use sections 1 and 3 for implementation details.
+> Sections 2 and 4 describe the original plan. Use the committed profile to select a routine.
+> ADR-0010 withdrew port-specific tests. ADR-0016 defers WW3 regtests until the owner starts validation.
 
 ---
 

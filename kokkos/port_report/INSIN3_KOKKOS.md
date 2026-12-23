@@ -1,6 +1,8 @@
 # INSIN3_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3KOKKOS_ST3_SETUP`, behind `WW_KOKKOS_SPR3, SIN3 or SDS3` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3KOKKOS_ST3_SETUP`.
+The switch defaults to off (`WW_KOKKOS_SPR3, SIN3 or SDS3`).
 
 The initialisation of the WAM4+ input term (switch `ST3`): `INSIN3` of `W3SRC3MD` builds the
 friction velocity table `TAUT` with [`TABU_STRESS`](W3SRC3MD_TABU_STRESS_KOKKOS.md) and the
@@ -18,7 +20,9 @@ grids of different `SIG(NK)`, `ZZWND`, `AALPHA`, `ZZ0MAX`, `BBETA` or `ZZALP`, t
 the first grid's tables; a shim must reproduce that (one copy per process), not keep a table per
 grid. Whether `mww3_test_05` has such grids was not checked.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -49,8 +53,10 @@ identical to the CMake objects (v); the C++ unit compiled with the `openmp-relea
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

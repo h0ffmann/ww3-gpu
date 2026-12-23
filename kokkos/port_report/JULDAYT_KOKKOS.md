@@ -1,7 +1,7 @@
 # JULDAYT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Conversion of a calendar day, month and year to a Julian day number (Numerical Recipes, 2nd ed.,
 `julday`, with day and month swapped in the argument list), in default `REAL`. Its callers are
@@ -11,7 +11,9 @@ finds only their definitions and the module's header list): the routine is trans
 completeness and can never be exercised by a regtest. Its inverse is
 [`CALDATT`](CALDATT_KOKKOS.md).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -53,8 +55,10 @@ object of a throwaway C++ unit (openmp-release flags, `-ffp-contract=off`, no wa
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: nothing calls its callers.
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: nothing calls its callers.

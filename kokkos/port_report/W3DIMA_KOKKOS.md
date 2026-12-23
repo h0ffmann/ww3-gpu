@@ -1,7 +1,7 @@
 # W3DIMA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3INIT`/`W3IOGO` wiring first.
 
 - (v) Fresh review 2026-10-16: the 32 `CHECK_ALLOC_STATUS` of the lab switch (33 `ALLOCATE`
@@ -46,7 +46,9 @@ Sizes and allocates the W3ADATMD arrays of model `IMOD` (with `D_ONLY` only the 
 not the propagation work arrays of the `FL_ALL` block), and gives the ones the Fortran
 initialises their first value. It does no floating-point arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -199,9 +201,11 @@ the pinned `ww3` shell, the Fortran flags of WW3's CMake Release build
 
 None. No timing without parity (`AGENTS.md`), and the routine runs once per model at set-up.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a throwaway translation unit that
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a throwaway translation unit that
 takes the address of `ww::adat::w3dima<Kokkos::DefaultExecutionSpace>` compiled in the pinned
 `ww3` shell (g++ 16.2) with the `openmp-release` flags and `-Wshadow -Wconversion`, no warning:
 

@@ -1,7 +1,7 @@
 # BIINTERPWT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A subroutine of the generalized kinetic equation module of the `NL5` nonlinear source term
 (switch `NL5`, `W3GKEMD`, Gramstad and Stiassnie 2013). For each quartet it locates the fourth
@@ -10,7 +10,9 @@ surrounding spectral indices (`qi_bind`) and bilinear weights (`qr_bwgh`); with 
 extension (`qi_bound = 1`) it also stores `qr_bdry`, 0 below the lowest wavenumber and
 `(k4/kmax)**(qr_fpow/2 - 2)` above the highest (van Vledder 2006, Fig. 9).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -83,8 +85,10 @@ openmp-release flags (warning-free), read operation by operation, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

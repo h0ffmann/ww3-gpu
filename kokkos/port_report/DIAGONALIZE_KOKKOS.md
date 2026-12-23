@@ -1,11 +1,13 @@
 # DIAGONALIZE_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Jacobi eigenvalues and eigenvectors of a real symmetric matrix (Numerical Recipes), with its
 internal rotation, up to 50 sweeps. Called only by `INSIS2`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -23,7 +25,9 @@ internal rotation, up to 50 sweeps. Called only by `INSIS2`.
 
 None.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed (ADR-0016). Not wired.
 

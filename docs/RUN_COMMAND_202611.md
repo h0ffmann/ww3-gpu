@@ -1,17 +1,16 @@
 # One run command, six runtimes (November 2026)
 
-`just run` is `scripts/ww3-gpu.sh`: one command that runs a wave case in any of six runtimes, on a
-regular or a triangular grid, with wind fetched fresh from ECMWF and sea surface temperature from
-the Copernicus Marine Service. The owner asked for it on 11 November 2026, for the two systems
-that run WAVEWATCH III from this repository: ondaseventos (LabECO/UFSC) first, marola second
-([`IFS_FORCING_202611.md`](IFS_FORCING_202611.md), "Who consumes ww3-gpu").
+Use `just run` to run a wave case on a regular or triangular grid.
+The command calls `scripts/ww3-gpu.sh`. It can get wind from ECMWF and sea surface temperature from the Copernicus Marine Service.
+The owner requested this interface on 11 November 2026 for ondaseventos (LabECO/UFSC) and marola.
+See [the source of the wind data](IFS_FORCING_202611.md).
 
-Everything below marked `(v)` was run or read on 2026-11-11 in a cloud container: 4 cores,
-x86_64, Ubuntu 24.04, gfortran 13.3.0, CMake 3.28.3, netCDF, NCO and ecCodes from apt, cargo
-1.97.0, with `WW3GPU_IN_SHELL=1` so the script skips `nix develop`. That is the host alternative
-of [`TOOLCHAIN.md`](TOOLCHAIN.md), not the pinned toolchain: the pinned shell could not be built
-there (the network policy of the container refused one source archive of the Nix closure) ⚠. So
-nothing here is a reference time or a bit-for-bit verdict, and no GPU was used.
+The checks marked `(v)` below date from 2026-11-11 unless a later date appears.
+The cloud container had 4 x86_64 cores and Ubuntu 24.04.
+It used gfortran 13.3.0, CMake 3.28.3, cargo 1.97.0 and the apt packages for netCDF, NCO and ecCodes.
+The container network blocked a source archive for the pinned Nix shell ⚠.
+The checks used [host packages](TOOLCHAIN.md) with `WW3GPU_IN_SHELL=1` to skip `nix develop`.
+Those checks used no GPU. They establish neither reference times nor bit parity.
 
 ## The six runtimes
 
@@ -36,25 +35,26 @@ just run --ww4      smoke|full [--cpu]
 | `--chaceon --gpu` | the same | nothing: exit 5 | `(v)` "Nothing has run on a real GPU, the PTX has never executed" (`chaceon/README.md:37` at `89a11e4`; its SPIR-V kernels run on CPU Vulkan), so there is no GPU run to start |
 | `--ww4` | `WW4/`: h0ffmann/WW4 | WAVEWATCH IV, when it is released: exit 5 while a part the case needs is not ported (`scripts/ww4_parts.py`) | unchanged by this work |
 
-A seventh mode is not a runtime. `--ww3-noaa` builds pure NOAA-EMC/WW3 at `03adda91`, the commit
-the fork branched from, and is what `--ww3-gpu` is compared with pair to pair. NOAA's WW3 has no
-submodule since 11 November 2026 (the owner: "should be only metocean for now"): the commit is in
-the fork's own history, `kokkos/src/fortran_iface/WW3_BASE` names it, and `scripts/ww3_base.sh`
-(`just ww3-base export`) writes its tree to `WW3-noaa/`, a directory git ignores, before
-`--ww3-noaa` builds `(v)` the tree it writes is the removed submodule's, `diff -rq`, 2026-11-11. Until 11 November 2026 that mode was named `--ww3`; a log entry, a plan or an ADR written
-before that date means NOAA's WW3 by `--ww3`.
+Use `--ww3-noaa` as the control for `--ww3-gpu`. It builds NOAA-EMC/WW3 at the fork base, `03adda91`.
+The file `kokkos/src/fortran_iface/WW3_BASE` identifies this commit.
+On 11 November 2026, the owner requested "should be only metocean for now".
+The command `just ww3-base export` calls `scripts/ww3_base.sh` to create `WW3-noaa/` from the fork history.
+Git ignores this directory. On 2026-11-11, `diff -rq` confirmed that the tree matched the former submodule (v).
+In older logs, plans and ADRs, `--ww3` means NOAA's WW3.
 
-`--cpu` is the default everywhere. `--ww3 --gpu`, `--ww3-noaa --gpu` and `--ww4 --gpu` are
-refused (exit 64): none has a GPU path.
+The default is `--cpu`. With `--gpu`, the modes `--ww3`, `--ww3-noaa` and `--ww4` exit with code 64.
 
-For `--ww3-gpu <case> --repeat N` (`N > 1`), run 1 keeps its parity check against `--ww3-noaa` (the
-fork's base commit), and the repeated timing loop compares `--ww3-gpu` against `--ww3` (MetOcean's
-WW3 7.14 from `WW3-metocean-7.14/`). Because MetOcean's WW3 does not compile with `OMPG`, `--repeat`
-defaults the `--ww3` baseline to `switch_lab_mpi` at the host's physical core count (or
-`WW3GPU_MPI_RANKS`) whenever the caller's switch contains `OMPG`, and otherwise reuses the caller's
-switch. `WW3GPU_PERF_REF_SWITCH` and `WW3GPU_PERF_REF_MPI_RANKS` override the `--ww3` baseline
-switch and rank count. `--ww3-gpu coast --repeat N` (`N > 1`) is refused (exit 64) because
-MetOcean's `ww3_bounc` fails on `coast` (`model/src/ww3_bounc.F90:556`, v).
+### Repeat a timing
+
+For `--ww3-gpu <case> --repeat N` with `N > 1`, the first run checks parity against `--ww3-noaa`.
+The timing loop compares `--ww3-gpu` with `--ww3` (MetOcean's WW3 7.14 in `WW3-metocean-7.14/`).
+
+- MetOcean's WW3 cannot compile with `OMPG`. If the caller uses `OMPG`, the baseline uses `switch_lab_mpi`.
+  The default rank count equals the physical core count unless you set `WW3GPU_MPI_RANKS`.
+- Otherwise, the baseline uses the caller's switch.
+- Use `WW3GPU_PERF_REF_SWITCH` and `WW3GPU_PERF_REF_MPI_RANKS` to override the baseline switch and rank count.
+- With `N > 1`, `--ww3-gpu coast --repeat N` exits with code 64.
+  MetOcean's `ww3_bounc` fails on `coast` (`model/src/ww3_bounc.F90:556`, v).
 
 ## CUDA with MPI
 

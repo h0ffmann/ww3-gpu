@@ -1,13 +1,15 @@
 # TRIG_WAVE_SETUP_APPLY_FCT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The matrix-vector product `TheOut = ASPAR * TheIn` of the wave setup Poisson solver on a
 triangular PDLIB grid, in compressed sparse row form (`PDLIB_IA`, `PDLIB_JA`), over the rows with
 `ACTIVESEC = 1`, followed by the halo exchange `PDLIB_exchange1Dreal`; switch `SETUP`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -41,8 +43,10 @@ with a C++ unit at the openmp-release flags (g++ 16.2), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

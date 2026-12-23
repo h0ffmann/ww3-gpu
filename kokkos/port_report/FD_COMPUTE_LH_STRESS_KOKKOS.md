@@ -1,7 +1,7 @@
 # FD_COMPUTE_LH_STRESS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Wave forcing of the wave setup on a regular or curvilinear grid (switch `SETUP`): minus the
 differences of the radiation stress between the four `NEIGH` neighbours of each sea point. Its only
@@ -9,7 +9,9 @@ caller is `FD_WAVE_SETUP_COMPUTATION` (`w3wavset.F90:3037`, on `IAPROC = 1`), re
 `WAVE_SETUP_COMPUTATION` (`:3159`) when `GTYPE` is not `UNGTYPE`, itself called from `W3WAVE`
 (`w3wavemd.F90:1124`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -58,8 +60,10 @@ warning), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest switch compiles `SETUP`, so no regtest can exercise it.
+## WW3 regtests
+
+The port did not run. No regtest switch compiles `SETUP`, so no regtest can exercise it.

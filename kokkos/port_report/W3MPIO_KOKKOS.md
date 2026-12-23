@@ -1,7 +1,7 @@
 # W3MPIO_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Under `switches/switch_lab_shrd` the
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Under `switches/switch_lab_shrd` the
 routine compiles to an empty subroutine and nothing calls it, so no lab-switch regtest can
 exercise the port; its checkpoint (ADR-0011) needs the `W3_MPI` body ported under an MPI switch
 first.
@@ -33,7 +33,9 @@ that write them, and sets the tag counters `IT0PRT`, `IT0PNT`, `IT0TRK`
 (`model/src/w3initmd.F90:5323-5325`). Under the shared-memory switch there is one process and
 no request to set up.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -123,9 +125,11 @@ kernel does; how a port would hold them is a design question for the owner ⚠.
 
 None. No timing without parity (`AGENTS.md`), and there is nothing to time under the lab switch.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing of the port was run. What was done, 2026-10-16 (v):
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v):
 
 - the Fortran object and GIMPLE above, built from `WW3/model/src/w3initmd.F90` with the module
   files of the scratch CMake build of the `WW3/` pin under `switch_lab_shrd`;

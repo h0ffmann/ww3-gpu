@@ -1,6 +1,8 @@
 # W3SRC3MD_CALC_USTAR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SPR3`, behind `WW_KOKKOS_SPR3` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3SPR3`.
+The switch defaults to off (`WW_KOKKOS_SPR3`).
 
 Friction velocity `u*`, air-side roughness length `z0` and Charnock coefficient of the ST3 (WAM4+)
 package, by bilinear interpolation in the table `TAUT(TAUW, U10) = sqrt(tau)` that `TABU_STRESS`
@@ -8,7 +10,9 @@ builds. `W3SPR3` calls it once per sea point (`w3src3md.F90:325`). Not the ST4 r
 name ([`CALC_USTAR_KOKKOS.md`](CALC_USTAR_KOKKOS.md)): ST3's has no Newton branch, no `CAPCHNK`
 and no `ZZ0MAX`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -58,8 +62,10 @@ the pinned shell and checked identical to the CMake objects; C++ from a throwawa
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

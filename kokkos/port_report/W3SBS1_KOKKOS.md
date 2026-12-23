@@ -1,6 +1,6 @@
 # W3SBS1_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Bottom scattering source term (switch `BS1`) after Ardhuin and Herbers (2000) without a current
 and Magne and Ardhuin (2007) with one, for one spectral point. Outputs `S`, `D`, `TAUSCX`, `TAUSCY`.
@@ -9,7 +9,9 @@ the bottom spectrum `BOTSPEC`) give `S(ISPEC)` per wave number; with a current t
 Doppler-shifted wave numbers `WN2`, the bottom wave numbers `KA`, `KB`, the spectrum `B` and an
 integral over the bottom spectrum.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -67,9 +69,11 @@ build's flags, its disassembly equal to the CMake object's (v, 2026-11-12).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller hunk.
 

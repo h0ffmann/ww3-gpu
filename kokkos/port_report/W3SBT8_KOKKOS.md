@@ -1,6 +1,6 @@
 # W3SBT8_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Dissipation by a viscous fluid-mud layer after Dalrymple and Liu (1978), "thin model", for one
 spectral point (switch `BT8`). For each frequency it iterates (secant steps, at most 20) on the
@@ -8,7 +8,9 @@ complex wave number `K` of the mud-covered bed until the residual `F` of the two
 relation vanishes, then sets `SMUDWD(IK) = 2*IMAG(KMUD)*CG_MUD`, `D(IS) = -SMUDWD(MAPWN(IS))` and
 `S = D*AC`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -69,9 +71,11 @@ gfortran emits it rather than through `Kokkos::complex` or `std::complex` (heade
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller hunk
 in the fork.

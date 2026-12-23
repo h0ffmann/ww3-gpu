@@ -1,7 +1,7 @@
 # BLOCK_SOLVER_INIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim, the `W3INIT` wiring
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim, the `W3INIT` wiring
 and the `JACOBI_INIT` hook below.
 
 - (v) Fresh review 2026-10-16: a CMake Release build of `ww3_lib` under `switch_PDLIB` of its own,
@@ -27,7 +27,9 @@ frequency-shift terms of `PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK` read the direction li
 uses Jacobi it then calls `JACOBI_INIT`. `W3INIT` calls it once per unstructured grid, on the
 computing ranks (`model/src/w3initmd.F90:920-923`). The routine has no floating-point arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -111,12 +113,14 @@ same way. 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`). The PDLIB profile gives it 0.00 s self time
+None. Verify parity before you report a time (`AGENTS.md`). The PDLIB profile gives it 0.00 s self time
 (`docs/data/ww3_pdlib_gprof.tsv`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v):
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v):
 
 - `cmake -S WW3 -B /tmp/claude-1000/bsi-scratch/ww3 -DCMAKE_BUILD_TYPE=Release
   -DSWITCH=<switch_PDLIB>` and `cmake --build ... --target ww3_lib`, in

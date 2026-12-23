@@ -5,7 +5,9 @@
 The discrete interaction approximation (DIA) of the nonlinear four-wave interactions, `W3SNL1`,
 ported to Kokkos.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,7 +59,9 @@ A GPU DIA kernel proposed upstream, `consigcody94/ww3-dia-gpu@38919d2`,
 models part of section 3 on synthetic tables; what it computes and measures against this port is
 in [`../../docs/W3SNL1_GPU_COMPARISON_202610.md`](../../docs/W3SNL1_GPU_COMPARISON_202610.md).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 | Level | What | Result | Where |
 |---|---|---|---|

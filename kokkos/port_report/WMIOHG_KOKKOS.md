@@ -9,7 +9,9 @@ averages and converts them in Fortran, and stores them into `VA(:,JSEA)` of grid
 resident `VA` the device copy must get the same columns. What runs on the device is the store's
 data movement, nothing of the averaging or the conversion.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -36,7 +38,9 @@ is missed or added; `WW_KOKKOS_VA_CHECK=1` would stop a run where another column
 
 No timing: the matrix runs are not timed runs, and the machine was shared.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 WW3's own regtests through the matrix driver (`WW3GPU_LAB_SWITCH=ON`, `WW3GPU_STRICT=ON`), the
 Fortran and the Kokkos run of one executable compared by `test.comp`: `mww3_test_01` to `_04`

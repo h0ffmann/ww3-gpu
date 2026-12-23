@@ -1,14 +1,16 @@
 # DIFFERENTIATE_XYDIR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The driver of the wave setup module (`w3wavset`, switch `SETUP`) that takes the x and y
 derivatives of a nodal field on the unstructured (PDLIB) grid. It does no arithmetic: it calls
 `DIFFERENTIATE_XYDIR_MAPSTA` (`:433`). Its only caller is `TRIG_COMPUTE_LH_STRESS`
 (`w3wavset.F90:561`, `:566`, `:573`), on the radiation stresses SXX, SXY and SYY.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -42,8 +44,10 @@ recompiled object is identical to the CMake object (v).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest switch compiles `w3wavset.F90`.
+## WW3 regtests
+
+The port did not run. No regtest switch compiles `w3wavset.F90`.

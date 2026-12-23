@@ -1,6 +1,8 @@
 # W3SWLDMD_IRANGE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SWL6`, behind `WW_KOKKOS_SWL6` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3SWL6`.
+The switch defaults to off (`WW_KOKKOS_SWL6`).
 
 `IRANGE(X0,X1,DX)`, the private helper of the swell dissipation module `W3SWLDMD` that builds an
 integer index vector. `W3SWL6` (`w3swldmd.F90:371`) and `W3SWL4` (`:192`) call it once each, as
@@ -9,7 +11,9 @@ direction of each wavenumber, and stop with `EXTCDE(2)` when `SIZE(IKN)` is not 
 `:374-377`). `W3SRCE` calls only `W3SWL6` (`w3srcemd.F90:1332`, under `SWL6S6`); nothing in
 `model/src` calls `W3SWL4`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -56,8 +60,10 @@ with the `openmp-release` flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

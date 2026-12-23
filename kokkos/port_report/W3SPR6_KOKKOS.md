@@ -7,7 +7,9 @@ wavenumber, maximum action density and a peak frequency weighted by `F**4` (Youn
 `W3SRCE` calls it per sea point (`w3srcemd.F90:1129`, `:1887`); the point post-processors
 `ww3_outp`, `ww3_ounp` and `gx_outp` call it too.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -62,8 +64,10 @@ throwaway C++ unit (`openmp-release` flags, `-ffp-contract=off`), operation by o
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

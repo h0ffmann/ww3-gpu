@@ -1,13 +1,15 @@
 # W3CSPC_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Conversion of `NSP` spectra from one discrete (frequency, direction) grid to another: each input
 bin's energy is redistributed over the output bins it overlaps, the result is turned back into
 densities, and above the last input frequency a tail `FTL*SP2(:,J-1,:)` is added. The
 redistribution tables of each pair of grids are kept in a chain and reused on the next call.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -50,9 +52,11 @@ object's (v, 2026-11-12). Read as GIMPLE and assembly:
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller
 hunk in the fork.

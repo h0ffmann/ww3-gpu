@@ -1,7 +1,7 @@
 # GET_ARRAY_SIZE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim that passes the
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that passes the
 flags and the `GET_ARRAY_SIZE` hook of `DO_OUTPUT_EXCHANGES`.
 
 - (v) Fresh review 2026-10-16: rebuilt `pdlib_field_vec.F90` from WW3's CMake Release build
@@ -22,7 +22,9 @@ into one `REAL` array `ARRexch(TheSize, NSEAL)` (`model/src/pdlib_field_vec.F90:
 frequencies (`E3DF`, `P2MSF`, `NK`) or swell partitions (`NOSWLL`). It counts integers; there is
 no `REAL` arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -103,9 +105,11 @@ two source files, one classified the `FLGRDALL` loads of the Fortran GIMPLE as b
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest reaches it until `DO_OUTPUT_EXCHANGES` is wired; the
+## WW3 regtests
+
+The port did not run. No regtest reaches it until `DO_OUTPUT_EXCHANGES` is wired; the
 PDLIB entries of `matrix.base` that write gridded output would be its denominator ⚠.

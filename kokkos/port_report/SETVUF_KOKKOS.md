@@ -1,7 +1,7 @@
 # SETVUF_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Fills column `ITIME` of the tables `F_ARG`, `U_ARG`, `V_ARG` at time `hr` (hours) and latitude
 `XLAT`: for each main constituent the astronomical argument `V` (cycles, reduced modulo 2) from
@@ -10,7 +10,9 @@ satellites, `f e^{2 pi i u} = 1 + sum_j r_j e^{2 pi i u_j}` with the latitude fa
 for `IR = 1, 2`; then each shallow-water constituent as `f = prod f_L^|c|`, `V = sum c V_L`,
 `u = sum c u_L` over its main constituents (Foreman, IOS tidal package).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -71,8 +73,10 @@ one variant. Compared operation by operation with a C++ unit built with the `ope
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

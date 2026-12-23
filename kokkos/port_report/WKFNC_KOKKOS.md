@@ -1,7 +1,7 @@
 # WKFNC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Wavenumber `k` (rad/m) of the TSA nonlinear transfer (switch `NL4`) from frequency `f` (Hz) and
 depth `d` (m), by a rational approximation of the inverse of `σ² = g k tanh(kd)`, `σ = 2π f`:
@@ -9,7 +9,9 @@ with `y = σ² d / g`, `(kd)² = y (y + 1/(1 + y(0.66667 + y(0.35550 + ... + y·
 evaluated in double precision with `g = 9.806`. Callers: `INSNL4` (`w3snl4md.F90:474`, `:518`,
 `:532`, building the depth tables on the first call of `W3SNL4`) and `shloxr` (`:2187`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -46,8 +48,10 @@ with the `openmp-release` flags and `-ffp-contract=off`, warning-free, 2026-10-1
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,11 +1,13 @@
 # W3NNSC_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12). Translated in the header
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran. Translated in the header
 of its caller [`W3GFCL_R8`](W3GFCL_R8_KOKKOS.md), batch 4 unit U1.
 
 `W3NNSC`: create the nearest-neighbour-search object (`w3gsrumd.F90:200`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -29,9 +31,11 @@ The C++ returns `kExitNnscBounds` where the Fortran writes out of bounds (`NLVL 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: WW3's regtests are postponed to the validation phase (ADR-0016). Not wired: no shim
 and no caller hunk.

@@ -1,18 +1,20 @@
 # MAPSTA_SMC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Land/sea mask of the regular output grid that `ww3_ounf` regrids a Spherical Multiple-Cell (SMC)
 field onto (`SMC%TYPE = 2`). Each SMC sea point whose `MAPSTA` is non-zero adds its regridding
 weight `WTS(ISEA)` to the coverage `COV(IX,IY)` of every output cell it spans; a cell with
 `COV < 0.5` is land (`MAPSMC = 0`), any other cell is sea (`MAPSMC = 1`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `MAPSTA_SMC`, `model/src/w3smcomd.F90:518-568` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called only by `ww3_ounf` at each output time when `SMCGRD .AND. SMCOTYPE == 2` (`ww3_ounf.F90:1170`, under `W3_SMC`). No `#ifdef` inside the routine. Module `W3SMCOMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `MAPSTA_SMC`, `model/src/w3smcomd.F90:518-568` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called only by `ww3_ounf` at each output time when `SMCGRD .AND. SMCOTYPE == 2` (`ww3_ounf.F90:1170`, under `W3_SMC`). No `#ifdef` inside the routine. The build includes module `W3SMCOMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/smco_mapsta_smc.hpp`](../src/ww_kokkos/smco_mapsta_smc.hpp), `ww::smco::mapsta_smc`, the whole grid on one thread: `COV` is a scatter sum in `ISEA` order, so only a serial loop keeps the Fortran's order of additions into a cell. Module state `NSEA`, `MAPSF`, `MAPSTA` (`w3gdatmd`), `NXO`, `NYO`, `XIDX`, `YIDX`, `XSPAN`, `YSPAN`, `WTS`, `COV`, `MAPSMC` (`w3smcomd.F90:83-99`) are arguments; `MAPSF(MSEA,3)` and `MAPSTA(MY,MX)` take their leading dimension |
 | C shim | none yet |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
@@ -47,11 +49,13 @@ the C++ unit compiled with the openmp-release flags (g++ 16.2), warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. The regtest `ww3_tp2.16` sets `SMC%TYPE = 2`
+## WW3 regtests
+
+The port did not run. The regtest `ww3_tp2.16` sets `SMC%TYPE = 2`
 (`regtests/ww3_tp2.16/input/ww3_ounf.nml:29`), and `ww3_tp2.10` sets type 1 or 2 in its
 `ww3_ounf.inp`, so its checkpoint (ADR-0011) can exercise it through `ww3_ounf` once a shim and
 the caller's hunk exist.

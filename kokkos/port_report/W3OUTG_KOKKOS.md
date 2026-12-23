@@ -25,7 +25,9 @@ pressure spectrum that drives microseisms (`PRMS`, `TPMS`, `P2SMS`), the space-t
 (`STMAXE`, `HMAXE`, ...), and the partition fields copied from `W3PART`'s table. `W3WAVE` calls it
 before every gridded output.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -128,9 +130,11 @@ flags, read the same way. 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not by the regtest matrix. The CPU replay ran it inside WW3, 2026-10-17 (v; OpenMP backend, Kokkos
 5.2.2, gfortran/g++ 16.2.0, fork `e0cc8ee9`): `bash scripts/ww3-gpu.sh --ww3-gpu full|smoke|coast

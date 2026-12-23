@@ -1,7 +1,7 @@
 # IC3PRECALC_CHENG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A set-up routine of the IC3 sea-ice source term (Cheng's viscoelastic ice layer): it fills one
 column of the IC3 table, the real and imaginary wavenumber `k_r`, `k_i` and the group velocity
@@ -12,7 +12,9 @@ two previous complex roots, and calls `WN_PRECALC_CHENG` (Muller's method); then
 replaces the mode-switch points and `CGINIC3_CHENG` differentiates `sigma(k_r)`. Its only caller is
 `IC3TABLE_CHENG` (`w3sic3md.F90:2039`), once per thickness `JITK = 1..300` at `DPT = 999 m`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -66,8 +68,10 @@ against those of a throwaway C++ unit compiled with the `openmp-release` flags a
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

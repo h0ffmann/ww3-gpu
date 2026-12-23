@@ -8,7 +8,9 @@ between `KA1` and `KA2` to a linear level `BT`, sets bins `KA2` to `KA3` to the 
 distribution about a direction that turns from the spectral peak to the wind, and the bins beyond `KA3` to the same
 distribution about the wind.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -37,7 +39,9 @@ Reference: the `-O3` GIMPLE of `w3fld1md.F90` (ww3_ufs1.2 switch, gfortran 16.2.
 
 None.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 As [W3FLD2](W3FLD2_KOKKOS.md): inside the batched `W3SRCE`, byte-identical to the Fortran in the CPU smoke and full
 cases of 2026-10-19. WW3's regtest matrix has not run on it (ADR-0016).

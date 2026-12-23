@@ -4,7 +4,9 @@
 
 The tables of the DIA, `INSNL1`, built once at start-up for the Kokkos `W3SNL1`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -23,7 +25,9 @@ profile of `bench_small` does not list it among the routines that take time
 |---|---|---|---|---|---|---|---|
 <!-- bench:end -->
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 | Level | What | Result | Where |
 |---|---|---|---|

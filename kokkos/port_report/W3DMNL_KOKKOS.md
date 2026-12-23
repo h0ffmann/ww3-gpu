@@ -1,7 +1,7 @@
 # W3DMNL_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with one review pass and no test run. Its checkpoint
+**Status on 2026-10-16:** The owner requested only a phase 1 translation and one review.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint
 (ADR-0011) needs the shim and the `INSNL1` wiring first.
 
 - (v) Fresh review 2026-10-16: a WW3 CMake Release build of the pin with `switch_lab_shrd`, made
@@ -44,7 +44,9 @@ the Discrete Interaction Approximation (`W3_NL1`) for model `IMOD`, and stores t
 `NSPX = NSPECX = NFRCHG*NTH` (`w3snl1md.F90:650`), then fills the tables itself. It does no
 floating-point arithmetic and writes nothing into the arrays.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -160,9 +162,11 @@ plus `-fdump-tree-optimized-lineno`; read as GIMPLE and as `objdump -d`.
 
 None. No timing without parity (`AGENTS.md`), and the routine runs once per model at set-up.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a throwaway translation unit
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a throwaway translation unit
 `/tmp/claude-1000/dmnl-scratch/tu_w3dmnl.cpp` that explicitly instantiates
 `ww::adat::w3dmnl<Kokkos::DefaultExecutionSpace>` (OpenMP in the shell) compiled in the pinned
 `ww3` shell (g++ 16.2), with no warning:

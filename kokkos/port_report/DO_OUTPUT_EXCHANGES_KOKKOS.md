@@ -1,7 +1,7 @@
 # DO_OUTPUT_EXCHANGES_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim that fills the hook
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that fills the hook
 table and the W3WAVE hunk at `model/src/w3wavemd.F90:2560`.
 
 - (v) Fresh review 2026-10-16: own CMake Release build of `pdlib_field_vec.F90` under `switch_PDLIB` (its disassembly identical to a `-fdump-tree-optimized` recompile, 7266 instructions, no floating-point arithmetic) and its `-O3` GIMPLE and tree-original; a mechanical diff of the 98 copies of the packing, the unpacking and `walk_columns` (identical); the MPI calls, tags, counts, handles and ranks; the bounds of every 2-D field; `W3XDMA`'s `XUSERO`. Defects found and fixed: the packing (one launch per column) and the scatter (one thread per row walking `I`) had interchanged the Fortran's loops, which phase 1 allows only where a kernel may not allocate (`docs/AGENTS_KOKKOS_202609.md` §1.5); both now keep the Fortran's nesting. Citations corrected: `GET_ARRAY_SIZE` is called at `:877`, `INIT_GET_ISEA` at `:881`, `STH2M` is allocated at `w3adatmd.F90:1104-1105`. The MPI datatypes are a symbolic enum the shim maps; the `MPI_INTEGER` data receive is kept. `int` for `TheSize` agrees with the `std::int32_t` of `pdlib_get_array_size.hpp` (4-byte `INTEGER`).
@@ -14,7 +14,9 @@ column to the field output process `NAPFLD`, and there stores the columns, by gl
 into the full-grid output arrays that `W3XETA` points the module at. The routine copies `REAL`
 words; it does no arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -93,11 +95,13 @@ is a throwaway unit with the `openmp-release` flags, read as assembly. 2026-10-1
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. The only program built was the throwaway unit
+## WW3 regtests
+
+The port did not run. The only program built was the throwaway unit
 `/tmp/claude-1000/dooutx-scratch/tu/tu.cpp` (compiled, not linked or run): `g++ -O3
 -march=x86-64-v3 -std=c++20 -Wall -Wextra -Wpedantic -ffp-contract=off -fopenmp` against Kokkos
 5.2.2 (OpenMP) in the pinned `ww3` shell, 0 warnings, 0 with `-Wconversion` from the header, no FMA.

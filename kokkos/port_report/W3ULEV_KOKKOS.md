@@ -1,7 +1,7 @@
 # W3ULEV_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3WAVE` wiring first.
 
 Water level at the new time, then the depth `DW = MAX(0, WLV-ZB)`, and at every sea point
@@ -10,7 +10,9 @@ shallower than `k·d = 4` at the lowest frequency: new wavenumbers and group vel
 action density redistributed, linearly and conservatively, from the old wavenumber grid onto the
 new one where the lowest wavenumber moved by at least `RDKMIN = 0.05` of its band width.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -113,11 +115,13 @@ Running this translation on `d_va` is the way to remove them, a unit with its ow
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): the Fortran object was built and
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): the Fortran object was built and
 disassembled, and a throwaway translation unit in `/tmp/claude-1000/w3ulev-scratch/` that
 explicitly instantiates `ww::updt::w3ulev<Kokkos::DefaultExecutionSpace>` (OpenMP) was compiled,
 inside `nix develop "path:picasso/labs/pratico#ww3"`, with

@@ -1,7 +1,7 @@
 # COOCSRIND_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A subroutine of the generalized kinetic equation module of the `NL5` nonlinear source term
 (switch `NL5`, `W3GKEMD`, Gramstad and Stiassnie 2013), adapted from `coocsr` of SPARSKIT
@@ -9,7 +9,9 @@ A subroutine of the generalized kinetic equation module of the `NL5` nonlinear s
 coordinate (COO) to compressed sparse row (CSR) storage without touching values: it returns
 `ind_translate`, with `a_csr = a_coo(ind_translate)`, and the row pointer `iao`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -48,8 +50,10 @@ openmp-release flags, read statement by statement, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

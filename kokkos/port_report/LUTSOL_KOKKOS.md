@@ -1,13 +1,15 @@
 # LUTSOL_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Solves `(LU)^T x = y` for an incomplete LU factor stored in modified sparse row form, the
 transposed preconditioner step of the SPARSKIT iterative solvers that `W3PROFSMD` carries for its
 implicit unstructured-grid N scheme.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -37,8 +39,10 @@ Reference: the `-O3` object of `w3profsmd.F90` (WW3's CMake Release flags, gfort
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: WW3 never calls it (see Caller).
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: WW3 never calls it (see Caller).

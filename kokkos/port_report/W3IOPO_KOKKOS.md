@@ -1,7 +1,7 @@
 # W3IOPO_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked for
-translation only, with no test run (2026-10-16). Its checkpoint (ADR-0011) needs a shim that
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that
 fills the hooks below, a `W3IOPO` hook in the Kokkos `W3WAVE` (the call at `w3wavemd.F90:2694`,
 after `W3IOPE`), and the `W3WAVE` hunk.
 
@@ -38,7 +38,9 @@ its own, `<YYYYMMDD>.<HHMMSS>.out_pnt.<ext>`. On `'READ'` (`ww3_outp`, `gx_outp`
 same records back, one time per call, and returns `IOTST = -1` at the end of the file. `W3WAVE`
 calls it on the point-output processor at every point-output time, after `W3IOPE` (`w3wavemd.F90:2686-2700`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -170,9 +172,11 @@ A `READ` after the end of the file gets `IOSTAT` 5001 (the unit is `AFTER_ENDFIL
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet: no WW3 regtest, and the port was never run inside WW3; only the throwaway harnesses
 above ran it. Compiled, 2026-10-16 (v):

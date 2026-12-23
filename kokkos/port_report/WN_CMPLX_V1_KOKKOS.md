@@ -1,7 +1,7 @@
 # WN_CMPLX_V1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the IC3 sea-ice source term, "V1" path (Wang and Shen 2010): the complex wavenumber
 of a wave in ice, found by Muller's method (`CMPLX_ROOT_MULLER_V1`) from an open-water first
@@ -12,7 +12,9 @@ it solves at 10 s first and steps the period down to `T` in `NSUB = INT((TS-T)*1
 `ELSE` of `:803`); `W3IC3WNCG_V1` is called by `W3SIC3` (`:549`) and `W3WAVE`
 (`w3wavemd.F90:1063`) when `IC3CHENG` is false.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -60,8 +62,10 @@ against those of a throwaway C++ unit (`wn_cmplx_v1` with the real callee) compi
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

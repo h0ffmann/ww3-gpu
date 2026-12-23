@@ -1,7 +1,7 @@
 # VBRMV_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Computes `b = A x` for a `REAL*8` matrix in variable block row (VBR) form: `kvstr(1:nr+1)` and
 `kvstc(1:nc+1)` give the first row and column of each block row and block column, `ia(1:nr+1)`
@@ -9,23 +9,24 @@ points into the block column numbers `ja`, and `a` holds the dense blocks column
 in storage order through the running counter `k`. A SPARSKIT routine (Y. Saad) kept in
 `w3profsmd.F90`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
 | WW3 routine | `vbrmv`, `model/src/w3profsmd.F90:3203-3251` at NOAA-EMC/WW3 `03adda91`, 49 lines; no `#ifdef` inside it |
 | Callers | none: `git grep -wi vbrmv` in `model/src` finds only its definition, the module's `PRIVATE` list at `:63` and the index comment at `:2840`. It is translated for completeness and can never be exercised |
-| Switches | `w3profsmd.F90` is compiled with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json`), so by nearly every switch file, `switch_lab_shrd` included |
+| Switches | The build includes `w3profsmd.F90` with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json`). Nearly every switch file selects one of these options, including `switch_lab_shrd` |
 | Kokkos code | [`../src/ww_kokkos/profs_vbrmv.hpp`](../src/ww_kokkos/profs_vbrmv.hpp), `ww::profs::vbrmv`, `KOKKOS_INLINE_FUNCTION`, `double` as `REAL*8`, arrays 0-based holding the Fortran 1-based indices; `ka` is declared and never read, in the Fortran as here |
 | C shim | none yet |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
 
 ## Arithmetic
 
-Reference: the `-O3` object of `w3profsmd.F90` under `switch_lab_shrd` (WW3's CMake Release flags,
-gfortran 16.2.0), recompiled with `-fdump-tree-optimized-lineno` and checked identical to the CMake
-object, against a throwaway C++ unit with the openmp-release flags and `-ffp-contract=off`,
-2026-10-16.
+The reference build used gfortran 16.2.0, `switch_lab_shrd` and WW3's CMake Release flags (`-O3`).
+On 2026-10-16, a second build of `w3profsmd.F90` with `-fdump-tree-optimized-lineno` gave the same object.
+The comparison used a temporary C++ unit with the openmp-release flags and `-ffp-contract=off`.
 
 - (v) The zeroing of `b(1:n)` (`:3231`) is vectorised in both objects (16-byte stores in the
   Fortran, 32-byte in the C++); every element gets `+0.0` either way.
@@ -51,8 +52,10 @@ object, against a throwaway C++ unit with the openmp-release flags and `-ffp-con
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Nothing in WW3 calls `vbrmv`, so no regtest can reach it.
+## WW3 regtests
+
+The port did not run. Nothing in WW3 calls `vbrmv`, so no regtest can reach it.

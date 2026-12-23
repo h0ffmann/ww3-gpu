@@ -1,7 +1,7 @@
 # TIDE_SET_INDICES_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Builds the integer index tables of the tidal package: for each analysed constituent its position
 in the full list of constituents (`TIDE_INDEX2`), and for each shallow-water constituent where its
@@ -9,7 +9,9 @@ list of main constituents starts (`TIDE_INDEXJ`) and which earlier constituent e
 (`TIDE_INDEXJK`). `SETVUF_FAST` reads them to combine the nodal factors `f`, `u` and the
 astronomical argument `V` (`w3tidemd.F90:604-662`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -47,8 +49,10 @@ has one variant. Compared with a C++ unit built with the `openmp-release` flags 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

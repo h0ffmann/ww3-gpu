@@ -1,7 +1,7 @@
 # DDOT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The LINPACK dot product of two REAL(8) vectors, unrolled by 5 (J. Dongarra, 1978), that the
 SPARSKIT iterative solvers inside `W3PROFSMD` use. It is `PRIVATE` (`w3profsmd.F90:61-65`). It is
@@ -11,7 +11,9 @@ reached in a run only through `BCGSTAB` (`:2135`, `:2140`, `:2201`, `:2261`, `:2
 `FSNIMP` (`:257-258`; namelist `UNST IMPFSN = T`). The calls in `MGSRO` (`:2742-2801`) and
 `PGMRES` (`:4450`) are dead: nothing calls those two routines.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -52,8 +54,10 @@ its `-fdump-tree-optimized-lineno` GIMPLE and disassembly, against a throwaway C
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

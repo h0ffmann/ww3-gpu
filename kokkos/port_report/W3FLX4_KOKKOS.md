@@ -9,7 +9,9 @@ speed after Hwang (2011, J. Atmos. Oceanic Technol. 28(3) 436-443),
 `W3SRCE` calls it once per sea point (`w3srcemd.F90:1149-1150`), and the point post-processors
 `ww3_outp`, `ww3_ounp` and `gx_outp` call it too.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -51,8 +53,10 @@ identical to the CMake object; compared with a C++ unit under the `openmp-releas
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

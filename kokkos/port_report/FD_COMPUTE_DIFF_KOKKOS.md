@@ -1,7 +1,7 @@
 # FD_COMPUTE_DIFF_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Length of one edge of the finite-difference wave-setup graph and its unit vector, signed by which
 of the edge's two sea points asks (switch `SETUP`, regular and curvilinear grids). Its only caller
@@ -9,7 +9,9 @@ is `FD_WAVE_SETUP_COMPUTE_SYSTEM` (`w3wavset.F90:2630`, `:2636`), reached from
 `WAVE_SETUP_COMPUTATION` (`:3155-3160`) when `GTYPE` is not `UNGTYPE`, itself called from `W3WAVE`
 (`w3wavemd.F90:1124`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -37,8 +39,10 @@ object, against a throwaway C++ unit at the openmp-release flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest switch compiles `SETUP`, so no regtest can exercise it.
+## WW3 regtests
+
+The port did not run. No regtest switch compiles `SETUP`, so no regtest can exercise it.

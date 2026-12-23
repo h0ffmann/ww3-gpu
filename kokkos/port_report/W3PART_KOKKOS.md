@@ -1,7 +1,7 @@
 # W3PART_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The driver of WW3's spectral partitioning: one 2-D spectrum `E(f,theta)` in, the number of
 partitions `NP` and their integrated parameters `XP(1:15,0:NP)` out. Under `PTMETH` 1 to 3 it
@@ -13,7 +13,9 @@ age criterion `WSMULT*U*cos(theta-theta_u) > c`, 5 by a cut frequency `PTFCUT`
 (`w3partmd.F90:197-209`). Callers: `W3IOSF` (`w3iosfmd.F90:278`), `ww3_outp`, `ww3_ounp`
 (`ww3_ounp.F90:2067`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -110,8 +112,10 @@ shell (2026-10-16), and the items below hold for that object.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -8,7 +8,9 @@ Friction velocity, roughness length and drag coefficient from the 10 m wind afte
 (`w3srcemd.F90:1139`); the point post-processors call it too (`ww3_outp.F90:1984`, `:2162`,
 `ww3_ounp.F90:2142`, `:2325`, `gx_outp.F90:1090`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -50,9 +52,11 @@ Reference: the `-O3` object of `w3flx1md.F90` (WW3's CMake Release flags, gfortr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 (v) The [single-part CUDA replay](../../docs/log/2026-12-05-cuda-w3sin1-parity.md) of
 `ww3_ts3:ST1_PR1_OMP` recorded FLX1 execution and zero differing files

@@ -1,7 +1,7 @@
 # GAULEG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Abscissas and weights of the `NPOIN`-point Gauss-Legendre quadrature on [-1, 1], found by Newton
 iteration on the three-term Legendre recurrence. `INSNLGQM` calls it once per grid
@@ -9,7 +9,9 @@ iteration on the three-term Legendre recurrence. `INSNLGQM` calls it once per gr
 of `NL1`, which `W3IOGR` selects on reading a `mod_def` when `IQTPE <= 0`
 (`w3iogrmd.F90:1799-1806`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -42,8 +44,10 @@ object; compared with a throwaway C++ unit under the `openmp-release` flags, 202
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # W3DIMS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3IOGR` wiring first.
 
 - (v) Fresh review 2026-10-16: every array of `switch_lab_shrd` (extents, lower bounds, list
@@ -23,7 +23,9 @@ the grid initialised and selects it (`W3SETG`). Called by `W3IOGR` when it reads
 calls of `WMINIT` (`wminitmd.F90:2781`, `:5865`) are under `W3_MPI`, not compiled by the lab
 switch.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -145,9 +147,11 @@ two should be merged at the shim.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet: no WW3 regtest ran, and the only execution was the reviewer's throwaway host run
 (not kept, ADR-0010) named under Parity. What was done, 2026-10-16 (v): a throwaway translation unit in

@@ -1,7 +1,7 @@
 # UOST_SOURCETERM_SETGRID_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The `SETGRID` method of the unresolved-obstacles source term object (switch `UOST`, Mentaschi
 et al.): points the object at a spatial and a spectral grid and caches `COS(TH)`, `SIN(TH)` of
@@ -9,7 +9,9 @@ the spectral directions. Its only caller is `UOST_SETGRID` through the type bind
 (`w3uostmd.F90:277`), itself called by `W3INIT` (`w3initmd.F90:545`) and on every entry of
 `W3WAVE` (`w3wavemd.F90:700`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -56,8 +58,10 @@ with the openmp-release flags (g++ 16.2, `-O3 -march=x86-64-v3 -ffp-contract=off
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

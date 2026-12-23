@@ -10,7 +10,9 @@ density `AMAX`, then the drag coefficient `CD`, `USTAR`, `Z0` and `CHARN` throug
 post-processors call it too (`ww3_outp.F90:1966`, `:2016`, `:2143`, `:2189`, `ww3_ounp.F90:2124`,
 `:2174`, `:2304`, `:2352`, `gx_outp.F90:1072`, `:1121`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -72,8 +74,10 @@ operation in the optimised GIMPLE and the disassembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

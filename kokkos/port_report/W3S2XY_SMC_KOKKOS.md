@@ -1,7 +1,7 @@
 # W3S2XY_SMC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Entry point that puts a field held on the Spherical Multiple-Cell (SMC) sea points onto the
 output grid of `ww3_ounf`, by `SMCOTYPE`: 1, the flat sea-point array
@@ -10,11 +10,13 @@ regridding (`W3S2XY_SMCRG`, or `W3S2XY_SMCRG_DIR` for a direction); 3, nearest n
 gradient correction (`W3S2XY_SMCNN_INT`); 4, nearest neighbour (`W3S2XY_SMCNN`). Any other value
 writes a message and stops.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `W3S2XY_SMC`, `model/src/w3smcomd.F90:816-863` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called by `ww3_ounf` only: `S2GRID` (`ww3_ounf.F90:3925`, with `FLDIRN`) and directly at `ww3_ounf.F90:1277`, `:1278`, `:1292`, `:1414`, `:1863`, `:1864` (no `DIR`). No `#ifdef` inside the routine. Module `W3SMCOMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `W3S2XY_SMC`, `model/src/w3smcomd.F90:816-863` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called by `ww3_ounf` only: `S2GRID` (`ww3_ounf.F90:3925`, with `FLDIRN`) and directly at `ww3_ounf.F90:1277`, `:1278`, `:1292`, `:1414`, `:1863`, `:1864` (no `DIR`). No `#ifdef` inside the routine. The build includes module `W3SMCOMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/smco_w3s2xy_smc.hpp`](../src/ww_kokkos/smco_w3s2xy_smc.hpp), `ww::smco::w3s2xy_smc`, an `inline` host function template: type 3 calls `w3s2xy_smcnn_int`, which calls `SMCGradn` through the callable it is given. Types 2 to 4 call the translated callees of `smco_w3s2xy_smcrg.hpp`, `smco_w3s2xy_smcrg_dir.hpp`, `smco_w3s2xy_smcnn_int.hpp`, `smco_w3s2xy_smcnn.hpp` with their declared signatures |
 | Structural change | The `WRITE(*,*) "Uknonwn SMC type!", SMCOTYPE` and `STOP` of `:857-860` become the return value `kUnknownType` (1), returned before `XY` is touched, as in the Fortran; the shim writes the same line to unit `*` and stops. The OPTIONAL `DIR` is a `const bool*`, `nullptr` when absent. Module state (`SMCOTYPE`, `NXO`, `NYO`, `SMCMASK`, `NOVAL`, `NSMC`, `SMCIDX`, `XIDX`, `YIDX`, `XSPAN`, `YSPAN`, `WTS`, `COV`, `MAPSMC`, `NNIDX`, `XDIST`, `YDIST`; `w3smcomd.F90:82-119`) and `UNDEF` (`constants.F90:85`, a variable) are arguments; the callees' work arrays (`AUX1`, `AUX2`, `CVQ`, `GrdX`, `GrdY`) are caller-provided |
 | C shim | none yet; it passes `S` contiguous (the Fortran dummy is assumed-shape), `SMCMASK` as `LOGICAL(4)`, converts `DIR` to `bool`, binds the Fortran `SMCGradn` (`w3psmcmd.F90:2341`) as the callable, and on 1 writes the message and stops |
@@ -48,11 +50,13 @@ to 4 is the callees', compared in their own reports; here gfortran calls them, g
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. `ww3_tp2.10` sets SMC output type 1
+## WW3 regtests
+
+The port did not run. `ww3_tp2.10` sets SMC output type 1
 (`regtests/ww3_tp2.10/input/ww3_ounf.inp:39`) with fields `WND HS T0M1`, so it reaches the `PACK`
 branch; whether one of its fields reaches the `DIR` branch was not checked ⚠. `ww3_tp2.16` and
 `mww3_test_09` reach type 2 without `DIR` (`ww3_ounf.nml:13`, `:29`). No regtest sets type 3 or 4.

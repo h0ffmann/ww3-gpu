@@ -1,7 +1,7 @@
 # BSDET_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the IC3 sea-ice source term, "V1" path: the determinant of an `N x N`
 `DOUBLE COMPLEX` matrix by Gaussian elimination with full pivoting (largest `ABS` over the
@@ -13,7 +13,9 @@ dispersion-relation matrix (`:1599`); `DRFUN_DBLE_CHENG` also calls it (`:2948`)
 when `IC3CHENG` is false. The routine's own remark (`:1659-1660`) says the Cheng update does not
 use it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -74,8 +76,10 @@ and `-ffp-contract=off`, 2026-10-16. The C++ unit compiles warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

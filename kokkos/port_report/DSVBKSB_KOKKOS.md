@@ -1,7 +1,7 @@
 # DSVBKSB_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Back-substitution of a singular value decomposition, x = V diag(1/w) U^T b with 1/0 taken as 0
 (Numerical Recipes `svbksb`, double precision), in the least-squares fit of tidal constituents
@@ -9,7 +9,9 @@ Back-substitution of a singular value decomposition, x = V diag(1/w) U^T b with 
 `flex_tidana_webpage` (`:2308`), called by the forcing preprocessor `ww3_prnc`
 (`ww3_prnc.F90:1675`). It never runs inside `ww3_shel` or `ww3_multi`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -47,8 +49,10 @@ the GIMPLE and object of a C++ unit compiled with the openmp-release flags, 2026
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

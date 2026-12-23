@@ -1,7 +1,7 @@
 # VMFUNC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The second-order interaction coefficient `V^(-)_{0,1,2}` of Janssen (2009), which is
 `U^(1)_{0,1,2}` of Krasitskii (1994) up to a factor `1/(2π)`, in the generalized kinetic
@@ -11,7 +11,9 @@ equation module of the `NL5` nonlinear source term (switch `NL5`, `W3GKEMD`):
 
 with `q = k tanh(kd)` from `QFunc` and `g = 9.806` m/s² (`qr_grav`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,8 +59,10 @@ C++ unit with the openmp-release flags, read operation by operation, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

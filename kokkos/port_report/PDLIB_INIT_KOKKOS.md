@@ -1,7 +1,7 @@
 # PDLIB_INIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim that fills the hook
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that fills the hook
 table (PDLIB library, MPI, the list-directed writes) and the `W3INIT` hunk first.
 
 - (v) Fresh review 2026-10-16: an independent reviewer rebuilt WW3's CMake Release object of
@@ -21,7 +21,9 @@ sea point to local sea point); `PDLIB_NSEALM`, the maximum of `PDLIB_NSEAL` over
 ranks, gathered on rank 1 and sent to every process; `FSGEOADVECT`; and two tables of the
 implicit scheme, `COFRM4(IK) = COEF4*GRAV/FR(IK)**4` and the spectral offsets `IS0_pdlib(NSPEC)`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -102,13 +104,15 @@ as GIMPLE by the translator, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`). The PDLIB profile gives the routine 0.00 s of self
+None. Verify parity before you report a time (`AGENTS.md`). The PDLIB profile gives the routine 0.00 s of self
 time (`docs/data/ww3_pdlib_gprof.tsv`, `just profile-case pdlib`): it runs once per grid at
 initialisation.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16:
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16:
 
 ```bash
 # in nix develop "path:picasso/labs/pratico#ww3"

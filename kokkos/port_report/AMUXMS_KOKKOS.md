@@ -1,29 +1,30 @@
 # AMUXMS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Computes `y = A x` for a `REAL*8` matrix in modified sparse row form: `a(1:n)` is the diagonal,
 `ja(1:n+1)` the row pointers of the off-diagonal entries, `a(k)`, `ja(k)` beyond them the values
 and column numbers. A SPARSKIT routine (Y. Saad) kept in `w3profsmd.F90`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
 | WW3 routine | `amuxms`, `model/src/w3profsmd.F90:2903-2944` at NOAA-EMC/WW3 `03adda91`, 42 lines; no `#ifdef` inside it |
 | Callers | none: `git -C WW3-noaa grep -nw amuxms -- model/src` finds only the module's `PRIVATE` list (`:62`), the index comment (`:2834`) and the routine, so nothing outside the module can call it either. Translated for completeness; no WW3 run can exercise it |
-| Switches | `w3profsmd.F90` is compiled with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json`), so by nearly every switch file, `switch_lab_shrd` included |
+| Switches | The build includes `w3profsmd.F90` with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json`). Nearly every switch file selects one of these options, including `switch_lab_shrd` |
 | Kokkos code | [`../src/ww_kokkos/profs_amuxms.hpp`](../src/ww_kokkos/profs_amuxms.hpp), `ww::profs::amuxms`, `KOKKOS_INLINE_FUNCTION`, `double` as `REAL*8`, arrays 0-based holding the Fortran 1-based indices |
 | C shim | none yet |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
 
 ## Arithmetic
 
-Reference: the `-O3` object of `w3profsmd.F90` under `switch_lab_shrd` (WW3's CMake Release flags,
-gfortran 16.2.0), recompiled with `-fdump-tree-optimized-lineno` and checked identical to the CMake
-object, against a throwaway C++ unit with the openmp-release flags and `-ffp-contract=off`,
-2026-10-16.
+The reference build used gfortran 16.2.0, `switch_lab_shrd` and WW3's CMake Release flags (`-O3`).
+On 2026-10-16, a second build of `w3profsmd.F90` with `-fdump-tree-optimized-lineno` gave the same object.
+The comparison used a temporary C++ unit with the openmp-release flags and `-ffp-contract=off`.
 
 - (v) First loop (`:2932-2934`): both objects vectorise it (Fortran `mulpd` by 2, without an alias
   check; C++ `vmulpd` by 4 with an alias check and a scalar tail). Each `y(i) = a(i)*x(i)` is one
@@ -42,8 +43,10 @@ object, against a throwaway C++ unit with the openmp-release flags and `-ffp-con
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Nothing in WW3 calls `amuxms`, so the WW3 regtests cannot exercise it.
+## WW3 regtests
+
+The port did not run. Nothing in WW3 calls `amuxms`, so the WW3 regtests cannot exercise it.

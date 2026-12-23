@@ -1,12 +1,14 @@
 # WAVNU1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim and
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim and
 the `W3WAVE` wiring first.
 
 The linear dispersion relation by table interpolation: wavenumber and group velocity from frequency and depth. Called at initialisation and at each water-level update, not per time step.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -27,11 +29,13 @@ the translator and a fresh reviewer, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): the `serial-debug`, `openmp-release`
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): the `serial-debug`, `openmp-release`
 and `cuda-release` presets compiled with the header included (`prop.cpp`), with no warning from it.
 Nothing calls the function yet, so the compilers parse and type-check it without generating its
 code; code generation, CUDA's included, comes with the shim ⚠.

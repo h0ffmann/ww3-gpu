@@ -1,14 +1,16 @@
 # W3FLGRDFLAG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Output set-up run once per list: the blank-separated list of field names `FLDOUT` (for example
 `'HS DIR WND'`) is split, each name upper-cased and matched by `W3FLDTOIJ` to its group and field
 indices, and the flag `FLG2D(IFI,IFJ)` of each match is set; then `FLG1D(IFI)` is set to `ANY`
 of its group, and the output processor lists the selected fields. No floating-point arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -60,8 +62,10 @@ flags (g++ 16.2.0), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

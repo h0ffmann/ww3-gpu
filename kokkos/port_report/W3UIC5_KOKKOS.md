@@ -1,14 +1,16 @@
 # W3UIC5_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3WAVE` wiring first.
 
 Ice floe diameters of each sea point from the input field: where `ICE(ISEA) = 0` or
 `ICEH(ISEA) = 0`, `ICEF(ISEA) = 0` and `ICEDMAX(ISEA) = 1000`; elsewhere both take
 `ICEP5(IX,IY)`. The valid time is copied, `TIC5 = TI5`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,10 +59,12 @@ build), read as GIMPLE and assembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a throwaway translation unit with
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a throwaway translation unit with
 the `openmp-release` flags compiled the header with no warning, and its object was compared
 instruction by instruction with the Fortran's for `:1761-1773`. Not compiled for CUDA.

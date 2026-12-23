@@ -1,7 +1,7 @@
 # SETDEPTH_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Marks the nodes of an unstructured grid whose depth is below `DMIN + 1e-5` m as dry
 (`IOBDP = 0`, all others 1) before the explicit fluctuation-splitting advection. Its only caller is
@@ -9,7 +9,9 @@ Marks the nodes of an unstructured grid whose depth is below `DMIN + 1e-5` m as 
 `PR2` or `PR3`, and under `MPI` only when `.NOT. LPDLIB` (`w3wavemd.F90:1964-1979`). The PDLIB
 path uses `SETDEPTH_PDLIB` in `w3profsmd_pdlib.F90` instead.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -45,11 +47,13 @@ its `-fdump-tree-optimized-lineno` GIMPLE and disassembly, against a throwaway C
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Regtests that reach it are unstructured grids run without PDLIB, for
+## WW3 regtests
+
+The port did not run. Regtests that reach it are unstructured grids run without PDLIB, for
 example `ww3_tp2.6` and `ww3_tp2.7` (`switch`, `switch_ST0`, `switch_ST4`), `ww3_tp1.11`,
 `ww3_tp2.17` and `ww3_tp2.21` (`switch_NO_PDLIB`), `ww3_tpt1.1` and `mww3_test_07` ⚠ (found by
 grepping each regtest's grid input for `UNST` and its switch for no `PDLIB`, not by running them).
