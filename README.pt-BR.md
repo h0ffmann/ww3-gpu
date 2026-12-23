@@ -132,14 +132,13 @@ significativa dos quatro modelos com as respectivas definições de grade.
 
 [![Tempos e comparação bit a bit com a MetOcean](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)
 
-**Aluguel mensal estimado de uma RTX 4090 para o cálculo: US$ 0,52 (R$ 3,01).**
-Quatro previsões de sete dias por dia somam 124 execuções em 31 dias.
-A mediana verificada do modo 100% GPU é de 16,77 s. A US$ 0,89/h, com cada
-execução arredondada para 17 s, são 35,13 minutos faturados. A estimativa
-exclui inicialização, tempo ocioso, processamento de dados, armazenamento
-e transferências. [Premissas e cálculo](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget).
+**Aluguel mensal estimado para o Marola Wave global em grade nativa: US$ 1.279,23 (R$ 7.379,98).**
+A projeção com espectro completo, horizonte de sete dias e lotes maiores na GPU
+é de 11,59 horas por previsão e 1.437,33 horas de GPU para 124 previsões. Uma
+RTX 4090 excederia o intervalo de seis horas entre inícios.
+[Premissas e cálculo](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection).
 
-[![Aluguel mensal da RTX 4090](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget)
+[![Projeção de aluguel mensal da RTX 4090](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection)
 
 <details>
 <summary>Medições anteriores com a física da NOAA (arquivo)</summary>

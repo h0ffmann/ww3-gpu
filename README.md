@@ -130,13 +130,12 @@ native significant wave height grids with their own model definitions.
 
 [![MetOcean GFS timings and bit comparisons](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)
 
-**Projected monthly solver rental on one RTX 4090: US$0.52 (R$3.01).**
-Four seven-day forecasts per day give 124 launches in 31 days. The verified
-100% GPU median is 16.77 s. At US$0.89/h with each launch rounded up to
-17 s, that is 35.13 billed minutes. Startup, idle time, data processing,
-storage and transfers cost extra. [Assumptions and calculation](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget).
+**Projected monthly solver rental for native global Marola Wave: US$1,279.23 (R$7,379.98).**
+The full-spectrum seven-day case with larger GPU batches projects 11.59 solver
+hours per forecast and 1,437.33 GPU-hours for 124 forecasts. One RTX 4090 would
+exceed the six-hour start interval. [Assumptions and calculation](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection).
 
-[![Monthly RTX 4090 solver rental](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#operational-budget)
+[![Monthly RTX 4090 solver rental projection](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection)
 
 <details>
 <summary>Earlier NOAA physics benchmarks (archived)</summary>

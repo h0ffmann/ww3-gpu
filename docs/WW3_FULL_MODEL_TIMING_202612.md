@@ -334,7 +334,7 @@ tar -xJf docs/data/gfs-week-20250115.tar.xz -C build/check-week
 python3 notebooks/profiling/gfs_parity.py build/check-week 168
 ```
 
-### Operational budget
+### Compact GFS benchmark budget
 
 (v) The [three CUDA runs](../notebooks/profiling/metocean714.tsv) took
 16.88, 16.77 and 16.67 s. The projection uses the 16.77 s median for the
@@ -353,6 +353,52 @@ also depend on startup, idle time, preprocessing, export, storage and transfers 
 
 ```bash
 PYTHONPATH=notebooks/profiling python3 -c 'from forecast_matrix import costs; costs()'
+```
+
+### Native global seven-day rental projection
+
+The Marola benchmark used the RTX 4090 on piabrota3, a 1440 × 721 native
+0.25° grid, 50 frequencies, 36 directions, and cycle-matched 0.25° GFS winds.
+The [paired measurements](../notebooks/profiling/marola-full-spectrum.tsv)
+cover one simulated hour with the same binary, model inputs, and spectrum.
+Larger propagation and source-term batches cut solver wall time from 759.775 s
+to 257.586 s and raised peak solver VRAM from 6,786 MiB to 11,670 MiB.
+The raw wave fields matched byte for byte. [WW3-GPU issue #512](https://github.com/h0ffmann/ww3-gpu/issues/512)
+records the optimization follow-up.
+
+| Quantity | Projected value |
+|---|---:|
+| Seven-day solver time, +6 h through +168 h | 11.59 h |
+| Solver GPU-hours per 31-day month, 4 starts per day | 1,437.33 h |
+| Monthly solver rental at US$0.89/h | US$1,279.23 |
+| Monthly solver rental at R$5.7691/USD | R$7,379.98 |
+
+The model projects 162 simulated hours from the one-hour trial and rounds
+each of the 124 launches up to the next billing second. The full run was
+still in progress at publication of this estimate. The projection assumes
+constant solver speed and excludes preparation, export, transfer, storage,
+and idle rental. The rates are the same fixed inputs as the compact benchmark.
+At 11.59 h per forecast, one 4090 cannot meet a six-hour start cadence.
+Two GPUs meet the arithmetic minimum for solver time, with about 25 minutes
+left per 12-hour window on each GPU before accounting for overhead or variance.
+
+![Projected monthly rental for the global full-spectrum run](media/rtx4090-monthly.png)
+
+#### Spectrum reduction trade-offs
+
+Keep the native 0.25° spatial grid fixed when comparing spectrum settings.
+
+| Spectrum | Advantages | Drawbacks and evidence |
+|---|---|---|
+| Full production spectrum, 50 × 36 (1,800 bins) | Preserves the configured frequency and directional resolution for swell and mixed sea states. Supports a direct output-parity check when only GPU batching changes. | Highest solver and memory cost in this comparison. The 4,096 / 1,024 MiB caps gave a 2.95× speedup over default batches in the paired short run. |
+| Reduced trial spectrum, 24 × 12 (288 bins) | Fewer spectral components per sea point reduce state size and work per step. This is useful for exploratory speed tests when spectral fidelity is secondary. | Coarser directions and frequency sampling can blur narrow peaks and alter wave height, period, direction, and swell partitioning. The earlier 15-day test also used different winds and batch settings, so it cannot isolate either the runtime gain or forecast error from reducing the spectrum. |
+
+A reduced configuration would need a controlled runtime comparison and
+verification against buoy observations by lead time and region before any
+production change. The rental projection uses the full spectrum.
+
+```bash
+PYTHONPATH=notebooks/profiling python3 -c 'from forecast_matrix import marola_costs; marola_costs()'
 ```
 
 ## Earlier constant-wind case on one RTX 4090
