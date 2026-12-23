@@ -97,6 +97,109 @@ worker counts with the same case and report the measured medians. The
 first invocation may build executables. Later calls reuse that checkout's
 build.
 
+### Size GPU batches
+
+For `ModelRuntime.KOKKOS_CUDA` with `KokkosPreset.RESIDENT`, set the batch
+limits before starting the solver. The Python runner passes the process
+environment to the WW3 shell script. Each launch reads the settings once.
+The standalone CUDA executable uses its own launch configuration.
+
+| Environment variable | CUDA default | Controls |
+|---|---:|---|
+| `WW_KOKKOS_PROP3_BATCH_MIB` | 1024 | Propagation work buffers |
+| `WW_KOKKOS_SRCE_BATCH_MIB` | 512 | Source-term work buffers |
+
+Use positive integers in MiB. Each cap limits a group of work buffers.
+The total allocation also includes the resident spectrum, maps, and other
+model data. Adding the two limits underestimates the required VRAM.
+
+1. Check `nvidia-smi --query-gpu=name,memory.free,temperature.gpu --format=csv`.
+   Reserve headroom for other processes and changing allocations.
+2. Use the defaults for a short run with your intended grid and spectrum.
+   For a small device, try 512 and 256 MiB respectively. These are starting
+   points. If the resident state alone exceeds available memory, smaller
+   batches cannot make the case fit.
+3. In another terminal, sample the solver with
+   `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv -lms 250`.
+   Record the largest reading for the solver PID. Check CPU and GPU temperatures
+   between runs. Allow the device to cool before the next trial.
+4. Increase one cap at a time while you have headroom. Compare wall time and
+   `sha256sum` of each raw `out_grd.ww3` against the same case and binary.
+   Repeat at the full horizon before adopting settings for production.
+
+For example, reuse the source runner created above and scope the settings to
+one call. The built-in case checks the launch path. Use your own
+`CustomCase` to measure the memory required for production.
+
+```python
+import os
+from unittest.mock import patch
+from ww3_gpu import BuiltInCase, KokkosPreset, ModelRuntime
+
+limits = {"WW_KOKKOS_PROP3_BATCH_MIB": "4096", "WW_KOKKOS_SRCE_BATCH_MIB": "1024"}
+with patch.dict(os.environ, limits):
+    runner.run_ocean_wave_forecast(
+        ModelRuntime.KOKKOS_CUDA,
+        case=BuiltInCase.FULL,
+        kokkos=KokkosPreset.RESIDENT,
+    )
+```
+
+The equivalent shell invocation from a source checkout is
+
+```bash
+WW_KOKKOS_PROP3_BATCH_MIB=4096 WW_KOKKOS_SRCE_BATCH_MIB=1024 \
+  scripts/ww3-gpu.sh --ww3-gpu full --gpu --kokkos resident
+```
+
+On a 24 GiB RTX 4090, [a paired one-hour test](../notebooks/profiling/marola-full-spectrum.tsv)
+used a 1440 × 721 grid and 50 × 36 spectrum. The defaults peaked at 6,786 MiB
+and took 759.775 s. The example caps peaked at 11,670 MiB and took 257.586 s.
+Both files had the same SHA-256. The batch settings changed together, so the
+comparison measures their combined effect.
+
+### Run on an H100, A100, or RTX 4090
+
+Install the binding and extract a matching Linux CUDA runtime bundle.
+Use the [runtime build instructions](#build-a-linux-wheel-and-a-runtime-bundle)
+if you need a different GPU architecture. Check the Kokkos architecture recorded
+in the bundle's `BUILD_INFO` against the selected device. Use a fresh output
+directory for every run. In a managed job, select a GPU allocated to the job.
+
+| Device | Compute capability | Kokkos target | Build command from the repository root |
+|---|---|---|---|
+| H100 | 9.0 | HOPPER90 | `WW3GPU_CUDA_ARCH=HOPPER90 just dbuild-cuda hopper90` |
+| A100 | 8.0 | AMPERE80 | `WW3GPU_CUDA_ARCH=AMPERE80 just dbuild-cuda ampere80` |
+| RTX 4090 | 8.9 | ADA89 | `WW3GPU_CUDA_ARCH=ADA89 just dbuild-cuda ada89` |
+
+Run [the example](examples/cuda_forecast.py) from the repository root.
+It prints the build metadata and device information, runs a smoke case,
+and optionally follows it with the built-in full case. Select the UUID from
+`nvidia-smi -L` and use the command for your installed bundle.
+
+```bash
+nvidia-smi -L
+export WW3_DEVICE=GPU-replace-with-your-allocated-uuid
+
+# H100, starting with the CUDA defaults
+python python/examples/cuda_forecast.py /opt/runtime-hopper90/ww3-gpu \
+  --gpu "$WW3_DEVICE" --output runs/h100 --full
+
+# A100, starting with the CUDA defaults
+python python/examples/cuda_forecast.py /opt/runtime-ampere80/ww3-gpu \
+  --gpu "$WW3_DEVICE" --output runs/a100 --full
+
+# RTX 4090, using the larger caps from the paired benchmark
+python python/examples/cuda_forecast.py /opt/runtime-ada89/ww3-gpu \
+  --gpu "$WW3_DEVICE" --output runs/ada --full --propagation-mib 4096 --source-mib 1024
+```
+
+For another NVIDIA GPU, choose a matching Kokkos target supported by your
+toolkit and pass its runtime directory to the same example. The H100 and A100
+commands are starting configurations. The measurements above were made on a
+4090. Check memory and temperature on the actual production grid before
+increasing either cap.
+
 ### Fetch wind for a custom forecast
 
 Use a case configured for file wind forcing. Its shell namelist must set

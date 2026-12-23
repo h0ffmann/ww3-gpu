@@ -187,6 +187,23 @@ It does not assess forecast skill. Regtest pending ⚠.
 uses Kokkos Hybrid. Its [timing chart](docs/media/quarter-degree-runtime.png)
 covers a different grid. Regtest pending ⚠.
 
+### Choose CUDA batches for your GPU
+
+The resident Kokkos solver splits propagation and source terms into batches.
+Larger batches reduce launches but need more VRAM. On an RTX 4090, the same
+one-hour native global 0.25° case (50 frequencies × 36 directions) gave these
+[paired results](notebooks/profiling/marola-full-spectrum.tsv). The raw outputs matched byte for byte.
+
+| Propagation cap | Source-term cap | Peak solver VRAM | Wall time |
+|---:|---:|---:|---:|
+| 1,024 MiB | 512 MiB | 6,786 MiB | 759.775 s |
+| 4,096 MiB | 1,024 MiB | 11,670 MiB | 257.586 s |
+
+Check free memory with `nvidia-smi`. Start with the smaller caps, leave room
+for model state and other processes, and measure a short run on your grid.
+See [Python and shell configuration](python/README.md#size-gpu-batches) for
+the two settings, peak memory sampling, and output checks.
+
 ## What does adding an RTX 4090 cost?
 
 (v) The GPU adds R$12,399.90 to a modeled CPU and RAM subtotal of R$5,508.74.
@@ -241,6 +258,8 @@ Recalculate with `python3 pubs/preprint/component_cost.py`.
 > ww3-gpu; [marola](https://github.com/marola-dev/marola) is the second.
 
 ## Python and notebooks
+
+[Run the Python example on an H100, A100, or RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
 
 [Python 1.0.0rc1](https://pypi.org/project/ww3-gpu/1.0.0rc1/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/setup/SAFETY.md) · [uv guide](notebooks/README.md)
 

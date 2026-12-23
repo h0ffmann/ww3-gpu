@@ -191,6 +191,24 @@ O teste mede o tempo de execução. Não avalia a qualidade da previsão. Regtes
 usa Kokkos Hybrid. O [gráfico](docs/media/quarter-degree-runtime-pt.png)
 mostra outra grade. Teste de regressão pendente ⚠.
 
+### Como escolher o tamanho dos lotes na GPU
+
+O modo residente do Kokkos divide a propagação e os termos-fonte em lotes.
+Lotes maiores reduzem o número de lançamentos e consomem mais VRAM.
+Em uma RTX 4090, [dois testes](notebooks/profiling/marola-full-spectrum.tsv)
+simularam uma hora na mesma grade global nativa de 0,25° com 50 frequências
+e 36 direções. As saídas brutas foram idênticas byte a byte.
+
+| Limite de propagação | Limite dos termos-fonte | Pico de VRAM do processo | Tempo de execução |
+|---:|---:|---:|---:|
+| 1.024 MiB | 512 MiB | 6.786 MiB | 759,775 s |
+| 4.096 MiB | 1.024 MiB | 11.670 MiB | 257,586 s |
+
+Consulte a memória livre com `nvidia-smi`. Comece com os limites menores,
+reserve espaço para o estado do modelo e outros processos e meça uma execução
+curta na sua grade. Veja [como configurar os lotes em Python e no shell](python/README.md#size-gpu-batches),
+medir o pico de memória e comparar as saídas.
+
 ## Quanto custa acrescentar uma RTX 4090?
 
 (v) A placa acrescenta R$ 12.399,90 aos R$ 5.508,74 estimados para o i9-14900
@@ -244,6 +262,8 @@ Recalcule com `python3 pubs/preprint/component_cost.py`.
 > ww3-gpu; o [marola](https://github.com/marola-dev/marola) é o segundo.
 
 ## Python e notebooks
+
+[Execute o exemplo em Python com H100, A100 ou RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
 
 [Python 1.0.0rc1](https://pypi.org/project/ww3-gpu/1.0.0rc1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
 
