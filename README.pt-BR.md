@@ -1,30 +1,5 @@
 <div align="center">
 
-## Heavy global comparison for 1.0.1
-
-Native global 0.25°, 562,519 sea points, full 50 × 36 spectrum, one simulated
-hour and three trials per runtime. MetOcean 7.14 used 32 OpenMP threads.
-Optimized Hybrid used one RTX 4090, 8,192 / 1,024 MiB caps and XYP3 row partitioning.
-**All six native wave-height outputs matched byte for byte.**
-
-| Runtime | Total wall median | Compute median, cooling excluded |
-|---|---:|---:|
-| MetOcean 7.14 · 32 threads | 1850.325 s | 1845.114 s |
-| Kokkos Hybrid · RTX 4090 | 98.772 s | 98.772 s |
-
-**Compute-only speedup is 18.68×**. Compute time is process wall time minus
-recorded cooling pauses. CPU peak samples were 95, 94 and 94 °C. The controller
-paused at 90 °C, resumed after cooling to 75 °C and stopped at 98 °C.
-Startup and output remain included. This result covers significant wave height
-on one forcing cycle. Full WW3 regression validation remains pending.
-
-![Heavy compute comparison](docs/media/global-heavy.png)
-![Total wall time](docs/media/global-heavy-times.png)
-![Compute time excluding cooling](docs/media/global-heavy-compute.png)
-
-[Raw measurements](notebooks/profiling/global-heavy.tsv) · [Release backlog](docs/RELEASE_1_0_1_BACKLOG.md)
-
-
 <img src="https://wave.piabrota.art/favicon.svg" width="120" alt="" />
 
 # ww3-gpu
@@ -145,6 +120,37 @@ a GPU faz todos os cálculos do modelo, desde a ação do vento e a propagação
 das ondas até os termos fonte e a altura significativa das ondas. A CPU lê
 os dados, inicia os kernels CUDA e grava os resultados. A porcentagem indica
 onde os cálculos são feitos e não o nível de utilização da GPU.
+
+### Benchmark global · 1.0.1
+
+Na grade global nativa de 0,25°, com 562.519 pontos de mar e espectro completo
+de 50 × 36, o Kokkos Hybrid alcançou **18,68× de ganho no tempo de cálculo**
+sobre a MetOcean 7.14 OpenMP com 32 threads. Foram três execuções do mesmo
+caso de uma hora por programa. **As seis saídas de altura de onda foram
+idênticas byte a byte.**
+
+| Programa | Mediana do tempo total | Mediana de cálculo |
+|---|---:|---:|
+| MetOcean 7.14 · 32 threads | 1.850,325 s | 1.845,114 s |
+| Kokkos Hybrid · RTX 4090 | 98,772 s | 98,772 s |
+
+O tempo de cálculo exclui as pausas de resfriamento. O tempo total inclui essas pausas.
+
+![Tempo de cálculo sem resfriamento](docs/media/global-heavy-compute.png)
+
+<details>
+<summary>Tempo total e condições da medição</summary>
+
+![Tempo total](docs/media/global-heavy-times.png)
+
+O Hybrid usou limites de 8.192 / 1.024 MiB e a divisão por linhas do XYP3.
+Os picos de CPU foram 95, 94 e 94 °C. Inicialização e saída estão incluídas.
+[Medições e hashes](notebooks/profiling/global-heavy.tsv) ·
+[Método](docs/WW3_FULL_MODEL_TIMING_202612.md) ·
+[Mudanças da versão 1.0.1](CHANGELOG.md) · [Pendências](docs/RELEASE_1_0_1_BACKLOG.md).
+A validação completa por testes de regressão está pendente.
+
+</details>
 
 ### Desempenho da CPU com lotes maiores
 
