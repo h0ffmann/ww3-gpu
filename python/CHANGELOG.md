@@ -19,7 +19,8 @@ Startup and output remain included. This result covers significant wave height
 on one forcing cycle. Full WW3 regression validation remains pending.
 
 ![Heavy compute comparison](../docs/media/global-heavy.png)
-![Total and compute time](../docs/media/global-heavy-times.png)
+![Total wall time](../docs/media/global-heavy-times.png)
+![Compute time excluding cooling](../docs/media/global-heavy-compute.png)
 
 [Raw measurements](../notebooks/profiling/global-heavy.tsv) · [Release backlog](../docs/RELEASE_1_0_1_BACKLOG.md)
 

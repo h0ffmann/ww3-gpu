@@ -58,29 +58,36 @@ def plot() -> None:
     label(.045, .075, "XYP3 row partition   ·   propagation / source caps 8,192 / 1,024 MiB   ·   compute time excludes cooling   ·   regtest pending", 10)
     fig.savefig(OUTPUT / "global-heavy.png", dpi=160)
     plt.close(fig)
-    fig, axes = plt.subplots(1, 2, figsize=(12, 4.7), layout="constrained")
-    for ax, title, subtract in zip(axes, ["Total wall time", "Compute time · cooling excluded"], [False, True]):
+    for title, subtract, filename in [
+        ("Total wall time", False, "global-heavy-times.png"),
+        ("Compute time · cooling excluded", True, "global-heavy-compute.png"),
+    ]:
+        fig, ax = plt.subplots(figsize=(12, 4.6), facecolor=INK)
+        fig.subplots_adjust(left=.31, right=.84, bottom=.28, top=.69)
+        ax.set_facecolor(INK)
+        fig.text(.045, .87, title + "   /   global 0.25°", color="white", fontsize=21, weight="bold")
+        fig.text(.045, .77, "One simulated hour   ·   562,519 sea points   ·   full 50 × 36 spectrum   ·   three trials", color=TEXT, fontsize=11)
         for y, name in enumerate([CPU, GPU]):
             group = [r for r in rows if r["runtime"] == name]
             values = [float(r["wall_s"]) - (float(r["cooling_s"]) if subtract else 0) for r in group]
-            if len(values) == 3:
-                value = median(values)
-                ax.barh(y, value, color=BLUE if name == CPU else MINT)
-                ax.scatter(values, [y]*3, marker="|", color="black", zorder=3)
-                ax.annotate(f" {value:.3f} s", (value, y), va="center")
-            else:
-                ax.text(.05, y, f"{len(values)}/3 valid samples", transform=ax.get_yaxis_transform())
-        ax.set_yticks([0, 1], [CPU + " · 32 threads", GPU + " · RTX 4090"])
-        ax.set_ylim(-.6, 1.6)
-        ax.invert_yaxis()
-        ax.set_title(title)
-        ax.set_xlabel("Seconds · median of three trials")
-        ax.margins(x=.3)
-    fig.suptitle("Native global 0.25° · 50 × 36 spectrum · one simulated hour")
-    fig.supxlabel("Hybrid output: byte-identical to MetOcean reference. CPU timing samples pending." if not complete else
-                  "All six native outputs are byte-identical. Speedup uses compute medians only.", fontsize=10)
-    fig.savefig(OUTPUT / "global-heavy-times.png", dpi=160)
-    plt.close(fig)
+            if len(values) != 3:
+                raise ValueError("Three trials required for the final chart")
+            value = median(values)
+            ax.barh(y, value, height=.48, color=BLUE if name == CPU else MINT)
+            ax.scatter(values, [y]*3, marker="|", color="white", s=230, zorder=3)
+            ax.annotate(f"{value:,.3f} s", (max(values), y), xytext=(10, 0), textcoords="offset points", va="center", color="white", fontsize=13, weight="bold")
+        ax.set_yticks([0, 1], [CPU + "\n32 CPU threads", GPU + "\nRTX 4090 · batches + XYP3"])
+        ax.set_ylim(1.6, -.6)
+        ax.set_xlim(0, 2100)
+        ax.set_xticks([])
+        ax.tick_params(colors="white", length=0, pad=14, labelsize=12)
+        ax.spines[:].set_visible(False)
+        fig.text(.045, .16, "All six native wave-height outputs matched byte for byte. White marks show individual trials.", color=TEXT, fontsize=11)
+        caption = "18.68× speedup · median compute times, cooling excluded" if subtract else "Total wall time includes recorded cooling pauses."
+        fig.text(.045, .09, caption, color=MINT, fontsize=12, weight="bold")
+        fig.text(.045, .035, "Intel Core i9-14900   ·   8,192 / 1,024 MiB caps   ·   XYP3 row partition   ·   WW3 regtest pending", color=TEXT, fontsize=10)
+        fig.savefig(OUTPUT / filename, dpi=160)
+        plt.close(fig)
 
 
 if __name__ == "__main__":
