@@ -8,9 +8,11 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
-[![versão](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=vers%C3%A3o&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0-rc1)
-[![PyPI 1.0.0rc1](https://img.shields.io/badge/PyPI-1.0.0rc1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0rc1/)
+[![versão](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=vers%C3%A3o&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0)
+[![PyPI 1.0.0](https://img.shields.io/badge/PyPI-1.0.0-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
+[![CPU OpenMP · 32 threads](https://img.shields.io/badge/CPU_OpenMP-32_threads_2.35x-1682D4?style=flat-square)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
 [![PRs integrados por h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square&label=PRs%20integrados%20por%20h0ffmann)](.github/workflows/merged-pr-badge.yml)
 [![licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20kernels%20LGPL--3.0-1682D4?style=flat-square)](#licença)
@@ -119,6 +121,17 @@ das ondas até os termos fonte e a altura significativa das ondas. A CPU lê
 os dados, inicia os kernels CUDA e grava os resultados. A porcentagem indica
 onde os cálculos são feitos e não o nível de utilização da GPU.
 
+### Desempenho da CPU com lotes maiores
+
+(v) Em um Intel Core i9-14900 com 32 threads, a simulação de 12 horas com
+ventos do GFS levou **8,189 s com Kokkos OpenMP e 19,280 s com o Fortran
+da MetOcean 7.14 (2,35×)**. Os limites padrão da CPU deram 8,167 s.
+As duas configurações usaram o mesmo número de lotes. O ganho compara os
+dois programas. As nove grades de saída foram idênticas.
+[Três execuções por configuração e comandos](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison). Teste de regressão pendente ⚠.
+
+[![Comparação em CPU com 32 threads](docs/media/cpu-batches.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 ### Física da MetOcean 7.14
 
 (v) Com [a implementação da MetOcean](https://github.com/h0ffmann/ww3-gpu/pull/503) e `WW_KOKKOS_METOCEAN_714=1`, os três modos reproduziram cada altura
@@ -195,14 +208,23 @@ mostra outra grade. Teste de regressão pendente ⚠.
 
 O modo residente do Kokkos divide a propagação e os termos-fonte em lotes.
 Lotes maiores reduzem o número de lançamentos e consomem mais VRAM.
-Em uma RTX 4090, [dois testes](notebooks/profiling/marola-full-spectrum.tsv)
-simularam uma hora na mesma grade global nativa de 0,25° com 50 frequências
-e 36 direções. As saídas brutas foram idênticas byte a byte.
 
-| Limite de propagação | Limite dos termos-fonte | Pico de VRAM do processo | Tempo de execução |
-|---:|---:|---:|---:|
-| 1.024 MiB | 512 MiB | 6.786 MiB | 759,775 s |
-| 4.096 MiB | 1.024 MiB | 11.670 MiB | 257,586 s |
+Cada teste simulou uma hora na mesma grade global nativa de 0,25° com 562.519
+pontos de mar, 50 frequências e 36 direções. As [cinco saídas](notebooks/profiling/marola-rtx4090.tsv)
+foram idênticas byte a byte. Uma medição por configuração. Teste de regressão pendente ⚠.
+
+| Propagação | Termos-fonte | Equipe XYP3 | Tempo | Pico de VRAM do processo |
+|---:|---:|:---|---:|---:|
+| 1.024 MiB | 512 MiB | padrão | 759,775 s | 6.786 MiB |
+| 4.096 MiB | 1.024 MiB | padrão | 257,586 s | 11.670 MiB |
+| 8.192 MiB | 1.024 MiB | 512 | 173,549 s | 16.424 MiB |
+| 12.288 MiB | 1.024 MiB | 256 | 155,381 s | 21.574 MiB |
+| 8.192 MiB | 1.024 MiB | 256 + divisão por linhas | 97,745 s | 16.312 MiB |
+
+A última linha também distribui o cálculo do XYP3 por linhas de destino.
+A ordem das somas foi preservada. O pico inclui as demais alocações do modelo.
+
+![Tempo e memória por tamanho de lote](docs/media/marola-batches.png)
 
 Consulte a memória livre com `nvidia-smi`. Comece com os limites menores,
 reserve espaço para o estado do modelo e outros processos e meça uma execução
@@ -265,7 +287,7 @@ Recalcule com `python3 pubs/preprint/component_cost.py`.
 
 [Execute o exemplo em Python com H100, A100 ou RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
 
-[Python 1.0.0rc1](https://pypi.org/project/ww3-gpu/1.0.0rc1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
+[Python 1.0.0](https://pypi.org/project/ww3-gpu/1.0.0/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist

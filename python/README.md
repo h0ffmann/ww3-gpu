@@ -158,6 +158,37 @@ and took 759.775 s. The example caps peaked at 11,670 MiB and took 257.586 s.
 Both files had the same SHA-256. The batch settings changed together, so the
 comparison measures their combined effect.
 
+### CPU and GPU measurements after resizing
+
+For CPU runs use `runtime=Kokkos.OpenMP` with `kokkos=KokkosPreset.RESIDENT`.
+On the 32-thread i9-14900 the [12-hour GFS replay](../notebooks/profiling/cpu-batches.tsv)
+took 8.189 s with 8,192 / 1,024 MiB caps, 8.167 s with the CPU defaults
+and 19.280 s with MetOcean 7.14 OpenMP. The 2.35× ratio compares solvers.
+Both CPU settings fit each operation in a single batch. Leave CUDA team sizing unset on CPU.
+
+For a **native global** case on a 24 GB RTX 4090, set these before starting
+the Python process with a runtime built from the optimized source.
+
+```sh
+export WW_KOKKOS_PROP3_BATCH_MIB=8192 WW_KOKKOS_SRCE_BATCH_MIB=1024
+export WW_KOKKOS_XYP3_TEAM=256
+```
+
+The [one-hour replay](../notebooks/profiling/marola-rtx4090.tsv) used 16,312 MiB
+of solver memory and took 97.745 s with the new XYP3 scheduling. These limits
+apply to separate workspaces. Budget additional memory for model state, the
+CUDA context, display and other users. Regtest pending ⚠.
+
+| Propagation cap | Source-term cap | XYP3 team | Wall time | Peak solver VRAM |
+|---:|---:|:---|---:|---:|
+| 1,024 MiB | 512 MiB | default | 759.775 s | 6,786 MiB |
+| 4,096 MiB | 1,024 MiB | default | 257.586 s | 11,670 MiB |
+| 8,192 MiB | 1,024 MiB | 512 | 173.549 s | 16,424 MiB |
+| 12,288 MiB | 1,024 MiB | 256 | 155.381 s | 21,574 MiB |
+| 8,192 MiB | 1,024 MiB | 256 + row partition | 97.745 s | 16,312 MiB |
+
+One trial per row. All five output hashes matched. [Release notes](CHANGELOG.md).
+
 ### Run on an H100, A100, or RTX 4090
 
 Install the binding and extract a matching Linux CUDA runtime bundle.

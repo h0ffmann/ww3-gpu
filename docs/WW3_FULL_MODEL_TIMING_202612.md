@@ -1,5 +1,40 @@
 # WAVEWATCH III 7.14 full-model timing
 
+## CPU batch comparison
+
+(v) 23 December 2026, Intel Core i9-14900, Linux, 32 OpenMP threads,
+Release builds, MetOcean 7.14 `7b9081da`, Kokkos fork `cd057c92`, solver `d59effa`.
+The [nine observations](../notebooks/profiling/cpu-batches.tsv) used identical
+GFS winds, a 120 × 80 grid with 9,204 sea points and hourly significant wave
+height output over 12 hours. The native files matched byte for byte. The
+reference is MetOcean 7.14 OpenMP on 32 threads throughout this comparison.
+
+| Runtime | Propagation / source cap (MiB) | Median wall (s) | MetOcean / median |
+|---|---:|---:|---:|
+| MetOcean 7.14 OpenMP | — | 19.280 | 1.00× |
+| Kokkos OpenMP | 1,024 / 1,024 | 8.167 | 2.36× |
+| Kokkos OpenMP | 8,192 / 1,024 | 8.189 | 2.35× |
+
+The two Kokkos settings each launched XYP3 24 times, KTP3 48 times and SRCE
+25 times. The larger cap did not reduce the number of batches on this grid.
+CUDA team sizing remained unset. Peak sampled CPU package temperature was
+77 °C. The harness rotates run order and checks temperature
+before every trial. Wall time includes startup, output and any cooling pauses
+at 80 °C, reported per run. A separate global CUDA replay shared the host.
+Regtest pending ⚠.
+
+![CPU trials](media/cpu-batches.png)
+
+Use the 12-hour GFS staging instructions below and the paired `mos` and `omp` directories
+for all variants. Run from the repository root in the pinned development shell
+on a 32-thread Linux host with Intel package telemetry.
+
+```bash
+export WW3GPU_SWITCH=switch_lab_ompg
+# Build the MetOcean OpenMP reference and compatible Kokkos writer below.
+uclampset -M 350 python3 notebooks/profiling/cpu_batches.py build/gfs-12 build/cpu-batches
+```
+
 ## MetOcean 7.14 physics on the three accelerated runtimes
 
 (v) With the same GFS wind bytes, Kokkos OpenMP, Kokkos Hybrid and 100% GPU

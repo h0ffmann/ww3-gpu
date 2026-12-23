@@ -11,7 +11,8 @@ import subprocess
 import time
 
 
-def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = None) -> tuple[float, int, float]:
+def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = None,
+        *, pause_at: float = 0) -> tuple[float, int, float]:
     env = dict(os.environ, OMP_NUM_THREADS="32", OMP_DYNAMIC="FALSE", OMP_PROC_BIND="false",
                OMP_WAIT_POLICY="PASSIVE", OMP_DISPLAY_ENV="TRUE")
     threads = 0
@@ -26,7 +27,7 @@ def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = N
                     if not 0 < temp < 90:
                         raise RuntimeError(f"Package sensor stop at {temp} C")
                     peak = max(peak, temp)
-                    if pauses is not None:
+                    if pauses is not None and temp >= pause_at:
                         started = time.perf_counter()
                         proc.send_signal(signal.SIGSTOP)
                         try:

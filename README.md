@@ -8,9 +8,11 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
-[![release](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=release&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0-rc1)
-[![PyPI 1.0.0rc1](https://img.shields.io/badge/PyPI-1.0.0rc1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0rc1/)
+[![release](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=release&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0)
+[![PyPI 1.0.0](https://img.shields.io/badge/PyPI-1.0.0-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
+[![CPU OpenMP · 32 threads](https://img.shields.io/badge/CPU_OpenMP-32_threads_2.35x-1682D4?style=flat-square)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
 [![PRs merged by h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square)](.github/workflows/merged-pr-badge.yml)
 [![license](https://img.shields.io/badge/license-MIT%20%2B%20LGPL--3.0%20kernels-1682D4?style=flat-square)](#license)
@@ -117,6 +119,16 @@ source terms and wave height. The CPU reads inputs, launches CUDA kernels
 and writes the results. The percentage describes where the calculations
 run, not how busy the GPU is.
 
+### CPU performance with the larger batch limits
+
+(v) On an Intel Core i9-14900 with 32 threads, the 12-hour GFS case took
+**8.189 s with Kokkos OpenMP versus 19.280 s with MetOcean 7.14 OpenMP (2.35×)**.
+The default CPU caps took 8.167 s. Both settings used the same number of
+batches. The speedup compares solvers. All nine native grids matched.
+[Three runs per setting, conditions and commands](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison). Regtest pending ⚠.
+
+[![32-thread CPU benchmark](docs/media/cpu-batches.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 ### MetOcean 7.14 physics
 
 (v) With [the MetOcean solver](https://github.com/h0ffmann/ww3-gpu/pull/503) and `WW_KOKKOS_METOCEAN_714=1`, all three runtimes matched every
@@ -190,14 +202,26 @@ covers a different grid. Regtest pending ⚠.
 ### Choose CUDA batches for your GPU
 
 The resident Kokkos solver splits propagation and source terms into batches.
-Larger batches reduce launches but need more VRAM. On an RTX 4090, the same
-one-hour native global 0.25° case (50 frequencies × 36 directions) gave these
-[paired results](notebooks/profiling/marola-full-spectrum.tsv). The raw outputs matched byte for byte.
+Larger batches reduce launches but need more VRAM.
 
-| Propagation cap | Source-term cap | Peak solver VRAM | Wall time |
-|---:|---:|---:|---:|
-| 1,024 MiB | 512 MiB | 6,786 MiB | 759.775 s |
-| 4,096 MiB | 1,024 MiB | 11,670 MiB | 257.586 s |
+One simulated hour per setting on the same native global 0.25° grid with
+562,519 sea points, 50 frequencies and 36 directions. All five native output
+files matched byte for byte. These are individual trials. Regtest pending ⚠.
+
+| Propagation cap | Source-term cap | XYP3 team | Wall time | Peak solver VRAM |
+|---:|---:|:---|---:|---:|
+| 1,024 MiB | 512 MiB | default | 759.775 s | 6,786 MiB |
+| 4,096 MiB | 1,024 MiB | default | 257.586 s | 11,670 MiB |
+| 8,192 MiB | 1,024 MiB | 512 | 173.549 s | 16,424 MiB |
+| 12,288 MiB | 1,024 MiB | 256 | 155.381 s | 21,574 MiB |
+| 8,192 MiB | 1,024 MiB | 256 + row partition | 97.745 s | 16,312 MiB |
+
+The last row also partitions XYP3 by destination row. It preserves the
+Fortran accumulation order and uses less memory than the 12,288 MiB trial.
+Batch caps are workspace limits. Peak VRAM includes the solver’s other allocations.
+[Raw timings and SHA-256 hashes](notebooks/profiling/marola-rtx4090.tsv).
+
+![Batch limits, solver time and memory](docs/media/marola-batches.png)
 
 Check free memory with `nvidia-smi`. Start with the smaller caps, leave room
 for model state and other processes, and measure a short run on your grid.
@@ -261,7 +285,7 @@ Recalculate with `python3 pubs/preprint/component_cost.py`.
 
 [Run the Python example on an H100, A100, or RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
 
-[Python 1.0.0rc1](https://pypi.org/project/ww3-gpu/1.0.0rc1/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/setup/SAFETY.md) · [uv guide](notebooks/README.md)
+[Python 1.0.0](https://pypi.org/project/ww3-gpu/1.0.0/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/setup/SAFETY.md) · [uv guide](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist

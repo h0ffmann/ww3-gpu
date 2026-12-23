@@ -1,5 +1,7 @@
 # Releases
 
+[Changes from 1.0.0 to 1.0.1 (unreleased)](CHANGELOG.md)
+
 Each release of the WW3 GPU Lab, its permanent DOI and what changed. From v0.1.1 to v0.1.5 a
 release was an edition of the book ([ADR-0004](docs/ADRs.md#adr-0004)); the book left the
 repository with [ADR-0023](docs/ADRs.md#adr-0023), and v0.2.0 is the first release without it. The concept DOI

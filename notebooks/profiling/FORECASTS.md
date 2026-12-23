@@ -1,5 +1,10 @@
 # Workstation forecast measurements
 
+The [32-thread CPU comparison](cpu-batches.tsv) measures 2.35× against
+MetOcean 7.14 OpenMP on the 12-hour GFS case. The original and enlarged workspace
+caps both give one launch per operation. [Setup and method](../../docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison).
+The [RTX 4090 batch sweep](marola-rtx4090.tsv) uses a different global grid.
+
 (v) The [24-hour](metocean714-24h.tsv) and [seven-day](metocean714.tsv)
 charts compare Kokkos OpenMP, Kokkos Hybrid and 100% GPU. Each uses the
 120 × 80 grid, 9,204 sea points, identical GFS inputs within each horizon
