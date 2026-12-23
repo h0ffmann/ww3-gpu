@@ -179,19 +179,45 @@ def costs() -> None:
     print(f"Projected solver rental: US${usd:.2f} (R${brl:.2f}) per month, excluding overhead.")
 
 
+def marola_projection() -> tuple[Decimal, int, Decimal, Decimal]:
+    """Extrapolate the paired global benchmark using the existing rate and FX."""
+    baseline, tuned = records(HERE / "marola-full-spectrum.tsv")
+    comparable = ("solver_revision", "gpu", "grid_nx", "grid_ny", "frequencies",
+                  "directions", "measured_simulated_hours", "target_simulated_hours", "output_sha256")
+    if not tuned["output_sha256"] or any(baseline[key] != tuned[key] for key in comparable):
+        raise ValueError("Marola benchmark inputs or output hashes differ")
+    hours = Decimal(tuned["target_simulated_hours"])
+    sample_hours = Decimal(tuned["measured_simulated_hours"])
+    seconds = Decimal(tuned["wall_s"]) * hours / sample_hours
+    billed = 4 * 31 * math.ceil(seconds)
+    usd = Decimal("0.89") * billed / 3600
+    return seconds, billed, usd, usd * Decimal("5.7691")
+
+
+def marola_costs() -> None:
+    seconds, billed, usd, brl = marola_projection()
+    print("Native global 0.25° · 50 × 36 spectrum · RTX 4090 · 124 launches")
+    print(f"Projected solver time: {seconds / 3600:.2f} h per forecast; {billed / 3600:,.2f} billed GPU hours per month.")
+    print(f"Projected solver rental: US${usd:,.2f} (R${brl:,.2f}) per month, excluding overhead.")
+
+
 def cost_figure() -> Figure:
-    minutes, billed, usd, brl = monthly_projection()
-    fig = plt.figure(figsize=(11, 3.6), facecolor="#05090E")
-    fig.text(.05, .84, "Monthly solver rental   /   one RTX 4090", color="white", fontsize=19, weight="bold")
-    fig.text(.05, .71, "100% GPU   ·   seven-day GFS forecast   ·   4 starts per day × 31 days   ·   124 launches", color="#c8d9ea", fontsize=12)
-    for x, value, caption in ((.05, f"{minutes * 60 / 124:.2f} s", "Median per forecast"),
-                              (.36, f"{billed / 60:.2f} min", "Billed per month"),
-                              (.67, f"US${usd:.2f}  /  R${brl:.2f}", "Projected monthly cost")):
-        fig.text(x, .48, value, parse_math=False, color="#44D4B0", fontsize=21, weight="bold")
-        fig.text(x, .37, caption, color="white", fontsize=11)
-    fig.text(.05, .22, f"{minutes:.3f} solver minutes   ·   round each launch up to 1 s   ·   US$0.89/h   ·   R$5.7691/USD", parse_math=False, color="#c8d9ea")
-    fig.text(.05, .13, "Excludes startup, idle time, preprocessing, export, storage and transfers. WW3 regtest pending.", color="#c8d9ea")
-    fig.text(.05, .045, "ww3-gpu 445bb840   ·   MetOcean 7.14.mos-92e2cf6   ·   OpenMP reference 7b9081da", color="#8fa3ad")
+    seconds, billed, usd, brl = marola_projection()
+    fig = plt.figure(figsize=(12, 4.1), facecolor="#05090E")
+    fig.text(.05, .86, "Monthly solver rental   /   RTX 4090 equivalents", color="white", fontsize=19, weight="bold")
+    fig.text(.05, .74, "Native global 0.25°   ·   50 frequencies × 36 directions   ·   seven-day GFS   ·   124 starts/month",
+             color="#c8d9ea", fontsize=12)
+    for x, value, caption in ((.05, f"{seconds / 3600:.2f} h", "Projected per forecast"),
+                              (.33, f"{billed / 3600:,.2f} h", "Billed GPU hours per month"),
+                              (.59, f"US${usd:,.2f}  /  R${brl:,.2f}", "Projected monthly cost")):
+        fig.text(x, .51, value, parse_math=False, color="#44D4B0", fontsize=21, weight="bold")
+        fig.text(x, .40, caption, color="white", fontsize=11)
+    fig.text(.05, .26, "257.586 s measured for 1 simulated hour × 162 h   ·   4,096 / 1,024 MiB batch caps",
+             color="#c8d9ea")
+    fig.text(.05, .17, "One GPU exceeds the six-hour cadence at this projected runtime. Full-run timing pending.",
+             color="#c8d9ea")
+    fig.text(.05, .08, "US$0.89/h   ·   R$5.7691/USD   ·   excludes preparation, export, storage and transfers",
+             parse_math=False, color="#c8d9ea")
     return fig
 
 
@@ -395,6 +421,7 @@ if __name__ == "__main__":
     weekly.savefig(BOOKS.parent / "docs/media/gfs-week-parity.png", dpi=160)
     plt.close(weekly)
     costs()
+    marola_costs()
     for hours in (24, 168, 720):
         show(hours)
         for pt in (False, True):
