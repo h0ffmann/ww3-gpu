@@ -16,7 +16,7 @@
 // same parity for every input), no FMA, no vectorised loop, MINVAL/MAXVAL inlined
 // as in-order scans, SQRT of :890 dead and deleted, 0.575*GRAV and DERA*RADIUS
 // folded, every MIN/MAX in the operand order of the emitted maxss/minss
-// (spec_W3XYP3.md, section 3). The whole routine runs serially for one ISP, in
+// (spec_W3XYP3.md, section 3). The Fortran runs serially for one ISP, in
 // source order, as W3WAVE calls it (w3wavemd.F90:1944-2001, no OpenMP there
 // under this switch).
 // SPDX-FileCopyrightText: 2009 National Weather Service (NWS), National Oceanic and Atmospheric Administration
@@ -147,8 +147,9 @@ struct CRange {
 ///
 /// The averaging scatters into coinciding targets (:1154-1276) and the
 /// boundary update takes the last write of a point listed twice (:1406-1414):
-/// their store order is binding, so they run on one thread, in source order,
-/// in both forms below (one()). Every other loop writes one element per
+/// their store order is binding. One worker owns all writes to a given row
+/// during averaging, visiting sources in Fortran order. The boundary list
+/// stays on one thread. Every other loop writes one element per
 /// iteration, of an array no other iteration of that loop reads: the per-ISEA
 /// loops through MAPSF(:,3), injective because MAPFS(MAPSF(ISEA,3)) = ISEA; the
 /// per-cell copies; the global fold per IY (its indices are IY modulo NY); and
@@ -156,12 +157,11 @@ struct CRange {
 /// PARALLEL DO (:978, :1077, :1106, :1126, :1298, :1365, :1427), plus the copies
 /// and the fold. w3xyp3_loops with TeamLoops splits them over a team, a barrier
 /// between loops (PATCH.md section 16); w3xyp3 runs the whole body on the calling
-/// thread, as translated. Parallelising the averaging over ISEA would reorder
-/// its sums: ask the owner, own PR.
+/// thread, as translated. Never split the averaging by source ISEA.
 template <class L>
 KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Grid& g,
                                          const Step& s, int isp, Real dtg, const int* mapsta,
-                                         Real* vq, Real* wr, int* wi) {
+                                         Real* vq, Real* wr, int* wi, int stripes = 1) {
   using ww::st4::fint;
   using ww::st4::max_r;
   using ww::st4::min_r;
@@ -386,8 +386,31 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
       });
     }
 
-    // 3.a.1 and 3.a.2 on one thread, in source order (the store order is binding).
-    lp.one([&]() {
+    // Each destination has exactly one owner. Scan the original source
+    // sequence in order, including the one-cell halo on either side. This
+    // preserves repeated additions, coastal redirects and overwrites.
+    lp.par(0, stripes, [&](int stripe) {
+      const int width = (ny + stripes - 1) / stripes;
+      const int first = stripe * width + 1;
+      const int last = first + width;
+      const auto owns = [&](int slot) {
+        if (stripes == 1) return true;
+        const int row = slot % ny + 1;
+        return row >= first && row < last;
+      };
+      const auto bound = [&](int lo, int hi, int threshold, bool reverse) {
+        if (stripes == 1) return lo;
+        while (lo < hi) {
+          const int mid = lo + (hi - lo) / 2;
+          const int sea = ro_load(g.mapcxy + mid - 1);
+          const int slot = ro_load(g.mapsf + nsea + sea - 1);
+          if (reverse ? slot >= threshold : slot < threshold) lo = mid + 1;
+          else hi = mid;
+        }
+        return lo;
+      };
+      const int lower = first - 1;
+      const int upper = last + 1;
       const Real* const rdi1 = wr;
       const Real* const rdi2 = wr + nsea;
       const Real* const rdi3 = wr + 2 * nsea;
@@ -404,11 +427,12 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
       // or not the grid is global, :410-411). Store order: centre, +1, +2, +3,
       // +4, -1, -2, -3, -4; targets can coincide, so each += reads the previous
       // store.
-      for (int ip = 1; ip <= g.ncent; ++ip) {
+      const int central_end = stripes == 1 ? g.ncent + 1 : bound(1, g.ncent + 1, upper, false);
+      for (int ip = bound(1, g.ncent + 1, lower, false); ip < central_end; ++ip) {
         const int isea = ro_load(g.mapcxy + (ip - 1));
         const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
         if (ro_load(g.maptrn + (ixy - 1)) != 0) {
-          vq[ixy + qoff] = aq[ixy + qoff];  // :1157-1158, averaging off next to an obstruction
+          if (owns(ixy + qoff)) vq[ixy + qoff] = aq[ixy + qoff];  // :1157-1158, averaging off next to an obstruction
         } else {
           const Real cgi = ro_load(s.cg + (isea * cgld + ik));
           const Real rd1 = rdi1[isea - 1];                   // :1160
@@ -421,7 +445,7 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
           const int i3 = iixy3[isea - 1];
           const int i4 = iixy4[isea - 1];
           // :1164-1165, (3.-RD2-RD4) is a paren node, then *AQ, then /3.
-          vq[ixy + qoff] = vq[ixy + qoff] + (((r3 - rd2) - rd4) * a) / r3;
+          if (owns(ixy + qoff)) vq[ixy + qoff] = vq[ixy + qoff] + (((r3 - rd2) - rd4) * a) / r3;
           // :1167-1173. AQ*RD2*RD1/6. is ((AQ*RD2)*RD1)/6, emitted with the
           // products commuted (same bits); computed once, reused for the - side
           // as the object does (CSE of identical expressions).
@@ -429,14 +453,14 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
           const Real c2 = (((r1 - rd1) * a) * rd2) / r6;
           const Real c3 = ((rd4 * a) * rd3) / r6;
           const Real c4 = (((r1 - rd3) * a) * rd4) / r6;
-          vq[ixy + i1 + qoff] = vq[ixy + i1 + qoff] + c1;  // :1166
-          vq[ixy + i2 + qoff] = vq[ixy + i2 + qoff] + c2;  // :1168
-          vq[ixy + i3 + qoff] = vq[ixy + i3 + qoff] + c3;  // :1170
-          vq[ixy + i4 + qoff] = vq[ixy + i4 + qoff] + c4;  // :1172
-          vq[ixy - i1 + qoff] = vq[ixy - i1 + qoff] + c1;  // :1174
-          vq[ixy - i2 + qoff] = vq[ixy - i2 + qoff] + c2;  // :1176
-          vq[ixy - i3 + qoff] = vq[ixy - i3 + qoff] + c3;  // :1178
-          vq[ixy - i4 + qoff] = vq[ixy - i4 + qoff] + c4;  // :1180
+          if (owns(ixy + i1 + qoff)) vq[ixy + i1 + qoff] = vq[ixy + i1 + qoff] + c1;  // :1166
+          if (owns(ixy + i2 + qoff)) vq[ixy + i2 + qoff] = vq[ixy + i2 + qoff] + c2;  // :1168
+          if (owns(ixy + i3 + qoff)) vq[ixy + i3 + qoff] = vq[ixy + i3 + qoff] + c3;  // :1170
+          if (owns(ixy + i4 + qoff)) vq[ixy + i4 + qoff] = vq[ixy + i4 + qoff] + c4;  // :1172
+          if (owns(ixy - i1 + qoff)) vq[ixy - i1 + qoff] = vq[ixy - i1 + qoff] + c1;  // :1174
+          if (owns(ixy - i2 + qoff)) vq[ixy - i2 + qoff] = vq[ixy - i2 + qoff] + c2;  // :1176
+          if (owns(ixy - i3 + qoff)) vq[ixy - i3 + qoff] = vq[ixy - i3 + qoff] + c3;  // :1178
+          if (owns(ixy - i4 + qoff)) vq[ixy - i4 + qoff] = vq[ixy - i4 + qoff] + c4;  // :1180
         }
       }
 
@@ -444,12 +468,13 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
       // is not sea in MAPSTX (ghost columns: the far side when global, 0 else)
       // goes back to the centre. Store order: centre, +1, -1, +2, -2, +3, -3,
       // +4, -4, different from the central loop's; both binding.
-      for (int ip = g.ncent + 1; ip <= nsea; ++ip) {
+      const int coast_end = stripes == 1 ? nsea + 1 : bound(g.ncent + 1, nsea + 1, lower, true);
+      for (int ip = bound(g.ncent + 1, nsea + 1, upper, true); ip < coast_end; ++ip) {
         const int isea = ro_load(g.mapcxy + (ip - 1));
         const int ixy = ro_load(g.mapsf + (2 * nsea + isea - 1));
         if (ro_load(mapsta + (ixy - 1)) <= 0) continue;  // :1191, the dummy MAPSTA, not MAPSTX
         if (ro_load(g.maptrn + (ixy - 1)) != 0) {
-          vq[ixy + qoff] = aq[ixy + qoff];  // :1192-1193
+          if (owns(ixy + qoff)) vq[ixy + qoff] = aq[ixy + qoff];  // :1192-1193
         } else {
           const Real cgi = ro_load(s.cg + (isea * cgld + ik));
           const Real rd1 = rdi1[isea - 1];                   // :1195
@@ -461,7 +486,7 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
           const int i2 = iixy2[isea - 1];
           const int i3 = iixy3[isea - 1];
           const int i4 = iixy4[isea - 1];
-          vq[ixy + qoff] = vq[ixy + qoff] + (((r3 - rd2) - rd4) * a) / r3;  // :1199-1200
+          if (owns(ixy + qoff)) vq[ixy + qoff] = vq[ixy + qoff] + (((r3 - rd2) - rd4) * a) / r3;  // :1199-1200
           // :1208 etc. The object emits c2 here as RD2*((1.-RD1)*AQ), the central
           // loop's product set commuted: the same bits.
           const Real c1 = ((rd2 * a) * rd1) / r6;
@@ -475,21 +500,21 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
             const bool ok = mapstx[ixy + i1 + moff] >= 1 &&
                             !(mapstx[ixy + ixc + moff] <= 0 && mapstx[ixy + iyc + moff] <= 0);
             const int t = ok ? ixy + i1 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c1;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c1;
           }
           {  // :1213-1221
             const bool ok = mapstx[ixy - i1 + moff] >= 1 &&
                             !(mapstx[ixy - ixc + moff] <= 0 && mapstx[ixy - iyc + moff] <= 0);
             const int t = ok ? ixy - i1 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c1;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c1;
           }
           {  // :1223-1229, the axial neighbour needs only itself sea
             const int t = (mapstx[ixy + i2 + moff] >= 1) ? ixy + i2 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c2;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c2;
           }
           {  // :1230-1236
             const int t = (mapstx[ixy - i2 + moff] >= 1) ? ixy - i2 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c2;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c2;
           }
           // :1238-1239.
           ixc = isign(ny, i3);
@@ -498,21 +523,21 @@ KOKKOS_INLINE_FUNCTION void w3xyp3_loops(const L& lp, const Params& p, const Gri
             const bool ok = mapstx[ixy + i3 + moff] >= 1 &&
                             !(mapstx[ixy + ixc + moff] <= 0 && mapstx[ixy + iyc + moff] <= 0);
             const int t = ok ? ixy + i3 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c3;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c3;
           }
           {  // :1249-1257
             const bool ok = mapstx[ixy - i3 + moff] >= 1 &&
                             !(mapstx[ixy - ixc + moff] <= 0 && mapstx[ixy - iyc + moff] <= 0);
             const int t = ok ? ixy - i3 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c3;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c3;
           }
           {  // :1259-1265
             const int t = (mapstx[ixy + i4 + moff] >= 1) ? ixy + i4 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c4;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c4;
           }
           {  // :1266-1272
             const int t = (mapstx[ixy - i4 + moff] >= 1) ? ixy - i4 : ixy;
-            vq[t + qoff] = vq[t + qoff] + c4;
+            if (owns(t + qoff)) vq[t + qoff] = vq[t + qoff] + c4;
           }
         }
       }
