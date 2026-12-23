@@ -1,5 +1,13 @@
 # Preprint: wave models on GPUs
 
+**[Read the two-page English preprint, v11](v11/paper.pdf)** (23 December 2026).
+The [source](v11/paper.md) includes the calculation for all six global trials.
+Run `cd pubs/preprint/v11 && xelatex paper.tex` to build the [submission source](v11/paper.tex).
+The revision in the footer identifies the data in ww3-gpu v1.0.1.
+The [regional study](https://aixiv.online/abs/2611.01104v10) uses a different grid and solver.
+
+## Earlier bilingual edition
+
 **Status: preprint, not peer reviewed.** A note that compares two ports of WAVEWATCH III (WW3)
 held to the same rule, the Fortran's bits: this repository's C++/Kokkos port and the Rust port in
 [h0ffmann/chaceon](https://github.com/h0ffmann/chaceon). It is the contribution prepared for
@@ -27,7 +35,7 @@ the direct Fortran-to-Kokkos port from repository history and compare the method
 
 ## December 2026 evidence
 
-The [aiXiv paper](https://aixiv.online/abs/2611.01104) reports the 24-hour and seven-day
+The [earlier paper](https://aixiv.online/abs/2611.01104v8) reports the 24-hour and seven-day
 notebook measurements. Both editions use the same [cost calculation](component_cost.py).
 The [PR inventory](merged-prs.tsv) records one primary category per title. The
 [trace index](public-traces.tsv) contains public metadata and SHA-256 hashes only.

@@ -1,21 +1,17 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
 type: software
-title: "WW3 GPU Lab: over 10x speedup for a 24-hour WAVEWATCH III forecast with Kokkos Hybrid on one RTX 4090"
+title: "WW3 GPU Lab: An 18.68× speedup for a one-hour global WAVEWATCH III forecast on an RTX 4090"
 abstract: >-
-  WW3 GPU Lab measures GPU acceleration of WAVEWATCH III spectral wave forecasts.
-  For the first 24-hour wind member on a 241 × 41 quarter-degree grid, median
-  ww3_shel wall time over three runs was 6.020 s with resident Kokkos CUDA on one
-  NVIDIA GeForce RTX 4090 and 75.020 s with NOAA Fortran using 32 OpenMP threads
-  on an Intel Core i9-14900, a 12.46× speedup (v). The builds agreed on all common
-  numeric fields for this member. The full five-member timing comparison and
-  strict matrix regression test are pending ⚠. Benchmark commands, raw timings
-  and output agreement are in the repository at
-  docs/log/2026-12-06-quarter-degree-24h-cuda-spot.md. The repository includes a
-  Nix-pinned toolchain, the C++/Kokkos port, reproducible benchmarks, design and
-  decision records, and the preprint in English and Brazilian Portuguese.
-  The Python interface runs prebuilt WAVEWATCH III programs from CPython.
-  The work was co-advised at LabECO, UFSC.
+  We compared two WAVEWATCH III configurations on the same workstation. Each simulated
+  one hour on a global 0.25° grid. MetOcean 7.14 used 32 OpenMP threads on an Intel
+  Core i9-14900. Kokkos Hybrid used eight host threads and one NVIDIA RTX 4090. We
+  subtracted recorded cooling pauses from each run. The median of three runs fell from
+  1,845.114 s to 98.772 s, a speedup of 18.68×. All six native significant wave height
+  files had the same SHA-256 digest. This comparison covers one wind cycle and one
+  output field. Full WW3 regression testing remains pending. The archive includes the
+  measurements in notebooks/profiling/global-heavy.tsv and the paper in
+  pubs/preprint/v11.
 authors:
   - given-names: "Matheus"
     family-names: "Hoffmann"
