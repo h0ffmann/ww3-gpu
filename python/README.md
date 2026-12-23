@@ -1,5 +1,29 @@
 # WW3-GPU for Python
 
+## Heavy global comparison for 1.0.1
+
+Native global 0.25°, 562,519 sea points, full 50 × 36 spectrum, one simulated
+hour and three trials per runtime. MetOcean 7.14 used 32 OpenMP threads.
+Optimized Hybrid used one RTX 4090, 8,192 / 1,024 MiB caps and XYP3 row partitioning.
+**All six native wave-height outputs matched byte for byte.**
+
+| Runtime | Total wall median | Compute median, cooling excluded |
+|---|---:|---:|
+| MetOcean 7.14 · 32 threads | 1850.325 s | 1845.114 s |
+| Kokkos Hybrid · RTX 4090 | 98.772 s | 98.772 s |
+
+**Compute-only speedup is 18.68×**. Compute time is process wall time minus
+recorded cooling pauses. CPU peak samples were 95, 94 and 94 °C. The controller
+paused at 90 °C, resumed after cooling to 75 °C and stopped at 98 °C.
+Startup and output remain included. This result covers significant wave height
+on one forcing cycle. Full WW3 regression validation remains pending.
+
+![Heavy compute comparison](../docs/media/global-heavy.png)
+![Total and compute time](../docs/media/global-heavy-times.png)
+
+[Raw measurements](../notebooks/profiling/global-heavy.tsv) · [Release backlog](../docs/RELEASE_1_0_1_BACKLOG.md)
+
+
 Run WAVEWATCH III cases from CPython through the repository's Bash runner.
 The Rust extension uses PyO3 and Maturin. It starts the same prebuilt
 programs and comparisons as the command-line runner.
@@ -96,6 +120,140 @@ MetOcean MPI ranks. If ranks or threads compete for resources, compare
 worker counts with the same case and report the measured medians. The
 first invocation may build executables. Later calls reuse that checkout's
 build.
+
+### Size GPU batches
+
+For `ModelRuntime.KOKKOS_CUDA` with `KokkosPreset.RESIDENT`, set the batch
+limits before starting the solver. The Python runner passes the process
+environment to the WW3 shell script. Each launch reads the settings once.
+The standalone CUDA executable uses its own launch configuration.
+
+| Environment variable | CUDA default | Controls |
+|---|---:|---|
+| `WW_KOKKOS_PROP3_BATCH_MIB` | 1024 | Propagation work buffers |
+| `WW_KOKKOS_SRCE_BATCH_MIB` | 512 | Source-term work buffers |
+
+Use positive integers in MiB. Each cap limits a group of work buffers.
+The total allocation also includes the resident spectrum, maps, and other
+model data. Adding the two limits underestimates the required VRAM.
+
+1. Check `nvidia-smi --query-gpu=name,memory.free,temperature.gpu --format=csv`.
+   Reserve headroom for other processes and changing allocations.
+2. Use the defaults for a short run with your intended grid and spectrum.
+   For a small device, try 512 and 256 MiB respectively. These are starting
+   points. If the resident state alone exceeds available memory, smaller
+   batches cannot make the case fit.
+3. In another terminal, sample the solver with
+   `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv -lms 250`.
+   Record the largest reading for the solver PID. Check CPU and GPU temperatures
+   between runs. Allow the device to cool before the next trial.
+4. Increase one cap at a time while you have headroom. Compare wall time and
+   `sha256sum` of each raw `out_grd.ww3` against the same case and binary.
+   Repeat at the full horizon before adopting settings for production.
+
+For example, reuse the source runner created above and scope the settings to
+one call. The built-in case checks the launch path. Use your own
+`CustomCase` to measure the memory required for production.
+
+```python
+import os
+from unittest.mock import patch
+from ww3_gpu import BuiltInCase, KokkosPreset, ModelRuntime
+
+limits = {"WW_KOKKOS_PROP3_BATCH_MIB": "4096", "WW_KOKKOS_SRCE_BATCH_MIB": "1024"}
+with patch.dict(os.environ, limits):
+    runner.run_ocean_wave_forecast(
+        ModelRuntime.KOKKOS_CUDA,
+        case=BuiltInCase.FULL,
+        kokkos=KokkosPreset.RESIDENT,
+    )
+```
+
+The equivalent shell invocation from a source checkout is
+
+```bash
+WW_KOKKOS_PROP3_BATCH_MIB=4096 WW_KOKKOS_SRCE_BATCH_MIB=1024 \
+  scripts/ww3-gpu.sh --ww3-gpu full --gpu --kokkos resident
+```
+
+On a 24 GiB RTX 4090, [a paired one-hour test](../notebooks/profiling/marola-full-spectrum.tsv)
+used a 1440 × 721 grid and 50 × 36 spectrum. The defaults peaked at 6,786 MiB
+and took 759.775 s. The example caps peaked at 11,670 MiB and took 257.586 s.
+Both files had the same SHA-256. The batch settings changed together, so the
+comparison measures their combined effect.
+
+### CPU and GPU measurements after resizing
+
+For CPU runs use `runtime=Kokkos.OpenMP` with `kokkos=KokkosPreset.RESIDENT`.
+On the 32-thread i9-14900 the [12-hour GFS replay](../notebooks/profiling/cpu-batches.tsv)
+took 8.189 s with 8,192 / 1,024 MiB caps, 8.167 s with the CPU defaults
+and 19.280 s with MetOcean 7.14 OpenMP. The 2.35× ratio compares solvers.
+Both CPU settings fit each operation in a single batch. Leave CUDA team sizing unset on CPU.
+
+For a **native global** case on a 24 GB RTX 4090, set these before starting
+the Python process with a runtime built from the optimized source.
+
+```sh
+export WW_KOKKOS_PROP3_BATCH_MIB=8192 WW_KOKKOS_SRCE_BATCH_MIB=1024
+export WW_KOKKOS_XYP3_TEAM=256
+```
+
+The [one-hour replay](../notebooks/profiling/marola-rtx4090.tsv) used 16,312 MiB
+of solver memory and took 97.745 s with the new XYP3 scheduling. These limits
+apply to separate workspaces. Budget additional memory for model state, the
+CUDA context, display and other users. Regtest pending ⚠.
+
+| Propagation cap | Source-term cap | XYP3 team | Wall time | Peak solver VRAM |
+|---:|---:|:---|---:|---:|
+| 1,024 MiB | 512 MiB | default | 759.775 s | 6,786 MiB |
+| 4,096 MiB | 1,024 MiB | default | 257.586 s | 11,670 MiB |
+| 8,192 MiB | 1,024 MiB | 512 | 173.549 s | 16,424 MiB |
+| 12,288 MiB | 1,024 MiB | 256 | 155.381 s | 21,574 MiB |
+| 8,192 MiB | 1,024 MiB | 256 + row partition | 97.745 s | 16,312 MiB |
+
+One trial per row. All five output hashes matched. [Release notes](CHANGELOG.md).
+
+### Run on an H100, A100, or RTX 4090
+
+Install the binding and extract a matching Linux CUDA runtime bundle.
+Use the [runtime build instructions](#build-a-linux-wheel-and-a-runtime-bundle)
+if you need a different GPU architecture. Check the Kokkos architecture recorded
+in the bundle's `BUILD_INFO` against the selected device. Use a fresh output
+directory for every run. In a managed job, select a GPU allocated to the job.
+
+| Device | Compute capability | Kokkos target | Build command from the repository root |
+|---|---|---|---|
+| H100 | 9.0 | HOPPER90 | `WW3GPU_CUDA_ARCH=HOPPER90 just dbuild-cuda hopper90` |
+| A100 | 8.0 | AMPERE80 | `WW3GPU_CUDA_ARCH=AMPERE80 just dbuild-cuda ampere80` |
+| RTX 4090 | 8.9 | ADA89 | `WW3GPU_CUDA_ARCH=ADA89 just dbuild-cuda ada89` |
+
+Run [the example](examples/cuda_forecast.py) from the repository root.
+It prints the build metadata and device information, runs a smoke case,
+and optionally follows it with the built-in full case. Select the UUID from
+`nvidia-smi -L` and use the command for your installed bundle.
+
+```bash
+nvidia-smi -L
+export WW3_DEVICE=GPU-replace-with-your-allocated-uuid
+
+# H100, starting with the CUDA defaults
+python python/examples/cuda_forecast.py /opt/runtime-hopper90/ww3-gpu \
+  --gpu "$WW3_DEVICE" --output runs/h100 --full
+
+# A100, starting with the CUDA defaults
+python python/examples/cuda_forecast.py /opt/runtime-ampere80/ww3-gpu \
+  --gpu "$WW3_DEVICE" --output runs/a100 --full
+
+# RTX 4090, using the larger caps from the paired benchmark
+python python/examples/cuda_forecast.py /opt/runtime-ada89/ww3-gpu \
+  --gpu "$WW3_DEVICE" --output runs/ada --full --propagation-mib 4096 --source-mib 1024
+```
+
+For another NVIDIA GPU, choose a matching Kokkos target supported by your
+toolkit and pass its runtime directory to the same example. The H100 and A100
+commands are starting configurations. The measurements above were made on a
+4090. Check memory and temperature on the actual production grid before
+increasing either cap.
 
 ### Fetch wind for a custom forecast
 
@@ -323,6 +481,12 @@ comparison verdict reviewed (⚠). A report from `nvidia-smi` alone cannot
 confirm that the binary contains code for the assigned GPU.
 
 ## Release versions
+
+The 1.0.1 source includes the XYP3 scheduling change. Until the tag and wheel
+are published, install the checkout with `python -m pip install ./python`
+and use `WaveRunner(root=Path.cwd(), source=True)` from the repository root.
+The optimized kernels are part of the native build. Installing a new wheel
+alone does not replace an existing solver binary.
 
 Install the stable runner with `python -m pip install ww3-gpu==1.0.0`
 from PyPI. `WaveRunner.from_release` maps it to `v1.0.0`.

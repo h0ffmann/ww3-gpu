@@ -11,10 +11,13 @@ import subprocess
 import time
 
 
-def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = None) -> tuple[float, int, float]:
+def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = None,
+        *, pause_at: float = 0, duty_cycle: bool = False) -> tuple[float, int, float]:
     env = dict(os.environ, OMP_NUM_THREADS="32", OMP_DYNAMIC="FALSE", OMP_PROC_BIND="false",
                OMP_WAIT_POLICY="PASSIVE", OMP_DISPLAY_ENV="TRUE")
     threads = 0
+    intervals = []
+    resumed_at = time.perf_counter()
     peak, rss = 0.0, 0
     with (folder / (binary.name + ".log")).open("w") as log:
         start = time.perf_counter()
@@ -23,22 +26,24 @@ def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = N
             try:
                 while proc.poll() is None:
                     temp = int(sensor.read_text()) / 1000
-                    if not 0 < temp < 90:
+                    if not 0 < temp < (98 if duty_cycle else 90):
                         raise RuntimeError(f"Package sensor stop at {temp} C")
                     peak = max(peak, temp)
-                    if pauses is not None:
+                    if pauses is not None and temp >= pause_at:
                         started = time.perf_counter()
                         proc.send_signal(signal.SIGSTOP)
+                        intervals.append(time.perf_counter() - resumed_at)
                         try:
                             time.sleep(0.04)
                             while temp > 75:
                                 time.sleep(0.2)
                                 temp = int(sensor.read_text()) / 1000
-                                if not 0 < temp < 90 or time.perf_counter() - started > 60:
+                                if not 0 < temp < (98 if duty_cycle else 90) or time.perf_counter() - started > 60:
                                     raise RuntimeError(f"Cooling failed at {temp} C")
                         finally:
                             proc.send_signal(signal.SIGCONT)
                         pauses.append(time.perf_counter() - started)
+                        resumed_at = time.perf_counter()
                     try:
                         status = Path(f"/proc/{proc.pid}/status").read_text()
                     except FileNotFoundError:
@@ -50,7 +55,7 @@ def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = N
                     if match:
                         rss = max(rss, int(match[1]))
                     try:
-                        proc.wait(timeout=0.1 if pauses is not None else 0.4)
+                        proc.wait(timeout=0.02 if duty_cycle else 0.1 if pauses is not None else 0.4)
                     except subprocess.TimeoutExpired:
                         pass
             finally:
@@ -59,6 +64,16 @@ def run(binary: Path, folder: Path, sensor: Path, pauses: list[float] | None = N
             if proc.wait():
                 raise RuntimeError(f"Check {log.name}")
     elapsed = time.perf_counter() - start
+    intervals.append(time.perf_counter() - resumed_at)
+    if duty_cycle:
+        import json
+        (folder / "partition-times.json").write_text(json.dumps({
+            "compute_intervals_s": intervals,
+            "compute_total_s": sum(intervals),
+            "cooling_total_s": sum(pauses or []),
+            "wall_total_s": elapsed,
+            "threads": 32,
+        }, indent=2) + "\n")
     if binary.name == "ww3_shel" and threads != 32:
         raise RuntimeError(f"Expected 32 live threads, saw {threads}")
     return elapsed, rss, peak

@@ -1,5 +1,29 @@
 <div align="center">
 
+## Heavy global comparison for 1.0.1
+
+Native global 0.25°, 562,519 sea points, full 50 × 36 spectrum, one simulated
+hour and three trials per runtime. MetOcean 7.14 used 32 OpenMP threads.
+Optimized Hybrid used one RTX 4090, 8,192 / 1,024 MiB caps and XYP3 row partitioning.
+**All six native wave-height outputs matched byte for byte.**
+
+| Runtime | Total wall median | Compute median, cooling excluded |
+|---|---:|---:|
+| MetOcean 7.14 · 32 threads | 1850.325 s | 1845.114 s |
+| Kokkos Hybrid · RTX 4090 | 98.772 s | 98.772 s |
+
+**Compute-only speedup is 18.68×**. Compute time is process wall time minus
+recorded cooling pauses. CPU peak samples were 95, 94 and 94 °C. The controller
+paused at 90 °C, resumed after cooling to 75 °C and stopped at 98 °C.
+Startup and output remain included. This result covers significant wave height
+on one forcing cycle. Full WW3 regression validation remains pending.
+
+![Heavy compute comparison](docs/media/global-heavy.png)
+![Total and compute time](docs/media/global-heavy-times.png)
+
+[Raw measurements](notebooks/profiling/global-heavy.tsv) · [Release backlog](docs/RELEASE_1_0_1_BACKLOG.md)
+
+
 <img src="https://wave.piabrota.art/favicon.svg" width="120" alt="" />
 
 # ww3-gpu
@@ -8,9 +32,11 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
-[![release](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=release&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0-rc1)
-[![PyPI 1.0.0rc1](https://img.shields.io/badge/PyPI-1.0.0rc1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0rc1/)
+[![release](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=release&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0)
+[![PyPI 1.0.0](https://img.shields.io/badge/PyPI-1.0.0-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
+[![CPU OpenMP · 32 threads](https://img.shields.io/badge/CPU_OpenMP-32_threads_2.35x-1682D4?style=flat-square)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
 [![PRs merged by h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square)](.github/workflows/merged-pr-badge.yml)
 [![license](https://img.shields.io/badge/license-MIT%20%2B%20LGPL--3.0%20kernels-1682D4?style=flat-square)](#license)
@@ -117,6 +143,16 @@ source terms and wave height. The CPU reads inputs, launches CUDA kernels
 and writes the results. The percentage describes where the calculations
 run, not how busy the GPU is.
 
+### CPU performance with the larger batch limits
+
+(v) On an Intel Core i9-14900 with 32 threads, the 12-hour GFS case took
+**8.189 s with Kokkos OpenMP versus 19.280 s with MetOcean 7.14 OpenMP (2.35×)**.
+The default CPU caps took 8.167 s. Both settings used the same number of
+batches. The speedup compares solvers. All nine native grids matched.
+[Three runs per setting, conditions and commands](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison). Regtest pending ⚠.
+
+[![32-thread CPU benchmark](docs/media/cpu-batches.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 ### MetOcean 7.14 physics
 
 (v) With [the MetOcean solver](https://github.com/h0ffmann/ww3-gpu/pull/503) and `WW_KOKKOS_METOCEAN_714=1`, all three runtimes matched every
@@ -130,10 +166,16 @@ native significant wave height grids with their own model definitions.
 
 [![MetOcean GFS timings and bit comparisons](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)
 
-**Projected monthly solver rental for native global Marola Wave: US$1,279.23 (R$7,379.98).**
-The full-spectrum seven-day case with larger GPU batches projects 11.59 solver
-hours per forecast and 1,437.33 GPU-hours for 124 forecasts. One RTX 4090 would
-exceed the six-hour start interval. [Assumptions and calculation](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection).
+### Native global Marola Wave on one RTX 4090
+
+**1 h 34 min 25 s** of solver time for one seven-day replay at 0.25° with
+the full 50 × 36 spectrum. The process peaked at **16,820 MiB**. Export
+took 21.747 s. All 24 maps passed validation. Four starts per day leave
+about 4 h 25 min per cycle for input preparation, publication and variance.
+This replay used prepared winds. The projected solver rental for 124 starts
+is **US$173.66 (R$1,001.88)** at the scenario rates.
+[Timing breakdown and assumptions](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection)
+· [Recompute in Python](notebooks/batch-performance.ipynb) · [1.0.1 changes](CHANGELOG.md).
 
 [![Monthly RTX 4090 solver rental projection](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection)
 
@@ -186,6 +228,35 @@ It does not assess forecast skill. Regtest pending ⚠.
 (v) The [earlier six-hour experiment](docs/data/ww3_quarter_degree_6h_20261206.tsv)
 uses Kokkos Hybrid. Its [timing chart](docs/media/quarter-degree-runtime.png)
 covers a different grid. Regtest pending ⚠.
+
+### Choose CUDA batches for your GPU
+
+The resident Kokkos solver splits propagation and source terms into batches.
+Larger batches reduce launches but need more VRAM.
+
+One simulated hour per setting on the same native global 0.25° grid with
+562,519 sea points, 50 frequencies and 36 directions. All five native output
+files matched byte for byte. These are individual trials. Regtest pending ⚠.
+
+| Propagation cap | Source-term cap | XYP3 team | Wall time | Peak solver VRAM |
+|---:|---:|:---|---:|---:|
+| 1,024 MiB | 512 MiB | default | 759.775 s | 6,786 MiB |
+| 4,096 MiB | 1,024 MiB | default | 257.586 s | 11,670 MiB |
+| 8,192 MiB | 1,024 MiB | 512 | 173.549 s | 16,424 MiB |
+| 12,288 MiB | 1,024 MiB | 256 | 155.381 s | 21,574 MiB |
+| 8,192 MiB | 1,024 MiB | 256 + row partition | 97.745 s | 16,312 MiB |
+
+The last row also partitions XYP3 by destination row. It preserves the
+Fortran accumulation order and uses less memory than the 12,288 MiB trial.
+Batch caps are workspace limits. Peak VRAM includes the solver’s other allocations.
+[Raw timings and SHA-256 hashes](notebooks/profiling/marola-rtx4090.tsv).
+
+![Batch limits, solver time and memory](docs/media/marola-batches.png)
+
+Check free memory with `nvidia-smi`. Start with the smaller caps, leave room
+for model state and other processes, and measure a short run on your grid.
+See [Python and shell configuration](python/README.md#size-gpu-batches) for
+the two settings, peak memory sampling, and output checks.
 
 ## What does adding an RTX 4090 cost?
 
@@ -242,7 +313,9 @@ Recalculate with `python3 pubs/preprint/component_cost.py`.
 
 ## Python and notebooks
 
-[Python 1.0.0rc1](https://pypi.org/project/ww3-gpu/1.0.0rc1/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/setup/SAFETY.md) · [uv guide](notebooks/README.md)
+[Run the Python example on an H100, A100, or RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
+
+[Python 1.0.0](https://pypi.org/project/ww3-gpu/1.0.0/) · [24-hour benchmark](notebooks/24h-quarter-degree-benchmark.ipynb) · [CPU and CUDA safety](notebooks/setup/SAFETY.md) · [uv guide](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist

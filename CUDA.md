@@ -15,6 +15,10 @@ The build regenerates its own copy. When the input or generator changes,
 refresh the checked-in files by replacing `build/generated-cuda-sources`
 with `kokkos/cuda/generated` in the source-only commands below.
 
+For the native 0.25° global Kokkos run, see [batch sizing](python/README.md#cpu-and-gpu-measurements-after-resizing)
+and the [32-thread CPU control](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison).
+The standalone CUDA solver below uses a separate execution path.
+
 ## Run the generated loop on a CPU with OpenMP
 
 Each source shares its per-node calculation between a CPU loop and a CUDA

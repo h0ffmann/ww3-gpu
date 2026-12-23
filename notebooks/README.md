@@ -17,6 +17,7 @@ only seconds.
 
 | Your question | Open |
 |---|---|
+| How do batch limits affect CPU and GPU runtime? | [Matched CPU runs and global GPU replay](batch-performance.ipynb) |
 | How fast can I forecast tomorrow’s waves? | [One day](24h-quarter-degree-benchmark.ipynb) |
 | What does a week of forecasts cost? | [Seven days](7d-quarter-degree-benchmark.ipynb) |
 | How does the model behave with past winds? | [Historical 30-day periods](30d-hindcast.ipynb) |

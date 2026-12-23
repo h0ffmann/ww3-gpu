@@ -616,6 +616,17 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
 
   const int team = xyp3_team<E>();
   const bool team_default = xyp3_team_flag() == kXyp3Unset;
+  // MAPCXY normally lists central cells in increasing row order, then
+  // coastal cells in decreasing order. Check both runs before using bounds.
+  bool ordered = insea >= 32768 && !Kokkos::SpaceAccessibility<E, Kokkos::HostSpace>::accessible;
+  int previous = 0;
+  for (int i = 0; ordered && i < insea; ++i) {
+    const int cell = a.mapsf[insea + a.mapcxy[i] - 1];
+    // The stencil must stay in the same or an adjacent row.
+    if (cell <= 1 || cell >= p.ny) ordered = false;
+    if (i != g.ncent && (i < g.ncent ? cell < previous : cell > previous)) ordered = false;
+    previous = cell;
+  }
   long long launches = 0;
   for (long long n0 = 0; n0 < nlist; n0 += chunk) {
     const int m = static_cast<int>(std::min(chunk, nlist - n0));
@@ -658,7 +669,7 @@ int xyp3_batch(const E& e, bool fence, const Xyp3Args& a) {
           field[ixy + qoff] = col.get(isea, k0 + i, isp);
         });
         w3xyp3_loops(lp, p, g, s, isp, dtg, msta, field, field + nf,
-                     wi0 + static_cast<size_t>(i) * nwi);
+                     wi0 + static_cast<size_t>(i) * nwi, ordered ? t.team_size() : 1);
       };
       int ts = team;
       if (team != kXyp3TeamAuto) {

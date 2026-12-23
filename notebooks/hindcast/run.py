@@ -98,6 +98,8 @@ def main() -> None:
     parser.add_argument("--cuda", type=Path, help="Standalone ww3_cuda executable")
     parser.add_argument("--prepare", type=Path, help="WW3 grid and wind tools for standalone CUDA")
     parser.add_argument("--export", type=Path, help="MetOcean ww3_grid and ww3_ounf for CUDA output")
+    parser.add_argument("--resized", action="store_true",
+                        help="Run Hybrid with 8192/1024 MiB caps and XYP3 team size 256")
     parser.add_argument("--members", type=int, default=MEMBERS)
     parser.add_argument("--repeats", type=int, default=1)
     args = parser.parse_args()
@@ -114,6 +116,19 @@ def main() -> None:
                   for p in Path("/sys/class/hwmon").glob("hwmon*/temp*_label")
                   if p.read_text().strip() == "Package id 0")
     args.output.mkdir(parents=True, exist_ok=True)
+    if args.resized and not args.hybrid:
+        parser.error("--resized requires --hybrid")
+    if args.hybrid:
+        stamp = args.output / "hybrid-settings"
+        settings = "8192/1024 team 256" if args.resized else "default"
+        if stamp.exists() and stamp.read_text().strip() != settings:
+            raise ValueError("Use a fresh directory after changing batch settings")
+        if args.resized:
+            if not stamp.exists() and (args.output / "results.tsv").exists():
+                raise ValueError("Cannot mix existing measurements with resized batches")
+            os.environ.update(WW_KOKKOS_PROP3_BATCH_MIB="8192", WW_KOKKOS_SRCE_BATCH_MIB="1024",
+                              WW_KOKKOS_XYP3_TEAM="256")
+        stamp.write_text(settings + "\n")
     if args.cuda:
         with DATA.with_name("results.tsv").open() as stream:
             refs = {int(row["member"]): row for row in csv.DictReader(stream, delimiter="\t")
@@ -159,6 +174,16 @@ def main() -> None:
                     pauses: list[float] = []
                     if label in ("hybrid", "cuda"):
                         solver = args.cuda.resolve() if label == "cuda" else binary / "ww3_shel"
+                        while True:
+                            cpu = int(sensor.read_text()) / 1000
+                            temp = int(subprocess.check_output([
+                                "nvidia-smi", "-i", "0", "--query-gpu=temperature.gpu",
+                                "--format=csv,noheader,nounits"], timeout=4))
+                            if 0 < cpu < 75 and 0 < temp < 65:
+                                break
+                            if not 0 < cpu < 90 or not 0 < temp < 78:
+                                raise RuntimeError("Thermal stop before next trial")
+                            time.sleep(2)
                         wall, rss, peak, gpu, memory = timed_gpu(solver, path, sensor, label == "cuda")
                     else:
                         wall, rss, peak = run(binary / "ww3_shel", path, sensor, pauses)

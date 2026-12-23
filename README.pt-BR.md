@@ -1,5 +1,29 @@
 <div align="center">
 
+## Heavy global comparison for 1.0.1
+
+Native global 0.25°, 562,519 sea points, full 50 × 36 spectrum, one simulated
+hour and three trials per runtime. MetOcean 7.14 used 32 OpenMP threads.
+Optimized Hybrid used one RTX 4090, 8,192 / 1,024 MiB caps and XYP3 row partitioning.
+**All six native wave-height outputs matched byte for byte.**
+
+| Runtime | Total wall median | Compute median, cooling excluded |
+|---|---:|---:|
+| MetOcean 7.14 · 32 threads | 1850.325 s | 1845.114 s |
+| Kokkos Hybrid · RTX 4090 | 98.772 s | 98.772 s |
+
+**Compute-only speedup is 18.68×**. Compute time is process wall time minus
+recorded cooling pauses. CPU peak samples were 95, 94 and 94 °C. The controller
+paused at 90 °C, resumed after cooling to 75 °C and stopped at 98 °C.
+Startup and output remain included. This result covers significant wave height
+on one forcing cycle. Full WW3 regression validation remains pending.
+
+![Heavy compute comparison](docs/media/global-heavy.png)
+![Total and compute time](docs/media/global-heavy-times.png)
+
+[Raw measurements](notebooks/profiling/global-heavy.tsv) · [Release backlog](docs/RELEASE_1_0_1_BACKLOG.md)
+
+
 <img src="https://wave.piabrota.art/favicon.svg" width="120" alt="" />
 
 # ww3-gpu
@@ -8,9 +32,11 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
-[![versão](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=vers%C3%A3o&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0-rc1)
-[![PyPI 1.0.0rc1](https://img.shields.io/badge/PyPI-1.0.0rc1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0rc1/)
+[![versão](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=vers%C3%A3o&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0)
+[![PyPI 1.0.0](https://img.shields.io/badge/PyPI-1.0.0-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.0/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
+[![CPU OpenMP · 32 threads](https://img.shields.io/badge/CPU_OpenMP-32_threads_2.35x-1682D4?style=flat-square)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 [![CI](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml/badge.svg)](https://github.com/h0ffmann/ww3-gpu/actions/workflows/ci.yml)
 [![PRs integrados por h0ffmann](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fh0ffmann%2Fww3-gpu%2Fbadges%2Fmerged.json&style=flat-square&label=PRs%20integrados%20por%20h0ffmann)](.github/workflows/merged-pr-badge.yml)
 [![licença](https://img.shields.io/badge/licen%C3%A7a-MIT%20%2B%20kernels%20LGPL--3.0-1682D4?style=flat-square)](#licença)
@@ -119,6 +145,17 @@ das ondas até os termos fonte e a altura significativa das ondas. A CPU lê
 os dados, inicia os kernels CUDA e grava os resultados. A porcentagem indica
 onde os cálculos são feitos e não o nível de utilização da GPU.
 
+### Desempenho da CPU com lotes maiores
+
+(v) Em um Intel Core i9-14900 com 32 threads, a simulação de 12 horas com
+ventos do GFS levou **8,189 s com Kokkos OpenMP e 19,280 s com o Fortran
+da MetOcean 7.14 (2,35×)**. Os limites padrão da CPU deram 8,167 s.
+As duas configurações usaram o mesmo número de lotes. O ganho compara os
+dois programas. As nove grades de saída foram idênticas.
+[Três execuções por configuração e comandos](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison). Teste de regressão pendente ⚠.
+
+[![Comparação em CPU com 32 threads](docs/media/cpu-batches.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
+
 ### Física da MetOcean 7.14
 
 (v) Com [a implementação da MetOcean](https://github.com/h0ffmann/ww3-gpu/pull/503) e `WW_KOKKOS_METOCEAN_714=1`, os três modos reproduziram cada altura
@@ -132,11 +169,16 @@ significativa dos quatro modelos com as respectivas definições de grade.
 
 [![Tempos e comparação bit a bit com a MetOcean](docs/media/metocean714-gfs.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes)
 
-**Aluguel mensal estimado para o Marola Wave global em grade nativa: US$ 1.279,23 (R$ 7.379,98).**
-A projeção com espectro completo, horizonte de sete dias e lotes maiores na GPU
-é de 11,59 horas por previsão e 1.437,33 horas de GPU para 124 previsões. Uma
-RTX 4090 excederia o intervalo de seis horas entre inícios.
-[Premissas e cálculo](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection).
+### Marola Wave global em uma RTX 4090
+
+**1 h 34 min 25 s** de cálculo em uma simulação de sete dias com grade
+nativa de 0,25° e espectro completo de 50 × 36. O processo usou **16.820 MiB**
+no pico. A exportação levou 21,747 s. Os 24 mapas passaram na validação.
+Com quatro partidas por dia, sobram cerca de 4 h 25 min por ciclo para preparar
+as entradas, publicar os mapas e absorver variações. O teste usou ventos já
+preparados. A projeção para 124 execuções é de **US$ 173,66 (R$ 1.001,88)**.
+[Tempos por etapa e premissas](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection)
+· [Cálculo em Python](notebooks/batch-performance.ipynb) · [Mudanças da versão 1.0.1](CHANGELOG.md).
 
 [![Projeção de aluguel mensal da RTX 4090](docs/media/rtx4090-monthly.png)](docs/WW3_FULL_MODEL_TIMING_202612.md#native-global-seven-day-rental-projection)
 
@@ -190,6 +232,33 @@ O teste mede o tempo de execução. Não avalia a qualidade da previsão. Regtes
 (v) O [experimento anterior de seis horas](docs/data/ww3_quarter_degree_6h_20261206.tsv)
 usa Kokkos Hybrid. O [gráfico](docs/media/quarter-degree-runtime-pt.png)
 mostra outra grade. Teste de regressão pendente ⚠.
+
+### Como escolher o tamanho dos lotes na GPU
+
+O modo residente do Kokkos divide a propagação e os termos-fonte em lotes.
+Lotes maiores reduzem o número de lançamentos e consomem mais VRAM.
+
+Cada teste simulou uma hora na mesma grade global nativa de 0,25° com 562.519
+pontos de mar, 50 frequências e 36 direções. As [cinco saídas](notebooks/profiling/marola-rtx4090.tsv)
+foram idênticas byte a byte. Uma medição por configuração. Teste de regressão pendente ⚠.
+
+| Propagação | Termos-fonte | Equipe XYP3 | Tempo | Pico de VRAM do processo |
+|---:|---:|:---|---:|---:|
+| 1.024 MiB | 512 MiB | padrão | 759,775 s | 6.786 MiB |
+| 4.096 MiB | 1.024 MiB | padrão | 257,586 s | 11.670 MiB |
+| 8.192 MiB | 1.024 MiB | 512 | 173,549 s | 16.424 MiB |
+| 12.288 MiB | 1.024 MiB | 256 | 155,381 s | 21.574 MiB |
+| 8.192 MiB | 1.024 MiB | 256 + divisão por linhas | 97,745 s | 16.312 MiB |
+
+A última linha também distribui o cálculo do XYP3 por linhas de destino.
+A ordem das somas foi preservada. O pico inclui as demais alocações do modelo.
+
+![Tempo e memória por tamanho de lote](docs/media/marola-batches.png)
+
+Consulte a memória livre com `nvidia-smi`. Comece com os limites menores,
+reserve espaço para o estado do modelo e outros processos e meça uma execução
+curta na sua grade. Veja [como configurar os lotes em Python e no shell](python/README.md#size-gpu-batches),
+medir o pico de memória e comparar as saídas.
 
 ## Quanto custa acrescentar uma RTX 4090?
 
@@ -245,7 +314,9 @@ Recalcule com `python3 pubs/preprint/component_cost.py`.
 
 ## Python e notebooks
 
-[Python 1.0.0rc1](https://pypi.org/project/ww3-gpu/1.0.0rc1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
+[Execute o exemplo em Python com H100, A100 ou RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
+
+[Python 1.0.0](https://pypi.org/project/ww3-gpu/1.0.0/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist

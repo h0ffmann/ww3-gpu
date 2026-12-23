@@ -179,16 +179,105 @@ def costs() -> None:
     print(f"Projected solver rental: US${usd:.2f} (R${brl:.2f}) per month, excluding overhead.")
 
 
+def cpu_batches() -> dict[str, list[float]]:
+    """Require matched wind, output and thread counts before computing speedup."""
+    rows = records(HERE / "cpu-batches.tsv")
+    if len(rows) != 9 or any(r["threads"] != "32" for r in rows):
+        raise ValueError("Expected nine 32-thread CPU measurements")
+    for key in ("wind_sha256", "grid_sha256"):
+        hashes = {r[key] for r in rows}
+        if len(hashes) != 1 or len(hashes.pop()) != 64:
+            raise ValueError(f"Different CPU benchmark files: {key}")
+    data = {}
+    for variant in ("metocean", "default", "resized"):
+        group = [r for r in rows if r["runtime"] == variant]
+        times = [float(r["wall_s"]) for r in group]
+        if sorted(r["repeat"] for r in group) != ["1", "2", "3"] or not all(
+                math.isfinite(t) and t > 0 for t in times):
+            raise ValueError(f"Invalid trials for {variant}")
+        data[variant] = times
+    return data
+
+
+def cpu_figure() -> Figure:
+    data = cpu_batches()
+    fig, ax = plt.subplots(figsize=(11, 4), facecolor="#080f19")
+    fig.subplots_adjust(left=.32, right=.96, bottom=.26, top=.71)
+    ax.set_facecolor("#080f19")
+    fig.text(.045, .86, "CPU only   /   12-hour South Atlantic GFS forecast",
+             color="white", weight="bold", fontsize=17)
+    fig.text(.045, .76, "Intel Core i9-14900   ·   32 OpenMP threads   ·   9,204 sea points   ·   median of three runs",
+             color="#c8d9ea", fontsize=11)
+    baseline = median(data["metocean"])
+    ax.set_xlim(0, max(max(times) for times in data.values()) * 1.35)
+    for y, (name, times) in enumerate(data.items()):
+        value = median(times)
+        ax.barh(y, value, height=.57, color="#6499bf" if not y else "#44d4b0")
+        ax.scatter(times, [y] * 3, color="white", marker="|", s=230, zorder=3)
+        label = f"{value:.2f} s"
+        if y:
+            label += f"   {baseline / value:.2f}×"
+        ax.annotate(label, (max(times), y), xytext=(10, 0), textcoords="offset points",
+                    va="center", color="white", weight="bold", fontsize=12)
+    ax.set_yticks(range(3), ["MetOcean 7.14 OpenMP", "Kokkos   ·   1,024 / 1,024 MiB",
+                             "Kokkos   ·   8,192 / 1,024 MiB"])
+    ax.invert_yaxis()
+    ax.set_xticks([])
+    ax.tick_params(colors="white", pad=12, length=0, labelsize=11)
+    ax.spines[:].set_visible(False)
+    fig.text(.045, .14, "Ticks show individual wall times with no cooling pauses. All nine native output files matched.",
+             color="#c8d9ea")
+    fig.text(.045, .065, "Both CPU settings fit each operation in one batch. Speedups compare Kokkos with MetOcean 7.14 OpenMP.",
+             color="#c8d9ea")
+    return fig
+
+
+def batch_figure() -> Figure:
+    """Compare only the one-hour runs with identical native output."""
+    rows = [r for r in records(HERE / "marola-rtx4090.tsv") if r["simulated_hours"] == "1"]
+    hashes = {r["output_sha256"] for r in rows}
+    if len(rows) != 5 or len(hashes) != 1 or len(hashes.pop()) != 64:
+        raise ValueError("Expected five matching native grids")
+    labels = [f"{int(r['propagation_mib']):,} / {int(r['source_terms_mib']):,}    ·    "
+              + ("striped 256" if r["case"].startswith("stripe") else r["xyp3_team"]) for r in rows]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.5), facecolor="#080f19")
+    fig.subplots_adjust(left=.27, right=.97, bottom=.19, top=.72, wspace=.18)
+    fig.text(.04, .88, "One simulated hour on a global 0.25° grid", color="white",
+             fontsize=18, weight="bold")
+    fig.text(.04, .79, "RTX 4090   /   50 frequencies × 36 directions   /   562,519 sea points",
+             color="#c8d9ea", fontsize=11)
+    fig.text(.04, .735, "Batch caps (MiB)  ·  team", color="#c8d9ea", fontsize=10)
+    for ax, key, title in zip(axes, ("wall_s", "peak_solver_mib"),
+                              ("Solver wall time (s)", "Peak solver VRAM (MiB)")):
+        values = [float(r[key]) for r in rows]
+        ax.set_facecolor("#080f19")
+        ax.barh(range(len(rows)), values, height=.55, color=["#6499bf"] * 4 + ["#44d4b0"])
+        ax.set_xlim(0, max(values) * 1.28)
+        ax.set_yticks(range(len(rows)), labels if ax is axes[0] else [""] * len(rows))
+        ax.invert_yaxis()
+        ax.set_xticks([])
+        ax.tick_params(colors="white", length=0, pad=10)
+        ax.spines[:].set_visible(False)
+        ax.set_title(title, loc="left", color="#c8d9ea", fontsize=11)
+        for i, value in enumerate(values):
+            label = f"{value:,.1f}" if key == "wall_s" else f"{value:,.0f}"
+            ax.annotate(label, (value, i), xytext=(6, 0), textcoords="offset points",
+                        va="center", color="white")
+    fig.text(.04, .09, "Propagation / source-term caps. Last row also changes XYP3 scheduling. One trial per setting.",
+             color="#c8d9ea")
+    fig.text(.04, .035, "All five native outputs matched byte for byte. WW3 regtest pending.",
+             color="#c8d9ea")
+    return fig
+
+
 def marola_projection() -> tuple[Decimal, int, Decimal, Decimal]:
-    """Extrapolate the paired global benchmark using the existing rate and FX."""
-    baseline, tuned = records(HERE / "marola-full-spectrum.tsv")
-    comparable = ("solver_revision", "gpu", "grid_nx", "grid_ny", "frequencies",
-                  "directions", "measured_simulated_hours", "target_simulated_hours", "output_sha256")
-    if not tuned["output_sha256"] or any(baseline[key] != tuned[key] for key in comparable):
-        raise ValueError("Marola benchmark inputs or output hashes differ")
-    hours = Decimal(tuned["target_simulated_hours"])
-    sample_hours = Decimal(tuned["measured_simulated_hours"])
-    seconds = Decimal(tuned["wall_s"]) * hours / sample_hours
+    """Price 124 launches using one completed +6 to +168 h replay."""
+    rows = records(HERE / "marola-rtx4090.tsv")
+    full, = [r for r in rows if r["case"] == "full-seven-mos"]
+    seconds = Decimal(full["wall_s"])
+    if (full["simulated_hours"] != "162" or not seconds.is_finite() or seconds <= 0
+            or len(full["output_sha256"]) != 64):
+        raise ValueError("Incomplete global solver replay")
     billed = 4 * 31 * math.ceil(seconds)
     usd = Decimal("0.89") * billed / 3600
     return seconds, billed, usd, usd * Decimal("5.7691")
@@ -197,24 +286,24 @@ def marola_projection() -> tuple[Decimal, int, Decimal, Decimal]:
 def marola_costs() -> None:
     seconds, billed, usd, brl = marola_projection()
     print("Native global 0.25° · 50 × 36 spectrum · RTX 4090 · 124 launches")
-    print(f"Projected solver time: {seconds / 3600:.2f} h per forecast; {billed / 3600:,.2f} billed GPU hours per month.")
+    print(f"Measured solver time: {seconds / 3600:.2f} h per forecast; {billed / 3600:,.2f} billed GPU hours per month.")
     print(f"Projected solver rental: US${usd:,.2f} (R${brl:,.2f}) per month, excluding overhead.")
 
 
 def cost_figure() -> Figure:
     seconds, billed, usd, brl = marola_projection()
     fig = plt.figure(figsize=(12, 4.1), facecolor="#05090E")
-    fig.text(.05, .86, "Monthly solver rental   /   RTX 4090 equivalents", color="white", fontsize=19, weight="bold")
+    fig.text(.05, .86, "Monthly solver rental   /   one RTX 4090", color="white", fontsize=19, weight="bold")
     fig.text(.05, .74, "Native global 0.25°   ·   50 frequencies × 36 directions   ·   seven-day GFS   ·   124 starts/month",
              color="#c8d9ea", fontsize=12)
-    for x, value, caption in ((.05, f"{seconds / 3600:.2f} h", "Projected per forecast"),
+    for x, value, caption in ((.05, f"{seconds / 3600:.2f} h", "Measured solver time"),
                               (.33, f"{billed / 3600:,.2f} h", "Billed GPU hours per month"),
                               (.59, f"US${usd:,.2f}  /  R${brl:,.2f}", "Projected monthly cost")):
         fig.text(x, .51, value, parse_math=False, color="#44D4B0", fontsize=21, weight="bold")
         fig.text(x, .40, caption, color="white", fontsize=11)
-    fig.text(.05, .26, "257.586 s measured for 1 simulated hour × 162 h   ·   4,096 / 1,024 MiB batch caps",
+    fig.text(.05, .26, "One measured replay   ·   +6 to +168 h   ·   8,192 / 1,024 MiB caps   ·   256 threads per team",
              color="#c8d9ea")
-    fig.text(.05, .17, "One GPU exceeds the six-hour cadence at this projected runtime. Full-run timing pending.",
+    fig.text(.05, .17, f"Time left per six-hour cycle before preparation and export: {(21600 - seconds) / 3600:.2f} h",
              color="#c8d9ea")
     fig.text(.05, .08, "US$0.89/h   ·   R$5.7691/USD   ·   excludes preparation, export, storage and transfers",
              parse_math=False, color="#c8d9ea")
@@ -408,6 +497,12 @@ if __name__ == "__main__":
     comparison = noaa_comparison()
     comparison.savefig(BOOKS.parent / "docs/media/noaa-metocean-disparity.png", dpi=160)
     plt.close(comparison)
+    cpu = cpu_figure()
+    cpu.savefig(BOOKS.parent / "docs/media/cpu-batches.png", dpi=160)
+    plt.close(cpu)
+    batches = batch_figure()
+    batches.savefig(BOOKS.parent / "docs/media/marola-batches.png", dpi=160)
+    plt.close(batches)
     budget = cost_figure()
     budget.savefig(BOOKS.parent / "docs/media/rtx4090-monthly.png", dpi=160)
     plt.close(budget)
@@ -433,10 +528,10 @@ if __name__ == "__main__":
 
 
 def ratios() -> None:
-    data = samples(24)
-    print("24 h • elapsed time divided by the hybrid median")
-    for name in (CPU, DEVICE):
-        print(f"{name}: {median(data[name])/median(data[HYBRID]):.2f}×")
+    data = cpu_batches()
+    print("12 h • MetOcean 7.14 OpenMP, 32 threads / Kokkos median")
+    for name in ("default", "resized"):
+        print(f"{name}: {median(data['metocean'])/median(data[name]):.2f}×")
 
 
 def verify_hindcast() -> None:
