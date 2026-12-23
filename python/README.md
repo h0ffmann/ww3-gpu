@@ -458,6 +458,12 @@ confirm that the binary contains code for the assigned GPU.
 
 ## Release versions
 
+The 1.0.1 source includes the XYP3 scheduling change. Until the tag and wheel
+are published, install the checkout with `python -m pip install ./python`
+and use `WaveRunner(root=Path.cwd(), source=True)` from the repository root.
+The optimized kernels are part of the native build. Installing a new wheel
+alone does not replace an existing solver binary.
+
 Install the stable runner with `python -m pip install ww3-gpu==1.0.0`
 from PyPI. `WaveRunner.from_release` maps it to `v1.0.0`.
 The wheel requires separately installed solver programs for prebuilt runs.

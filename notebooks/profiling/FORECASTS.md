@@ -68,9 +68,8 @@ uv run --locked --project notebooks --python 3.12 python notebooks/profiling/for
 
 ## Monthly GPU rental
 
-Four seven-day forecasts per day mean 124 launches in a 31-day month.
-Use the median of three standalone RTX 4090 solver runs and round each
-launch up to the provider billing increment. Exclude host charges, input
-processing, export, storage and transfer. Withhold the estimate while
-[output parity](gfs-parity.tsv) differs from MetOcean 7.14. The archived
-host-inclusive reservation is a different scenario.
+The [native global replay](marola-rtx4090.tsv) took 5,664.971 s plus 21.747 s
+for conversion and map export. Four starts per day for 31 days give 124 launches.
+Round each solver run up to a whole second. [Inspect the calculation](../batch-performance.ipynb)
+or [the stage timers](marola-stages.tsv). The regional GFS case has a
+different grid and cannot be used to estimate global rental.

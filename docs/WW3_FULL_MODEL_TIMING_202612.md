@@ -392,30 +392,57 @@ PYTHONPATH=notebooks/profiling python3 -c 'from forecast_matrix import costs; co
 
 ### Native global seven-day rental projection
 
-The Marola benchmark used the RTX 4090 on piabrota3, a 1440 × 721 native
-0.25° grid, 50 frequencies, 36 directions, and cycle-matched 0.25° GFS winds.
-The [paired measurements](../notebooks/profiling/marola-full-spectrum.tsv)
-cover one simulated hour with the same binary, model inputs, and spectrum.
-Larger propagation and source-term batches cut solver wall time from 759.775 s
-to 257.586 s and raised peak solver VRAM from 6,786 MiB to 11,670 MiB.
-The raw wave fields matched byte for byte. [WW3-GPU issue #512](https://github.com/h0ffmann/ww3-gpu/issues/512)
-records the optimization follow-up.
+The [completed replay](../notebooks/profiling/marola-rtx4090.tsv) used one
+RTX 4090 on piabrota3, solver `d59effa`, WW3 fork `cd057c92`, 1440 × 721
+points at 0.25°, 562,519 sea points, 50 frequencies × 36 directions and a
+110 s propagation step. The GFS cycle was 2026-12-22 18 UTC. The model
+integrated from +6 to +168 h, including 24 hours of spin-up. Wind input was
+hourly through +120 h, then three-hourly. The 24 six-hourly frames from
++30 to +168 h passed the grid, valid-time and sea-point checks. A single
+replay establishes runtime for this cycle. It does not establish forecast
+accuracy or continuous service availability.
 
-| Quantity | Projected value |
-|---|---:|
-| Seven-day solver time, +6 h through +168 h | 11.59 h |
-| Solver GPU-hours per 31-day month, 4 starts per day | 1,437.33 h |
-| Monthly solver rental at US$0.89/h | US$1,279.23 |
-| Monthly solver rental at R$5.7691/USD | R$7,379.98 |
+| Stage | Calls | Inclusive seconds | Kernel seconds |
+|---|---:|---:|---:|
+| Spatial propagation (XYP3) | 324 | 2,689.094 | 2,591.710 |
+| Spectral propagation (KTP3) | 648 | 1,557.152 | 1,358.962 |
+| Source integration (SRCE) | 325 | 1,371.557 | 1,263.352 |
+| Output fields (OUTG) | 24 | 1.042 | 0.490 |
+| Entire solver process | 1 | **5,664.971** | — |
+| NetCDF conversion | 1 | 7.490 | — |
+| Map export | 1 | 14.257 | — |
 
-The model projects 162 simulated hours from the one-hour trial and rounds
-each of the 124 launches up to the next billing second. The full run was
-still in progress at publication of this estimate. The projection assumes
-constant solver speed and excludes preparation, export, transfer, storage,
-and idle rental. The rates are the same fixed inputs as the compact benchmark.
-At 11.59 h per forecast, one 4090 cannot meet a six-hour start cadence.
-Two GPUs meet the arithmetic minimum for solver time, with about 25 minutes
-left per 12-hour window on each GPU before accounting for overhead or variance.
+[Detailed timers](../notebooks/profiling/marola-stages.tsv) include transfers,
+launches and kernels. Child timers overlap their parents. Use process wall
+time for billing. Device utilization averaged 92.33% in one-second samples,
+GPU temperature peaked at 64 °C and the solver peaked at 16,820 MiB.
+A CPU reference shared the host for part of this run. The GPU workspaces
+used caps of 8,192 and 1,024 MiB. Row partitioning retains the original
+accumulation order. The five [one-hour trials](../CHANGELOG.md) have identical
+output hashes. The MetOcean-compatible seven-day run is a separate experiment.
+
+To replay a prepared global case, use a fresh directory containing
+`mod_def.ww3`, `ST4TABUHF2.bin`, `wind.ww3`, `ww3_shel.nml` and
+`ww3_ounf.nml`. Set `BIN` to the CUDA resident build's absolute bin directory.
+
+```bash
+export OMP_NUM_THREADS=8 WW_KOKKOS_ALL=0 WW_KOKKOS_PRESET=resident WW_KOKKOS_STRICT=1
+export WW_KOKKOS_VA_RESIDENT=1 WW_KOKKOS_VA_COUNT=1 WW_KOKKOS_VA_POISON=1
+export WW_KOKKOS_PROP3_COUNT=1 WW_KOKKOS_SRCE_COUNT=1 WW_KOKKOS_OUTG_COUNT=1
+export WW_KOKKOS_PROP3_BATCH_MIB=8192 WW_KOKKOS_SRCE_BATCH_MIB=1024
+export WW_KOKKOS_XYP3_TEAM=256 WW_KOKKOS_TIMERS=1 WW_KOKKOS_METOCEAN_714=1
+/usr/bin/time -o solver.seconds -f %e "$BIN/ww3_shel" > solver.log 2>&1
+/usr/bin/time -o convert.seconds -f %e "$BIN/ww3_ounf" > convert.log 2>&1
+sha256sum out_grd.ww3
+```
+
+Solver plus export took 5,686.718 s. That leaves 15,913.282 s before the
+next six-hour start. The GFS download, input generation, publishing and
+MLflow logging were outside the replay. At four launches per day for 31 days,
+124 × 5,665 billed seconds gives **195.13 GPU-hours**. At the fixed scenario
+rates of US$0.89/h and R$5.7691/USD, solver rental is **US$173.66 (R$1,001.88)**.
+This excludes setup, idle rental, export, transfer and storage. The previous
+11.59 h estimate extrapolated one hour at 4,096 / 1,024 MiB before the XYP3 change.
 
 ![Projected monthly rental for the global full-spectrum run](media/rtx4090-monthly.png)
 

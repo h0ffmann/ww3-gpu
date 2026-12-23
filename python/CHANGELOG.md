@@ -6,6 +6,14 @@ Kokkos Hybrid now distributes XYP3 averaging across disjoint destination
 rows on eligible large GPU grids. The Fortran arithmetic is unchanged.
 The Python guide includes memory sizing and device selection examples.
 
+The native global seven-day replay took **5,664.971 s** on one RTX 4090
+with the full spectrum and 16,820 MiB peak solver VRAM. Conversion and map
+export added 21.747 s. The 24 exported frames passed the map checks.
+
+For a separate 12-hour regional case, 32-thread MetOcean 7.14 OpenMP took
+19.280 s versus 8.189 s with resized Kokkos OpenMP (**2.35×**, three-run
+medians). All nine output files matched, including the default Kokkos control.
+
 ### RTX 4090 propagation batch sizes
 
 One simulated hour per setting on the same native global 0.25° grid with
