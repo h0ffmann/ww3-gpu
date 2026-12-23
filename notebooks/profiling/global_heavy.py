@@ -21,7 +21,7 @@ def plot() -> None:
         hashes = {row[field] for row in rows}
         if len(hashes) != 1 or len(hashes.pop()) != 64:
             raise ValueError(f"Unmatched {field}")
-    times = {name: [float(row["wall_s"]) for row in rows if row["runtime"] == name]
+    times = {name: [float(row["wall_s"]) - float(row["cooling_s"]) for row in rows if row["runtime"] == name]
              for name in (CPU, GPU)}
     for name, values in times.items():
         trials = [int(r["trial"]) for r in rows if r["runtime"] == name]
@@ -40,7 +40,7 @@ def plot() -> None:
         fig.text(x, y, text, fontsize=size, color=color, weight="bold" if bold else "normal")
     label(.045, .886, "Global 0.25°   /   one simulated hour", 21, "white", True)
     label(.045, .798, "562,519 sea points   ·   50 frequencies × 36 directions   ·   GFS winds   ·   native wave height")
-    for x, name in zip([.045, .415, .55, .685, .82], ["Solver", "Trial 1", "Trial 2", "Trial 3", "Median"]):
+    for x, name in zip([.045, .415, .55, .685, .82], ["Solver", "Trial 1", "Trial 2", "Trial 3", "Compute median"]):
         label(x, .683, name)
     for name, hw, y, color in [(CPU, "i9-14900   ·   32 threads", .565, BLUE),
                                 (GPU, "RTX 4090   ·   256 threads per team", .375, MINT)]:
@@ -52,11 +52,34 @@ def plot() -> None:
         label(.82, y, f"{median(values):.3f} s" if len(values) == 3 else "Pending", 13, color, True)
     if complete:
         ratio = median(times[CPU]) / median(times[GPU])
-        label(.045, .185, f"{ratio:.2f}×   ·   MetOcean median / Hybrid median. All six native grids matched.", 13, MINT, True)
+        label(.045, .185, f"{ratio:.2f}×   ·   MetOcean compute median / Hybrid compute median. All six native grids matched.", 13, MINT, True)
     else:
         label(.045, .185, "Hybrid outputs match the MetOcean reference. Waiting for the 32-thread timing series.", 12, "white")
-    label(.045, .075, "XYP3 row partition   ·   propagation / source caps 8,192 / 1,024 MiB   ·   solver wall time   ·   regtest pending", 10)
+    label(.045, .075, "XYP3 row partition   ·   propagation / source caps 8,192 / 1,024 MiB   ·   compute time excludes cooling   ·   regtest pending", 10)
     fig.savefig(OUTPUT / "global-heavy.png", dpi=160)
+    plt.close(fig)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.7), layout="constrained")
+    for ax, title, subtract in zip(axes, ["Total wall time", "Compute time · cooling excluded"], [False, True]):
+        for y, name in enumerate([CPU, GPU]):
+            group = [r for r in rows if r["runtime"] == name]
+            values = [float(r["wall_s"]) - (float(r["cooling_s"]) if subtract else 0) for r in group]
+            if len(values) == 3:
+                value = median(values)
+                ax.barh(y, value, color=BLUE if name == CPU else MINT)
+                ax.scatter(values, [y]*3, marker="|", color="black", zorder=3)
+                ax.annotate(f" {value:.3f} s", (value, y), va="center")
+            else:
+                ax.text(.05, y, f"{len(values)}/3 valid samples", transform=ax.get_yaxis_transform())
+        ax.set_yticks([0, 1], [CPU + " · 32 threads", GPU + " · RTX 4090"])
+        ax.set_ylim(-.6, 1.6)
+        ax.invert_yaxis()
+        ax.set_title(title)
+        ax.set_xlabel("Seconds · median of three trials")
+        ax.margins(x=.3)
+    fig.suptitle("Native global 0.25° · 50 × 36 spectrum · one simulated hour")
+    fig.supxlabel("Hybrid output: byte-identical to MetOcean reference. CPU timing samples pending." if not complete else
+                  "All six native outputs are byte-identical. Speedup uses compute medians only.", fontsize=10)
+    fig.savefig(OUTPUT / "global-heavy-times.png", dpi=160)
     plt.close(fig)
 
 
