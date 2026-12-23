@@ -1,13 +1,15 @@
 # INSNL3_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Initialisation of `NL3`, the Generalized Multiple DIA: for each relative depth and each quadruplet
 realization it builds the spectral offsets and weights `QST1` to `QST6` that `W3SNL3` reads. A host
 function, run once per grid on each mod_def read (`w3iogrmd.F90:1809`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -66,8 +68,10 @@ to the CMake object, read by the translator, 2026-10-16. C++: g++ 15.2 `-O3 -mar
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

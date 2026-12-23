@@ -1,7 +1,7 @@
 # CMPLX_ROOT_MULLER_CHENG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Muller's method for the complex root of `F_ZHAO_CHENG` (IC3 "Cheng"), the complex wavenumber of
 a wave in a viscoelastic ice layer. `W3IC3WNCG_CHENG` calls it with `JUDGE = 1`
@@ -10,7 +10,9 @@ a wave in a viscoelastic ice layer. `W3IC3WNCG_CHENG` calls it with `JUDGE = 1`
 the post-iterate constraints `IMAG(P3) >= 0`, `REAL(P3) >= 0` and `NU == 0 => Im(P3) = 0`
 (`:2682-2690`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -63,9 +65,11 @@ before it.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Its checkpoint (ADR-0011) needs a shim and `W3SIC3`'s caller hunk;
+## WW3 regtests
+
+The port did not run. Its checkpoint (ADR-0011) needs a shim and `W3SIC3`'s caller hunk;
 the regtests that compile it are the `IC3` cases of `ww3_tic1.1`.

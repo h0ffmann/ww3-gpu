@@ -1,7 +1,7 @@
 # JACOBI_INIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Allocates the arrays of the PDLIB implicit solver when it runs as Jacobi: the sparse matrix
 `ASPAR_JAC`, the right-hand side `B_JAC`, the refraction velocities `CAD_THE`, the frequency-shift
@@ -9,7 +9,9 @@ velocities `CAS_SIG` or `CWNB_SIG_M2`, and the solution `U_JAC` when the solver 
 Gauss-Seidel. `BLOCK_SOLVER_INIT` calls it once when `FSTOTALIMP` and `B_JGS_USE_JACOBI` are set
 (`model/src/w3profsmd_pdlib.F90:6873-6878`). No floating-point arithmetic and no fill.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -107,8 +109,10 @@ then `w3profsmd_pdlib.F90` recompiled with the same flags plus `-fdump-tree-opti
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing of the port was run.
+## WW3 regtests
+
+The port did not run.

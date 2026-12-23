@@ -6,7 +6,9 @@ The WAM cycle 3 whitecapping dissipation of the `ST1` source-term package,
 `D = SDSC1 * FMEAN * WNMEAN**3 * EMEAN**2 * K` and `S = D * A`, which `W3SRCE` calls per sea
 point (`w3srcemd.F90:1293`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -42,9 +44,11 @@ a C++ unit under the `openmp-release` flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 (v) The [single-part CUDA replay](../../docs/log/2026-12-05-cuda-w3sin1-parity.md) of
 `ww3_ts3:ST1_PR1_OMP` recorded SDS1 execution and zero differing files

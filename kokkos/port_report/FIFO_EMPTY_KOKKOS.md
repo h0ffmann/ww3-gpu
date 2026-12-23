@@ -1,7 +1,7 @@
 # FIFO_EMPTY_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 `FIFO_EMPTY` tests whether the ring queue of `PT_FLD`'s incremental flooding is empty. It is an
 internal procedure of `PT_FLD` (`CONTAINS`, `w3partmd.F90:1095`), so its only callers are
@@ -10,7 +10,9 @@ calls `PT_FLD` once per spectrum, `W3CPRT` calls `W3PART` once per sea point (`w
 `w3partmd.F90` is in WW3's core source list (`model/src/cmake/src_list.cmake:39`), so every switch
 compiles it; it runs only when partitioned output is requested.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -51,8 +53,10 @@ g++ 16.2.0, warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

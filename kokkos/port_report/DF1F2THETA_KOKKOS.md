@@ -1,7 +1,7 @@
 # DF1F2THETA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Second-order coupling coefficient of the surface elevation between two wave components of radian
 frequencies `s1`, `s2` and wavenumbers `WN1`, `WN2` at relative angle `theta` in depth `DEPTH`
@@ -10,7 +10,9 @@ frequencies `s1`, `s2` and wavenumbers `WN1`, `WN2` at relative angle `theta` in
 infragravity coupling table `DD`; `W3ADDIG` is called by `W3SREF` (`w3ref1md.F90:384`), `ww3_ounp`
 (`ww3_ounp.F90:1785`, `:1959`) and `ww3_outp` (`ww3_outp.F90:1800`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +46,10 @@ flags (g++ 16.2, `-ffp-contract=off`, no warning), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

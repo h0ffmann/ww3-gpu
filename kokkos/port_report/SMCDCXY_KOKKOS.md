@@ -1,7 +1,7 @@
 # SMCDCXY_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Current-velocity gradients on a Spherical Multiple-Cell (SMC) grid: `SMCGradn` gives the cell
 gradients of `CX` and `CY`, each is limited to magnitude 0.01, rotated to map east in the Arctic
@@ -9,7 +9,9 @@ part (`ARCTC`, cells `n > NGLO`), and copied to every point of the full `NY` x `
 covers (`DCXDX`, `DCXDY`, `DCYDX`, `DCYDY`). `W3WAVE` calls it once per time step on an SMC grid
 (`w3wavemd.F90:1202`, under `W3_SMC`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -51,9 +53,11 @@ openmp-release flags (g++ 16.2.0, warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. `W3WAVE` calls `SMCDCXY` only when currents are on (`IF ( FLCUR )`
+## WW3 regtests
+
+The port did not run. `W3WAVE` calls `SMCDCXY` only when currents are on (`IF ( FLCUR )`
 before `w3wavemd.F90:1202`); whether an SMC regtest drives currents was not checked ⚠.

@@ -4,60 +4,34 @@
 The full rulebook is `AGENTS.md` at the repository root; where this list and it differ,
 `AGENTS.md` wins.
 
-- **Write for scientists, carry evidence**: the first readers are PhD researchers, postdocs and
-  independent researchers in wave modelling, numerical methods and HPC; every claim carries `(v)`
-  with what was checked or `⚠` when it was not, and every number comes with the command that
-  reproduces it (AGENTS.md, "Audience and evidence").
-- **WW3 is read-only**: never vendor WW3 source or edit the Fortran physics; the `WW3/` and
-  `WW3-metocean-7.14/` submodules, the fork's NOAA base in `WW3-noaa/` and `$WW3` are references, and the only Fortran this repo adds is a shim behind a switch
-  (AGENTS.md, "WW3 source").
-- **No citation of a third party's issues**: an issue, pull request or discussion of a repository
-  this project does not own (NOAA-EMC/WW3, NOAA-EMC/WW4, Kokkos, any other) is never cited,
-  linked or named by its number in a file, commit, issue or pull request of this repository; a
-  fact learned there is cited by what it describes, the code at a commit, a release or a published
-  source (AGENTS.md, "Third-party issues").
-- **Translate, don't improve**: a ported routine reproduces the Fortran's arithmetic; a change of
-  reduction order, limiter or integration order is a separate PR with its own L2 evidence, asked
-  about first, and a tolerance is never widened to pass (AGENTS.md, "Porting").
-- **Bit for bit with the Fortran**: every ported routine gives the same bits as the Fortran
-  routine it replaces, inside the same WW3 executable; `test.comp` finds no file different on any
-  regtest entry that exercises it, and a tolerance is a diagnostic, never the verdict
-  (AGENTS.md, "Bit for bit").
-- **No full-spectrum copy to keep the copies in sync**: once `VA` is resident, no code path
-  copies the whole spectrum between host and device per step, per grid or per `W3WAVE` call to
-  keep the two copies consistent; a host write is followed by a sync of what it wrote, where it
-  writes it (AGENTS.md, "Resident spectrum").
-- **Speed is the goal, parity is its condition**: the repository exists to make WW3 run faster
-  with Kokkos and CUDA without changing the Fortran's arithmetic; a speed figure carries the
-  machine, the command and the median of three runs, and says "regtest pending ⚠" until WW3's
-  regtests passed on its commit; the tables built from `bench/results/` still need that pass
-  (ADR-0016).
-- **The port has no tests of its own**: Kokkos code is validated only by WW3's regtests, run inside
-  WW3 from the h0ffmann/WW3 fork and compared with the same WW3 without it; no L1, GoogleTest or
-  fixture of a ported routine is written here
-  (ADR-0010).
-- **Regtests postponed to a validation phase**: WW3's regtests run when the owner calls the
-  validation phase, which checks that the translation from Fortran to C++ was accurate; until
-  then bit parity is argued statically (the `-O3` GIMPLE or disassembly of both compilers,
-  `libm_bits` for device math), a row's `regtested` stays "no: postponed (ADR-0016)", and every
-  flag defaults to the Fortran
-  (ADR-0016, superseding
-  ADR-0011).
-- **Engineering work is sized to the change**: when the owner asks for engineering work, plan,
-  work and review in proportion to it, and the hard rules here win over any step
-  (AGENTS.md, "Engineering work").
-- **Diagrams are Archify, dark**: no diagram is Mermaid; every diagram is an Archify drawing in
-  DESIGN.md's dark look with its reading card (AGENTS.md, "Figures").
-- **A paper's figure is drawn for its page and for the eye**: at the width a paper prints it, a
-  figure is between 5:4 and 2:1, its box text is at least 7 pt and no text is under 6 pt, and its
-  layout is balanced; `docs/archify/paper.tsv` lists those figures and `just archify fit`
-  measures them (AGENTS.md, "Figures").
-- **The proposal goes through the reviewer**: any change under `pubs/proposal/` passes
-  `revisor-proposta` and `just proposal-lint` before the PR, and the review is recorded
-  (AGENTS.md, "The proposal").
-- **Commits carry `Tested:`**, in the final block of the message, and never a `Cost:` trailer; an
-  agent's branch uses a descriptive slug with the hash only at the end; the PR is opened with `just pr`
-  (AGENTS.md, "Commits and pull requests").
+- Write for scientists. Mark each claim `(v)` with the check or `⚠` if you did not check it.
+  Give the command, unit and hardware for each measurement.
+- Keep WW3, its forks and all reference trees read-only. Never copy WW3 source here.
+  Only the switch-controlled shim may add Fortran to the port. Never edit the physics.
+- Never cite third-party issues, pull requests or discussions. Cite code at a commit, a release or a publication.
+- Translate the arithmetic exactly. Ask before you change a reduction, limiter or integration order.
+  Each such change needs a separate PR and L2 evidence. Never widen a tolerance.
+- Require the same bits from Fortran and Kokkos in the same executable.
+  Check every applicable WW3 regtest with `test.comp`. Tolerances only diagnose differences.
+  A human must review changes to comparison tools, gates or their use before merge.
+- When `VA` resides on the device, sync only what the host writes, at the write.
+  Never copy the full spectrum to maintain consistency per step, grid or `W3WAVE` call.
+- Use only WW3 regtests for the port. Never add L1 tests, GoogleTest cases or fixtures for ported routines (ADR-0010).
+- Wait for the owner to start validation (ADR-0016 supersedes ADR-0011).
+  Until then, compare both compilers' `-O3` GIMPLE or disassembly. Use `libm_bits` for device math.
+  Keep Fortran as the default. Record `no: postponed (ADR-0016)` for new regtest entries.
+- Choose work by measured wall time. Report the median of three runs with the machine and command.
+  Mark speed claims "regtest pending ⚠" until WW3 regtests pass on that commit.
+  Existing tables from `bench/results/` still need this check. Require parity before you add a timing to a table.
+- Match the plan and review to the change. Run all applicable checks.
+- Use dark Archify diagrams with a reading card. Never add Mermaid.
+  At print width, balance the layout in a 5:4 to 2:1 frame.
+  Use at least 7 pt for box text and at least 6 pt for all other text.
+  Register paper figures in `docs/archify/paper.tsv`. Run `just archify fit`.
+- For every change under `pubs/proposal/`, run `just proposal-lint` and `revisor-proposta`.
+  Record the review before the PR.
+- Use `goal/<slug>-<hash>` branches and `just pr`. Include `Tested:` in the final trailer block.
+  Never record cost or add a `Cost:` trailer.
 
 - **Resident CUDA runs can start noninteractively.** This applies to
   `--ww3-gpu --gpu --kokkos resident` and the resident CUDA matrix profiles

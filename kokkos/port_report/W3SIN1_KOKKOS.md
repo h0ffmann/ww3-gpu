@@ -9,7 +9,9 @@ The WAM cycle 3 wind input of the `ST1` source-term package (Snyder et al. 1981,
 which `W3SRCE` calls per sea point (`w3srcemd.F90:1227`); the point post-processors `ww3_outp`
 (`:2228`), `ww3_ounp` (`:2391`) and `gx_outp` (`:1157`) call it too.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -52,9 +54,11 @@ a C++ unit under the `openmp-release` flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 (v) The single-part wind-input replay passed strict comparison on OpenMP and CUDA.
 All ten entries of the non-MPI ST1 OpenMP selection then passed on CUDA

@@ -1,7 +1,7 @@
 # PTNGHB_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The nearest-neighbour table of the spectral grid used by the watershed partitioning. `W3PART`
 calls it before the flooding (`w3partmd.F90:359`); `PT_FLD` reads it (`:946-947`, `:986-987`).
@@ -9,7 +9,9 @@ Each spectral point `N = I + (J-1)*NK` (`I` frequency, `J` direction) gets up to
 frequency neighbours stop at `I = 1` and `I = NK`, direction neighbours wrap from `J = 1` to
 `J = NTH`. Integer only.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -61,8 +63,10 @@ and dumps in the session scratchpad `xlate-ptnghb/` (`cfg.sh`, `dump.sh`, `tu.sh
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

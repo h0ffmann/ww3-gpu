@@ -1,7 +1,7 @@
 # FUNC0_ZHAO_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the IC3 sea-ice source term, "V1" path: the residual of the open-water dispersion
 relation at a complex wavenumber k and depth d,
@@ -13,7 +13,9 @@ whose root `CMPLX_ROOT_MULLER_V1` finds; `JUDGE = 0` is passed only by `WN_CMPLX
 called by `W3SIC3` (`:549`) and `W3WAVE` (`w3wavemd.F90:1063`) when `IC3CHENG` is false. The
 routine's own remark (`:1424-1425`) says the Cheng update does not use it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -71,8 +73,10 @@ and `-ffp-contract=off`, 2026-10-16. The C++ unit compiles warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

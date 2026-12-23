@@ -1,14 +1,16 @@
 # COUPLE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The four-wave coupling coefficient of Webb (1978) for wavenumbers k1, k2, k3, k4, in double
 precision. `INSNLGQM` calls it four times per quadrature node (`w3snl1md.F90:1972-1973`,
 `:2057-2058`) to fill `TB_TPM` and `TB_TMP`, the tables of the Gaussian Quadrature Method (GQM)
 form of `NL1`, which `W3IOGR` selects on reading a `mod_def` when `IQTPE <= 0`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -66,8 +68,10 @@ free), 2026-10-16. In the Fortran object `COUPLE` is not inlined: `INSNLGQM` cal
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

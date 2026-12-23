@@ -1,190 +1,162 @@
 # Contributing
 
-`AGENTS.md` is the operative summary of this guide for coding agents (and a short one for people):
-the invariants, where a change belongs, and the gates. This file is the longer form.
+Start with [AGENTS.md](AGENTS.md). Use the [task reference](AGENT_REFERENCE.md) to find the checks for your files.
 
 ## Who this repository is for
 
-The first readers of this repository are scientists: PhD researchers, postdocs and independent
-researchers working on ocean wave modelling, numerical methods or HPC. Every document, skill, agent
-and piece of metadata here is written for them, unless a section below names a different reader.
-A second reader comes without lowering the bar: a researcher or engineer from another field who
-wants to run coding agents on scientific code without losing the answer. A text is wrong if a wave
-modeller reading over the shoulder finds a mistake in it.
+Write for scientists who study ocean waves, numerical methods and HPC.
+Researchers from other fields also use this project to check whether agents preserve scientific results.
+Keep enough detail for a wave modeller to verify each claim.
 
-- Write for a specialist. Do not gloss the action balance equation or what a source term is; give
-  the equation, the routine and `file:line`, the source, and the measured number with its unit,
-  hardware and the command that reproduces it.
-- Claims carry evidence: `(v)` with what was checked, `⚠` when it was not. A researcher will try to
-  reproduce the number, so the command must be in the repo.
-- Citation and discovery target academic search: a DOI on every release, the author's ORCID,
-  keywords a wave modeller or HPC researcher would type, and references by DOI where one exists.
-- Two readers are explicit exceptions. The proposal (`pubs/proposal/`) is read by a DEL committee
-  with no oceanography background, and `/eli5` serves newcomers from other fields. Both still have
-  to be correct enough that a specialist reading over the shoulder finds nothing wrong.
+- Give the action balance equation and source terms without introductory explanations.
+  Cite the routine, `file:line` and source. Include the value, unit, hardware and command for each measurement.
+- Mark a claim `(v)` and state what you checked. Use `⚠` for an unchecked claim.
+  Keep the command in the repository so others can reproduce the result.
+- Give each release a DOI. Include the author's ORCID and search terms that wave modellers and HPC researchers use.
+  Cite references by DOI when possible.
+- Explain wave terms for the DEL proposal committee and newcomers who use `/eli5`.
+  Keep the technical detail accurate for specialists.
 
 ## What helps most
 
-Corrections are very welcome, especially the following, in order of usefulness:
+Use this priority order when you submit a correction.
 
-1. **Anything marked `⚠`.** Those are places I could not verify a claim. If you
-   have run it and know the answer, that's the highest-value fix in the repo.
-2. **Namelists that don't actually work.** The `.nml` files here were written
-   against the annotated upstream templates but not executed. If `ww3_grid`
-   rejects one, please say which block and paste its stdout.
-3. **Stale links in `docs/AWESOME-WW3_202609.md`.** Entries marked `(v)` were fetched on
-   2026-09-11; unmarked ones are from memory and may be wrong.
-4. **The wind direction convention in `examples/01`.** Deliberately left as an
-   exercise, but a confirmed answer with the WW3 version you used is welcome.
-5. **WW4 status.** `docs/ww4-status.json` holds a repository snapshot from
-   2026-10-07 (issue #49), and the proposal a timeline from NCEP Office Note 525. That will go stale faster than
-   anything else here. Updates very welcome, with the date you checked; `just ww4-status`
-   shows what changed since the last snapshot.
+1. **Claims with `⚠`.** Give the command and result that resolve the uncertainty.
+2. **Namelists.** The `.nml` files follow the annotated upstream templates. They still need a test run.
+   If `ww3_grid` rejects one, identify the block and include its stdout.
+3. **Links.** In `docs/AWESOME-WW3_202609.md`, `(v)` means the link worked on 2026-09-11.
+   Entries from memory have no mark and can contain errors.
+4. **Wind direction.** Check the convention in `examples/01`. Give the WW3 version with your answer to the exercise.
+5. **WW4 status.** Compare the snapshot in `docs/ww4-status.json` (2026-10-07, issue #49) with the latest changes.
+   Run `just ww4-status`. The proposal uses the timeline from NCEP Office Note 525.
+   Give the date of your check.
 
-The issue forms (*New issue* on GitHub) ask for what each kind of report needs: a **Measurement**
-asks for the command, commit, machine and parity status; a **Spike** for one question, a time box and
-its output; a **WFIP idea** for the proposal deliverable it moves.
+On GitHub, select *New issue*. Choose the form that fits your contribution.
 
-Labels are listed in [`.github/labels.yml`](.github/labels.yml) and explained in
-[`ISSUE_LABELS.md`](ISSUE_LABELS.md): give an issue at least one `area/*` (`area/regtest`,
-`area/kokkos`, `area/gpu`, ...). A new or renamed label is a pull request to the manifest, never an
-edit on GitHub's settings page; `just labels-sync` applies it.
+| Form | Include |
+|---|---|
+| Measurement | Command, commit, machine and parity status |
+| Spike | One question, a time limit and the result |
+| WFIP idea | The proposal deliverable that the idea supports |
+
+Give each issue at least one `area/*` label, such as `area/regtest`, `area/kokkos` or `area/gpu`.
+See [the manifest](.github/labels.yml) and [label definitions](ISSUE_LABELS.md).
+Submit a pull request to add or rename a label. Use `just labels-sync` to apply the manifest.
+Do not edit the GitHub settings page.
 
 ## The proposal (`pubs/proposal/`)
 
-Every change to `pubs/proposal/` goes through the `revisor-proposta` subagent before the pull
-request: it reviews against the Escola Politécnica norm (Resolução 05 de 28/11/2012) and the DEL
-proposal structure, ABNT citation practice (NBR 10520 and NBR 6023), impersonal scientific register
-in pt-BR, and the wave-modelling and HPC vocabulary. It reports, it does not rewrite.
+The DEL committee has no background in oceanography. Explain each wave term at first use.
+Use `humanizar` for Portuguese and `humanizer` for English.
 
-- `.claude/agents/revisor-proposta.md` is the reviewer; `just proposal-review` runs it, and
-  `.claude/hooks/proposal-review.sh` reminds any agent that edits a file under `pubs/proposal/`
-  to run it before finishing (`--self-test` checks the hook without Claude Code).
-- `pubs/proposal/pt/` is the reference text and `en/` its mirror: a change in one is made by hand
-  in the other, and `pubs/proposal/.translation-cache.json` is re-stamped so `just translate`
-  does not overwrite the reviewed Portuguese.
-- Placeholders such as `(REFERÊNCIA)` or `(CITAR ...)` are defects, not notes: fill them with a
-  fetched source before the PR.
-- `just proposal-lint` (CI runs it too) checks what a model reviewer misses: pt and en cite the same
-  sources and carry the same numbers, no placeholder or decimal point in the Portuguese, and each
-  acronym is expanded at first use. The reviewer gets its output, and `--record` refuses a review
-  that quotes text the proposal no longer contains.
-- The proposal is read by a DEL committee with no oceanography background: gloss a wave term in a
-  few words the first time it appears; `humanizar` (pt-BR) and `humanizer` (en) catch AI tells.
+1. Edit the reference in `pubs/proposal/pt/` and the mirror in `en/` by hand.
+   Update `pubs/proposal/.translation-cache.json` so `just translate` preserves the reviewed Portuguese.
+2. Replace each placeholder, such as `(REFERÊNCIA)` or `(CITAR ...)`, with a source you checked.
+3. Run `just proposal-lint`. CI runs the same check.
+   Both texts must cite the same sources and give the same numbers.
+   Remove placeholders. Use decimal commas in Portuguese. Expand each acronym at first use.
+4. Give the lint results to `revisor-proposta`. Run `just proposal-review` before each proposal PR.
+   The reviewer in `.claude/agents/revisor-proposta.md` reports problems. You correct them.
+5. [Record the final review](AGENT_REFERENCE.md#the-proposal-hard-rule).
+   The `--record` option rejects quotations that no longer match the proposal.
+
+The reviewer checks Escola Politécnica Resolução 05 de 28/11/2012, the DEL structure and ABNT NBR 10520 and NBR 6023.
+The review also covers impersonal scientific Portuguese and terminology for wave modelling and HPC.
+
+The hook `.claude/hooks/proposal-review.sh` reminds agents to run the review.
+Use `--self-test` to check the hook without Claude Code.
 
 ## Port order is wall time
 
-Routines are ported in descending order of the **measured wall-clock time** they take in the
-operational case, most expensive first. Nothing else sets the order: not how easy a routine
-is to validate, not whether it already has a fixture, not how well it maps to a GPU. The decision
-and the alternatives weighed are
-[ADR-0002](docs/ADRs.md#adr-0002).
+Start with the routine that takes the most **measured wall time** in the operational case.
+Ease of validation, existing fixtures and GPU suitability do not set the order.
+See [ADR-0002](docs/ADRs.md#adr-0002) for the alternatives.
 
-- The measurement is the phase-0 profile (`docs/AGENTS_KOKKOS_202609.md` §2.4, task P0.1 in
-  issue #42): inclusive and exclusive wall time per routine on 1, 4 and 16 ranks, committed to
-  `kokkos/PORT_STATUS.md` with the command that produced it.
-- Until that profile is committed, the order follows the best evidence there is, marked `⚠`:
-  the gprof self times inside the source terms of `regtests/ww3_ts1` in
-  `docs/data/ww3_ts1_gprof_202610.md` (`W3SDS4` first, then `W3SNL1` and `W3SIN4`; transcribed
-  from #45 until its task T1 reproduces them), and the published shares in `AGENTS_KOKKOS` §2.1
-  for everything outside the source terms. The profile replaces both, and the queue is re-sorted
-  the day it lands.
-- A routine that cannot start yet because of a dependency (`W3SRCE` needs its source terms
-  first) keeps its place, and the next routine down starts in the meantime.
-- Experiment arms (Triton, #45) follow the same rule: they target the routine at the
-  top of the wall-time ranking, not the one that is cheapest to try.
+1. Use the phase-0 profile (`docs/AGENTS_KOKKOS_202609.md` §2.4, task P0.1 in issue #42).
+   Record inclusive and exclusive wall time per routine on 1, 4 and 16 ranks.
+   Include the command with the results in `kokkos/PORT_STATUS.md`.
+2. Until the profile enters the repository, mark the provisional order `⚠`.
+   For source terms, use the gprof self times for `regtests/ww3_ts1` in `docs/data/ww3_ts1_gprof_202610.md`.
+   The order from #45 is `W3SDS4`, `W3SNL1`, then `W3SIN4`. Task T1 must reproduce those times.
+   For other routines, use the published shares in `AGENTS_KOKKOS` §2.1.
+3. Update the order as soon as the new profile replaces both estimates.
+4. If a dependency blocks a routine, keep its rank and start the next available routine.
+   For example, `W3SRCE` needs its source terms first.
+5. Use the same order for experiments, including Triton (#45).
 
 ## Figures
 
-Diagrams are Archify drawings in the dark look of [`DESIGN.md`](DESIGN.md), "Pictures", never
-Mermaid (the owner, 11 November 2026). A drawing's source is `docs/archify/<slug>.json` with a row
-in `docs/archify/dark.tsv` and in `docs/archify/figures.tsv`, which names its group, its question,
-the page it illustrates and the WAVEWATCH III it is drawn from (printed under the picture);
-`just archify png` draws `docs/archify/<slug>.png`, which the page
-shows, linked to the drawing's zoomable page at `/figures/<slug>/` on the website, and a *How to
-read this figure* card (takeaway, how to read, what is not shown, evidence) follows it for readers
-new to the topic. [`docs/archify/README.md`](docs/archify/README.md) has the commands.
+Use dark Archify drawings for all diagrams (owner decision, 11 November 2026).
+Follow [DESIGN.md](DESIGN.md) and [the figure procedure](AGENT_REFERENCE.md#figures-hard-rule).
+See [the drawing index](docs/archify/README.md) for commands.
 
-A figure attached to a paper is drawn for its page and for the eye (the owner, 11 November 2026):
-it has a row in `docs/archify/paper.tsv` with the width it is printed at, and at that width its
-frame is between 5:4 and 2:1, the text of a box is at least 7 pt and no text is under 6 pt.
-`just archify fit` measures it and `just archify png` refuses to draw one that does not fit;
-whether the layout is balanced is for a person to judge on the built page. DESIGN.md, "Pictures
-in a paper", has the rule and its sources.
-The Mermaid fences not yet redrawn (the proposal's, the course's, some docs) are still rendered by
-`just figures` into `pubs/figures/mermaid/` and checked in CI by `python3 scripts/figures.py
-check` until they are gone ⚠; no new fence is added.
-A mistake in a figure is as welcome as one in the text.
+1. Save the source in `docs/archify/<slug>.json`. Register it in `docs/archify/dark.tsv` and `docs/archify/figures.tsv`.
+   Include the group, question, page and WW3 version. Show the version below the picture.
+2. Run `just archify png`. Embed `docs/archify/<slug>.png` and link it to `/figures/<slug>/`.
+3. Add a *How to read this figure* card. Give the main result, instructions, limits and evidence.
+4. For papers, record the print width in `docs/archify/paper.tsv`. Run `just archify fit`.
+   Use a 5:4 to 2:1 frame. Use at least 7 pt in boxes and 6 pt elsewhere.
+   The renderer rejects figures outside these limits. Inspect the final page for balance.
+
+Some legacy Mermaid figures still need replacement ⚠. Never add a new fence.
+Use `just figures` to refresh `pubs/figures/mermaid/`. CI runs `python3 scripts/figures.py check`.
 
 ## Ground rules
 
-- Keep the `⚠` / `(v)` convention. Marking uncertainty honestly is the point.
-- Don't vendor WW3 source. Scripts fetch it.
-- Don't cite a third party's issues or pull requests: no `NOAA-EMC/WW4#72`, no link to a
-  NOAA-EMC/WW3 issue, no "WW4 PR #67", in a file, a commit, or an issue or pull request of this
-  repository: GitHub turns each one into a backlink on the upstream item. Describe what it contains
-  at a fixed point instead: the code at a commit, the merge date, a release, a DOI
-  (`AGENTS.md`, "Third-party issues and pull requests").
-- The third-party skills under `.agents/skills/` (`humanizer`, `humanizar`, `ponytail*`, `sharingan`) are pinned
-  in `.agents/skills/skills.lock`, and the audience paragraph each one carries (for `sharingan`,
-  also the paths that point at this repository's homes instead of marola's) is the
-  `.agents/skills/<name>.patch` the lock names, re-applied on every update. Edit the patch, not the
-  copy. `sharingan` is the skill that does this for a new pattern: given a URL it fetches the unit
-  pinned, reads the licence, maps each upstream concept to a home here and writes the lock entry
-  and the patch. `skills-vendor check` (marola-devkit's `scripts/skills_vendor.py`, run as
-  `python3 skills_vendor.py check --lock .agents/skills/skills.lock`) verifies the copies;
-  `.github/workflows/skills.yml` opens a weekly update PR, and `skills-vendor update <name>` does
-  the same by hand.
-- A number a table quotes lives as a JSON record in `bench/results/` (machine, toolchain, commit,
-  parity status, each run's command); the table is generated from it with `just results table`, and
-  `just results check` (CI) refuses a timing without a passed parity check: `regtest: passed`
-  (ADR-0010), or the `l1: passed` of a record made before 2026-10-14.
-- The Kokkos port has no tests of its own (ADR-0010): no L1 test, GoogleTest or fixture of a ported
-  routine. Its tests are WW3's regtests, `just smoke-ww3-gpu`, `just full-ww3-gpu` and `just ww3-gpu-matrix`,
-  on the CPU. They are postponed to a validation phase the owner calls, which checks that the
-  translation from Fortran to C++ was accurate; until then bit parity is argued from the `-O3`
-  GIMPLE or disassembly of the Fortran and the C++, and a speed figure says "regtest pending ⚠"
-  (ADR-0016, superseding ADR-0011's checkpoints). `just ww3-gpu-matrix` is a CMake/CTest driver in `regtests/` (WFIP-0003), the one set of
-  recipes that does not wrap a script in `scripts/`: one CTest test per `matrix.base` entry, each
-  WW3's own regtest run with the Fortran routine and with the Kokkos routine; CTest is the runner,
-  not a test of the port's own. A change to `regtests/` runs `just ww3-gpu-matrix-selftest` and
-  `just ww3-gpu-matrix-list`. Anything tried that did not become a number in a table, failures included, goes in a dated entry in `docs/log/`.
-- The resident spectrum is never kept consistent by copying all of it (`AGENTS.md`, "Resident
-  spectrum"). When the host writes `VA` between two device kernels (`ww3_multi`'s boundary and
-  nesting updates, for one), sync what was written, where it is written; read the device copy to
-  the host only before an output or a restart that needs it. A whole-spectrum copy per step, per
-  grid or per `W3WAVE` call is refused, even when it is the simpler fix: on a GPU it is a bus
-  transfer every step. A change to the sync reports `WW_KOKKOS_VA_COUNT=1` on `full` before and
-  after. `scripts/ww3-gpu.sh` and `just ww3-gpu-matrix` set `WW_KOKKOS_VA_POISON=1` in every Kokkos
-  run, so a host reader that misses its sync reads NaN and fails the byte comparison;
-  `WW_KOKKOS_VA_POISON=0` in the caller's environment turns it off, and the Fortran runs never have it.
-- `codemeta.json` is generated from `CITATION.cff` and `.zenodo.json` (`just codemeta`); never
-  edit it by hand.
-- Run `just kokkos-test serial-debug` after touching `kokkos/`, and `bash -n` plus
-  shellcheck on any shell script you touch. CI does all of these (the `kokkos` and
-  `lint` jobs in `.github/workflows/ci.yml`).
-- Prose style: plain, direct, no filler. If a sentence doesn't teach something,
-  cut it. No em dash where a comma, a colon, parentheses or a full stop does; a lone `—` as the
-  "no value" mark of a table cell, and the en dash of a range (`1–5`), are fine.
-- `just vale` is the prose gate CI runs on the English Markdown (`.vale.ini`: the em dash and the
-  `vale-ai-tells` rules that are never right here, such as closing pleasantries and sycophancy);
-  it must pass. `just vale --report` lists every other `vale-ai-tells` rule as a suggestion for a
-  person to weigh, never to apply blindly: a flagged "dynamic" is often a scheduling policy.
-  `just vale --ste [FILE...]` reports the ASD-STE100 checks of `.vale/styles/STE/` (sentence and
-  paragraph length, passive voice, -ing forms, non-simple tenses, phrasal verbs, the replacements
-  of the `ste` skill's `words.md`) as warnings and suggestions; it never fails, and it is meant for
-  the procedures and reports the `ste` skill covers, not for every page.
-  `just vale --ptc [FILE...]` does the same for the Portuguese Markdown, `pubs/` included, with the
-  mechanical rules of Português Técnico Controlado (`.vale/styles/PTC/`, from Kayque Rotondo's MIT
-  skill): sentences over 30 words, `-se` apassivador, `o mesmo`, gerúndio conector, `deveria`,
-  verbo-suporte, the unambiguous rows of its léxico, number and date formats, the Acordo de 1990 and
-  the AI filler of PTC-9. It never fails and never replaces `revisor-proposta`.
-  Out of scope: the submodules, `.claude/`, `pubs/` (its own reviewer) and Portuguese files.
-- Code comments are of three kinds, and only these: a *why* (a rejected alternative, an external
-  constraint), a *trap* (what breaks if the line changes), or a *pointer* (an issue, a plan, a
-  `file:line`). A comment that restates the code or narrates the history of a fix is deleted in
-  review. Verbatim upstream text (the WW3 section comments `snl1_dia.cpp` keeps) keeps its comments
-  as provenance.
+- Use `⚠` and `(v)` consistently.
+- Use the scripts to fetch WW3. Never copy WW3 source into this repository.
+- Never cite third-party issues or pull requests in files, commits, issues or PRs.
+  GitHub can add a backlink to the upstream item. Cite a commit, merge date, release or DOI instead.
+  See `AGENTS.md`, "Third-party issues and pull requests".
+- Edit the patches for `humanizer`, `humanizar`, `ponytail*` and `sharingan` under `.agents/skills/`.
+  The file `.agents/skills/skills.lock` pins each skill and names its `.agents/skills/<name>.patch`.
+  Each update applies the audience paragraph and the path changes for `sharingan`.
+  For a new pattern, give `sharingan` the URL. It fetches the revision, checks the licence,
+  maps the concepts and writes the lock entry and patch.
+- Verify the copies with `skills-vendor check` (marola-devkit's `scripts/skills_vendor.py`,
+  `python3 skills_vendor.py check --lock .agents/skills/skills.lock`).
+  The workflow `.github/workflows/skills.yml` opens a weekly update PR. Use `skills-vendor update <name>` for a manual update.
+- Store benchmark data in `bench/results/` as JSON. Include machine, toolchain, commit, parity status and each run command.
+  Run `just results table`, then `just results check`.
+  CI requires `regtest: passed` (ADR-0010). Records before 2026-10-14 can use `l1: passed`.
+- Use only WW3 regtests for the port. Never add L1 tests, GoogleTest cases or fixtures for ported routines.
+  Wait for the owner to start validation (ADR-0016 supersedes ADR-0011).
+  Until then, compare the `-O3` GIMPLE or disassembly of both compilers.
+  Mark speed figures "regtest pending ⚠".
+- During validation, run `just smoke-ww3-gpu`, `just full-ww3-gpu` and `just ww3-gpu-matrix` on the CPU.
+  The matrix recipes invoke CMake and CTest in `regtests/` directly (WFIP-0003).
+  CTest runs each WW3 `matrix.base` entry with Fortran and Kokkos.
+  For changes in `regtests/`, run `just ww3-gpu-matrix-selftest` and `just ww3-gpu-matrix-list`.
+  Record other experiments and failures in dated entries under `docs/log/`.
+- After a host write to resident `VA`, sync only the data that changed, at the write site.
+  This includes boundary and nesting updates in `ww3_multi`.
+  Read device data back only when output or a restart needs it.
+  Never copy the whole spectrum per step, grid or `W3WAVE` call to maintain consistency.
+  Compare `WW_KOKKOS_VA_COUNT=1` on `full` before and after a sync change.
+- Both `scripts/ww3-gpu.sh` and `just ww3-gpu-matrix` set `WW_KOKKOS_VA_POISON=1` for Kokkos runs.
+  A missed sync causes the host to read NaN and fail the byte comparison.
+  The caller can disable the check with `WW_KOKKOS_VA_POISON=0`. Fortran runs omit it.
+- Run `just codemeta` to generate `codemeta.json` from `CITATION.cff` and `.zenodo.json`.
+  Never edit the output by hand.
+- After changes in `kokkos/`, run `just kokkos-test serial-debug` and `just kokkos-test openmp-release`.
+  For shell scripts, run `bash -n` and shellcheck. See the `kokkos` and `lint` jobs in `.github/workflows/ci.yml`.
+- Use plain language. Remove filler and em dashes from prose.
+  A table cell can use `—` for a missing value. Use an en dash for ranges such as `1–5`.
+- Run `just vale` on English Markdown. CI enforces `.vale.ini`.
+  The English checks exclude submodules, `.claude/`, `pubs/` and Portuguese text.
+  Use `just vale --report` to review other `vale-ai-tells` suggestions.
+  Check the context first. For example, "dynamic" can identify a scheduling policy.
+- Use `just vale --ste [FILE...]` for English procedures and reports.
+  The rules in `.vale/styles/STE/` check length, voice, tense, verb forms and vocabulary.
+  Consult `words.md` in the `ste` skill. These suggestions require judgment.
+- Use `just vale --ptc [FILE...]` for Portuguese Markdown, including `pubs/`.
+  The rules in `.vale/styles/PTC/` come from Kayque Rotondo's MIT skill.
+  They flag sentences over 30 words, passive `-se`, `o mesmo`, connector gerunds, `deveria` and support verbs.
+  They also check vocabulary, numbers, dates, the Acordo de 1990 and PTC-9 filler.
+  These suggestions cannot replace `revisor-proposta`.
+- Use comments to explain a constraint, warn about a trap or identify a source.
+  Remove comments that repeat code or describe the history of a fix.
+  Preserve verbatim upstream comments for provenance, including WW3 section comments in `snl1_dia.cpp`.
 - Length is not a measure of a research doc (the proposal, the preprint, `docs/`). A Portuguese
   and an English version, or a revision and the text it replaces, may differ in length, and
   that is not a defect: do not pad or trim a text to match another one. What must match across

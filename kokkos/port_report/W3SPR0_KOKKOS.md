@@ -7,7 +7,9 @@ Mean wave parameters of one spectral point for the case without input and dissip
 `FTE`, `FTF`, `FTWN`, and the largest action density. `W3SRCE` calls it per sea point before the
 integration (`w3srcemd.F90:1034`) and in the loop of dynamic time steps (`w3srcemd.F90:1863`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,8 +59,10 @@ flags plus `-ffp-contract=off`, operation by operation, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,6 +1,8 @@
 # W3SRC6MD_IRANGE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SDS6`, behind `WW_KOKKOS_SDS6` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3SDS6`.
+The switch defaults to off (`WW_KOKKOS_SDS6`).
 
 `IRANGE(X0,X1,DX)`, a private helper of the ST6 source-term module `W3SRC6MD` that builds an
 integer index vector. `W3SIN6` (`w3src6md.F90:450`) and `W3SDS6` (`:697`) call it as
@@ -10,7 +12,9 @@ is a module variable, `ALLOCATABLE, SAVE` (`:104`), `!$OMP THREADPRIVATE` (`:107
 with a warning. It is built by whichever of the two runs first on each thread, and the run stops with `EXTCDE(2)` when
 `SIZE(IKN)` is not `NK` (`:452-455`, `:700-703`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -55,8 +59,10 @@ the `openmp-release` flags, warning-free in this header, 2026-10-16. The `FLX5` 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

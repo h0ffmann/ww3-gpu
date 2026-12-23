@@ -8,7 +8,9 @@ high-frequency stress read from the table `TAUHFT`. `W3SRCE` calls it per sea po
 (`w3srcemd.F90:1059-1061`, `:1234-1236`, `:2002-2004`), passing `WN2` as `K` and `TAUWAX`, `TAUWAY`
 as `TAUWNX`, `TAUWNY`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -72,8 +74,10 @@ throwaway C++ unit instantiating both variants, built with the `openmp-release` 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # FUNCD_FDERIV_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The derivative in the wavenumber k of the dispersion relation for waves under a flexural ice
 plate with artificial viscosity (Robinson and Palmer, 1990), `5*C5*k**4 + C1` with
@@ -9,7 +9,9 @@ plate with artificial viscosity (Robinson and Palmer, 1990), `5*C5*k**4 + C1` wi
 in `COMPLEX(8)`. `FINDROOTS_NR` divides `FUNCD_FVAL` by it in its Newton iteration
 (`w3sis2md.F90:1280`), which `W3RPWNICE` calls; switch `IS2`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -54,8 +56,10 @@ the `openmp-release` flags (g++ 16.2.0, warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # W3FLDG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim,
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim,
 a port or a hook of `W3FLDO` that opens the unit, and the `ww3_shel` wiring first.
 
 - (v) Fresh review 2026-10-16: WW3's CMake rebuilt from the pin under `switch_lab_shrd` in
@@ -22,7 +22,9 @@ Reads the next record of a WW3 input field file (`level.ww3`, `current.ww3`, `wi
 preprocessor, writes one record. It does no floating-point arithmetic: it moves bytes and copies
 arrays, and the one comparison is of `DSEC21`'s result with zero.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -183,9 +185,11 @@ file recompiled with the same defines, includes and flags (`-O3 -fallow-argument
 
 None. No timing without parity (`AGENTS.md`), and no number was measured.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing of the port was run. What was done, 2026-10-16 (v):
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v):
 
 - the static parity above, from the CMake build and the recompiled object in
   `/tmp/claude-1000/fldg-scratch` (`build.sh`: `cmake` and `cmake --build --target ww3_lib`;

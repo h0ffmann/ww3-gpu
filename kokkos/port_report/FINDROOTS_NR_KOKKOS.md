@@ -1,7 +1,7 @@
 # FINDROOTS_NR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Newton-Raphson iteration for a complex root k of the Robinson and Palmer (1990) dispersion
 relation for waves under a continuous ice sheet, F(k) = C5 k^5 + C1 k - ALP, starting from the
@@ -10,7 +10,9 @@ F' from `FUNCD_FDERIV`, until `|DX| <= TOL = 1E-9` and `|F| <= 1`, or at most 29
 `VISC_RP` is the artificial viscosity that makes the root complex (0 for the wavenumber, 10 for
 the damping rate in `W3RPWNICE`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -79,9 +81,11 @@ keeps the error path, equally unreachable.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest input sets `IS2DISP = T`, so even a wired port would
+## WW3 regtests
+
+The port did not run. No regtest input sets `IS2DISP = T`, so even a wired port would
 not be exercised by WW3's regtests as they stand.

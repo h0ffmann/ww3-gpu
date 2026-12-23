@@ -1,14 +1,16 @@
 # INIT_GET_ISEA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Maps a local sea index `JSEA` to its global sea point `ISEA`: the identity under `W3_SHRD`, the
 round-robin split `ISEA = IAPROC + (JSEA-1)*NAPROC` under `W3_DIST`, or the PDLIB node map
 `IPLG(JSEA)` when `LPDLIB` is true on an unstructured grid. Integer arithmetic only. The inverse
 map is [`INIT_GET_JSEA_ISPROC`](INIT_GET_JSEA_ISPROC_KOKKOS.md).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -48,8 +50,10 @@ throwaway C++ unit with the openmp-release flags (warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -5,7 +5,9 @@ current-induced wavenumber shift (`FLCK`); not regtested.
 
 UQ advection on a variable grid: the wavenumber pass of `W3KTP3`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -28,9 +30,11 @@ the translator and a fresh reviewer, 2026-10-16.
 
 None of its own: it runs inside `W3KTP3`, whose report has the timings of 2026-10-17 ([W3KTP3_KOKKOS.md](W3KTP3_KOKKOS.md)).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): the `serial-debug`, `openmp-release`
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): the `serial-debug`, `openmp-release`
 and `cuda-release` presets compiled with the header included (`prop.cpp`), with no warning from it.
 Nothing calls the function yet, so the compilers parse and type-check it without generating its
 code; code generation, CUDA's included, comes with the shim ⚠.

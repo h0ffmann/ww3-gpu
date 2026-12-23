@@ -1,7 +1,7 @@
 # W3IORS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked for
-translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs a shim, the
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim, the
 `W3DIMW` hook filled, and the `W3INIT` and `W3WAVE` hunks (`w3initmd.F90:978`,
 `w3wavemd.F90:2708`, `:2795`).
 
@@ -40,7 +40,9 @@ correction factor `ASF` and the input peak frequency `FPIS`, and with `OARST` th
 fields that `FLOGRR` selects. When the file to read does not open, it starts from calm (under
 `LN1`): no spectrum is read and the level fields take their cold-start values.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -182,11 +184,13 @@ The only floating-point operation is `VA = MAX(0.,VA)` (`:876`).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing of the port was run. What was done, 2026-10-16 (v): a throwaway translation
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a throwaway translation
 unit that includes `iors_w3iors.hpp` and explicitly instantiates `w3iors` on
 `Kokkos::DefaultExecutionSpace` (OpenMP) and `Kokkos::Serial`, and both launchers, compiled with
 the `openmp-release` flags of the ninja file (`g++ -O3 -march=x86-64-v3 -DNDEBUG -std=c++20 -Wall

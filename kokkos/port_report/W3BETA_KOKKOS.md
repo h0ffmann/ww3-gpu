@@ -1,13 +1,17 @@
 # W3BETA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3KOKKOS_ST2_SETUP`, behind `WW_KOKKOS_SPR2, SIN2 or SDS2` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3KOKKOS_ST2_SETUP`.
+The switch defaults to off (`WW_KOKKOS_SPR2, SIN2 or SDS2`).
 
 The Chalikov and Belevich (1993) wind-wave interaction parameter, beta * 1e-4, as a piecewise
 function of the non-dimensional apparent frequency `OMA` and the drag coefficient `CL` (five
 branches, quadratic, linear and quadratic in `OMA`). An internal function of `INPTAB`, called only
 to fill `BETATB` (switch `ST2`): a host function.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -40,8 +44,10 @@ Reference: the same object and C++ unit as `INPTAB_KOKKOS.md` (gfortran and g++ 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

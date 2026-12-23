@@ -1,6 +1,6 @@
 # W3FLD1_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Wind stress vector from the wave spectrum and the wind vector at height `ZWND`, after Reichl,
 Hara and Ginis (2014): the spectrum is extended to `k` = 366 rad/m with a saturation tail
@@ -12,7 +12,9 @@ input wind; the output is the friction velocity `UST`, its direction `USTD`, the
 test it falls back to the bulk formula of `WND2Z0M`. `W3SRCE` calls it under `W3_FLD1` when
 `U10ABS` > 10 m/s and `HSTOT` > 0.5 m, with `FPI` from `CALC_FPI`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -79,9 +81,11 @@ with `-fdump-tree-optimized`, read statement by statement for the whole routine;
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested by WW3's regtest matrix: postponed to the validation phase (ADR-0016). Not wired: no shim,
 no caller hunk.

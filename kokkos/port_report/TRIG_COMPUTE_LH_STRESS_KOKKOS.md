@@ -1,14 +1,16 @@
 # TRIG_COMPUTE_LH_STRESS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The forcing of the wave setup (`w3wavset`, switch `SETUP`) on the unstructured (PDLIB) grid:
 the radiation stresses SXX, SXY, SYY divided by DWAT*GRAV, their x and y derivatives through
 `DIFFERENTIATE_XYDIR`, and F_X = -dSxx/dx - dSxy/dy, F_Y = -dSyy/dy - dSxy/dx, with the depth
 DW copied to each node. Its only caller is `TRIG_WAVE_SETUP_COMPUTATION` (`w3wavset.F90:1702`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -51,8 +53,10 @@ external function and is compiled with the openmp-release flags, warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest switch compiles `w3wavset.F90`.
+## WW3 regtests
+
+The port did not run. No regtest switch compiles `w3wavset.F90`.

@@ -1,14 +1,16 @@
 # HASNAN_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A diagnostic of the `NL5` nonlinear source term (switch `NL5`, `W3SNL5MD`): it tells whether a
 spectrum `ARR2D(NK,NTH)` holds a value outside `[-HUGE, HUGE]`, that is a NaN or an infinity.
 `W3SNL5` calls it twice at `w3snl5md.F90:389`, on `E(f,θ)` and `S_nl(f,θ)` of an output point,
 only to print a warning; it changes no field.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -37,8 +39,10 @@ C++ unit with the openmp-release flags, read operation by operation, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

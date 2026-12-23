@@ -1,12 +1,14 @@
 # W3SIC1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Damping of waves by sea ice with a uniform, user-set rate (switch `IC1`), a source term `W3SRCE`
 calls per sea point (`w3srcemd.F90:1367`, `:2150`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -28,8 +30,10 @@ Reference: the `-O3` object of `w3sic1md.F90` (WW3's CMake Release flags, gfortr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

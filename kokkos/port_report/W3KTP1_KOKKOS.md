@@ -1,12 +1,14 @@
 # W3KTP1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim and
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim and
 the `W3WAVE` wiring first.
 
 Propagation in spectral space for one sea point with the first-order upwind scheme: refraction in direction and the wavenumber shift from depth and current gradients, both fluxes taken from the spectrum as it entered.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -31,11 +33,13 @@ the translator, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a scratch TU that includes the
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a scratch TU that includes the
 header and instantiates `w3ktp1` in a non-inline function compiled with the `serial-debug` command
 of `prop.cpp` (`-Wall -Wextra -Wpedantic -Wshadow -Wconversion`, ASan and UBSan,
 `-ffp-contract=off`) with no warning, and `nm` shows the function's code was generated. The

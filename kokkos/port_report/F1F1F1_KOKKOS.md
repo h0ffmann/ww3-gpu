@@ -1,7 +1,7 @@
 # F1F1F1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The table `F1SF(1:NF1+1)` of ratios f1/f that bound the `GQNF1` intervals of the first
 frequency of the Gaussian Quadrature Method (GQM) form of `NL1`, in one of seven layouts chosen by
@@ -10,7 +10,9 @@ geometric (5) or arithmetic (6) table from 1/3 to 3. `INSNLGQM` calls it once pe
 (`w3snl1md.F90:1850`), after setting `IQ_OM1` from `GQNF1` (`:1601-1607`: 14, 26, 11, 40, 20 give
 1, 2, 3, 4, 7; layouts 5 and 6 are never selected there).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -64,8 +66,10 @@ object; compared with a throwaway C++ unit under the `openmp-release` flags, 202
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

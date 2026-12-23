@@ -1,19 +1,21 @@
 # UDSOL_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Solves `U x = y` with `U` a non-unit upper triangular matrix in modified sparse row form (`au`,
 `jau`) whose diagonal `au(1:n)` is stored inverted: backward elimination, each row ending with
 `x(k) = au(k)*t`. A SPARSKIT routine kept in `w3profsmd.F90`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
 | WW3 routine | `udsol`, `model/src/w3profsmd.F90:3536-3579` at NOAA-EMC/WW3 `03adda91`, 44 lines; no `#ifdef` inside it |
 | Callers | none: `git -C WW3-noaa grep -nw udsol -- model/src` finds only the `PUBLIC` list (`w3profsmd.F90:64`), a comment (`:2850`) and the routine itself. Translated for completeness; it can never be exercised |
-| Switches | `w3profsmd.F90` is compiled with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json:117-125`), so by nearly every switch file; nothing calls the routine under any of them |
+| Switches | The build includes `w3profsmd.F90` with `PR1`, `PR2` or `PR3` (`model/src/cmake/switches.json:117-125`). Nearly every switch file selects one of these options; nothing calls the routine under any of them |
 | Kokkos code | [`../src/ww_kokkos/profs_udsol.hpp`](../src/ww_kokkos/profs_udsol.hpp), `ww::profs::udsol`, `KOKKOS_INLINE_FUNCTION`, `double` as `REAL*8`, arrays 0-based holding the Fortran 1-based indices |
 | C shim | none (no caller) |
 | Plan | issue #42, batch of the easiest routines left in Fortran |
@@ -41,8 +43,10 @@ object (`build_lab`), against a throwaway C++ unit with the openmp-release flags
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Nothing in WW3 calls `udsol`, so the WW3 regtests cannot exercise it.
+## WW3 regtests
+
+The port did not run. Nothing in WW3 calls `udsol`, so the WW3 regtests cannot exercise it.

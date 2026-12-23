@@ -1,7 +1,7 @@
 # PREPARATION_FD_SCHEME_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Builds, once at initialisation, the graph of the finite-difference wave-setup solve on a regular
 grid: the neighbour table `GRIDS(IMOD)%NEIGH(NSEA,4)`, the edge list `GRIDS(IMOD)%EDGES(NBEDGE,2)`
@@ -9,7 +9,9 @@ with its count `NBEDGE`, and the CSR pattern `PDLIB_IA`, `PDLIB_JA`, `PDLIB_I_DI
 yowNodepool. Its only caller is `W3INIT` (`w3initmd.F90:753`), under switch `SETUP`, and with
 `PDLIB` only when `GTYPE /= UNGTYPE` (`:749-756`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,8 +59,10 @@ warning, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest switch compiles `SETUP`, so no regtest can exercise it.
+## WW3 regtests
+
+The port did not run. No regtest switch compiles `SETUP`, so no regtest can exercise it.

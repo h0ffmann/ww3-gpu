@@ -1,16 +1,16 @@
 # `kokkos/`: the C++/Kokkos half of the lab
 
-One CMake tree, one backend per configure preset. It holds the portable kernel
-library (`ww_kokkos`), the intro programs, the GoogleTest suites of the
-intro programs and the tools, and the C++ tools. The first ported source term, `W3SNL1`/`INSNL1` (the DIA nonlinear
-interactions), lives in `src/ww_kokkos/snl1_*`.
+Select one backend for each CMake preset. The same tree contains the kernel library,
+the introductory programs and the tools. GoogleTest covers the programs and tools.
+Only WW3 regtests validate the port. See [the port reports](port_report/README.md).
+
+For the DIA nonlinear interactions (`W3SNL1` and `INSNL1`), start with `src/ww_kokkos/snl1_*`.
 
 [Generated CUDA](../CUDA.md) describes the standalone CUDA export from a Kokkos loop.
 
 ## Toolchain
 
-Everything is built inside the pinned `picasso/labs/pratico` shells. They are
-what put Kokkos, GoogleTest, CMake, Ninja and NetCDF on the search path:
+Use the pinned `picasso/labs/pratico` shells. They provide Kokkos, GoogleTest, CMake, Ninja and NetCDF.
 
 | shell | Kokkos backends | used by |
 |---|---|---|

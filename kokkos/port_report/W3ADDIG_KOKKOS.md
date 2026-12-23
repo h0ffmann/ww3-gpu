@@ -1,13 +1,15 @@
 # W3ADDIG_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Second-order (difference-interaction) spectrum for the infragravity band: for each of `NKIG`
 infragravity frequencies and each pair of directions, the bound-wave coupling coefficient
 `Df1f2theta` (Okihiro et al. 1992, ⚠ reference not fetched while writing) times the primary spectra at `f` and
 `f+df` is accumulated, by the rectangle rule, into the direction bin of the difference wave vector.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -38,7 +40,9 @@ infragravity frequencies and each pair of directions, the bound-wave coupling co
 
 None.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed (ADR-0016). Not wired.
 

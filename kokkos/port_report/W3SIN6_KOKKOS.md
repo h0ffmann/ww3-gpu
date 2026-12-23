@@ -13,7 +13,9 @@ stress, and when `SIN6A0 > 0` the adverse-wind term (`min` in place of `max`, sc
 (`w3srcemd.F90:1252`); the point post-processors `ww3_outp` (`:2247`), `ww3_ounp` (`:2419`) and
 `gx_outp` (`:1176`) call it too.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -117,8 +119,10 @@ assembly, with a throwaway C++ unit compiled with the `openmp-release` flags plu
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

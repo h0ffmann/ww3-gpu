@@ -5,7 +5,9 @@ regtested with it at the checkpoint of that unit (ADR-0011). Wired: WW3 at the `
 
 Cavaleri and Malanotte-Rizzoli linear wind input, the seeding term `S_ln` of the lab switch (`LN1`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -25,9 +27,11 @@ read as GIMPLE and as assembly, 2026-10-15.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet. It runs only inside the Kokkos `W3SRCE` ([`W3SRCE_KOKKOS.md`](W3SRCE_KOKKOS.md)) and is
 regtested with it, at the checkpoint of that unit (ADR-0011). What ran, 2026-10-15 (v): the

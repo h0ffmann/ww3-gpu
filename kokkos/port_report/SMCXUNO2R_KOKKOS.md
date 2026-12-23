@@ -1,7 +1,7 @@
 # SMCXUNO2R_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Mid-flux values on the U-faces (faces normal to x) of a single-resolution Spherical
 Multiple-Cell (SMC) grid, by the second-order UNO2 scheme. For each U-face `i`, with the
@@ -16,11 +16,13 @@ upstream, central and downstream cells `K, L, M, N = IJKUFc(4:7,i)`:
   `FU(i) = CF(M) - SIGN(0.5,CNST5)*MIN(|CF(N)-CF(M)|,|CNST5|)*(1+UFLX(i)/CNST3)`;
 - `FX(i) = AKDif*CNST0*CNST5/(CNST2+CNST3)` (diffusion flux).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `SMCxUNO2r`, `model/src/w3psmcmd.F90:1551-1644` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called only by `W3PSMC` (`w3psmcmd.F90:493`), when `NRLv == 1` (`:487`, single resolution) and `FUNO3` is false (`:488`). The only `#ifdef` is `W3_OMPG` (`:1573-1577`, `:1638-1641`): an OpenMP `DO` over independent faces, no arithmetic change. Module `W3PSMCMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `SMCxUNO2r`, `model/src/w3psmcmd.F90:1551-1644` at NOAA-EMC/WW3 `03adda91`, author Jian-Guo Li. Called only by `W3PSMC` (`w3psmcmd.F90:493`), when `NRLv == 1` (`:487`, single resolution) and `FUNO3` is false (`:488`). The only `#ifdef` is `W3_OMPG` (`:1573-1577`, `:1638-1641`): an OpenMP `DO` over independent faces, no arithmetic change. The build includes module `W3PSMCMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/psmc_smcxuno2r.hpp`](../src/ww_kokkos/psmc_smcxuno2r.hpp): `ww::psmc::smcxuno2r_point` (one face) and `ww::psmc::smcxuno2r` (`i = NUA..NUB`, the Fortran order). Module state `IJKUFc`, `IJKCel3`, `CLATS` (`w3gdatmd`) are arguments, taken as contiguous with their allocated bases (`IJKUFc(7,MUFc)`, `IJKCel3(-9:MCel)`, `CLATS(0:MSEA)`, `w3gdatmd.F90:1771`, `:1779`, `:1741`; the pointer assignments at `:2473`, `:2480`, `:2445` keep those bases) |
 | Work arrays | none |
 | C shim | none yet |
@@ -60,11 +62,13 @@ the C++ unit compiled warning-free with the openmp-release flags (g++ 16.2).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. `ww3_tp2.16` leaves `LvSMC` and `UNO3` at their defaults (1 and
+## WW3 regtests
+
+The port did not run. `ww3_tp2.16` leaves `LvSMC` and `UNO3` at their defaults (1 and
 false; `regtests/ww3_tp2.16/input/namelists_A50SMC.nml:1`), so its SMC run reaches this routine
 once it is wired ⚠ (read from the inputs, not run, as recorded for `SMCyUNO2r`). `ww3_tp2.10`
 (`LvSMC=3`, `UNO3=.TRUE.`) and `mww3_test_09` (`LvSMC=4`) do not.

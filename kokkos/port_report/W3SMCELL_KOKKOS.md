@@ -1,7 +1,7 @@
 # W3SMCELL_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Centre longitude and latitude, in degrees, of a list of Spherical Multiple-Cell (SMC) cells of
 grid `IMOD`: `XLon = XI0 + (I1 + 0.5*I3)*DX1`, `YLat = YJ0 + (J2 + 0.5*J4)*DY1` from the cell's
@@ -10,7 +10,9 @@ grid `IMOD`: `XLon = XI0 + (I1 + 0.5*I3)*DX1`, `YLat = YJ0 + (J2 + 0.5*J4)*DY1` 
 is `WMSMCEQL` (`wmgridmd.F90:5557`, under `W3_SMC`), which `WMINIT` calls (`wminitmd.F90:3034`,
 `:6118`) to match boundary points of grids in `ww3_multi`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -51,8 +53,10 @@ openmp-release flags (g++ 16.2.0, warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

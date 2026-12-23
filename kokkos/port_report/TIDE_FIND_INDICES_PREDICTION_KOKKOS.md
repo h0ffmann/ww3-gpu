@@ -1,13 +1,15 @@
 # TIDE_FIND_INDICES_PREDICTION_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Finds, for each tidal constituent named in the prediction request of `ww3_prtide`, its position in
 the analysed constituents `TIDECON_NAME`, and counts the names (`TIDE_PRMF`). A first name `FAST`
 or `VFAST` selects every analysed constituent in order.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -48,8 +50,10 @@ stripped). Compared with a C++ unit built with the `openmp-release` flags (no wa
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

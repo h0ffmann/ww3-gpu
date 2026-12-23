@@ -6,7 +6,9 @@ Friction velocity `UST`, roughness length `Z0` and drag coefficient `CD` after T
 Chalikov (1996), iterated `NITTIN` times from the peak phase speed, with a cap on `CD` (switch
 `FLX3`, used with `ST2`). `W3SRCE` calls it per sea point (`w3srcemd.F90:1146`, `:1895`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -66,11 +68,13 @@ disassembly to the CMake object; compared with the C++ unit at `openmp-release` 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. The regtests that would exercise it are the `ww3_ts3` `ST2_*`
+## WW3 regtests
+
+The port did not run. The regtests that would exercise it are the `ww3_ts3` `ST2_*`
 entries of `matrix.base`, the only ones whose switch has `FLX3`: serial `:971-975`, MPI
 `:1065-1109`, hybrid `:1361-1405` and OpenMP `:1651-1695` (the `ww3_ts3` lines only; the `ST2`
 switches of `ww3_ts1`, `ww3_ts2` and `mww3_test_05` do not compile `FLX3`).

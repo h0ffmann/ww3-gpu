@@ -1,7 +1,7 @@
 # DNRM2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The BLAS-1 function that returns the Euclidean norm `sqrt(x'*x)` of a REAL(8) vector, with the
 loop of `DLASSQ` inlined so it scales by the largest `|X(i)|` seen and does not overflow. It is
@@ -10,7 +10,9 @@ is itself `PRIVATE` and called by nothing: `git grep -niw pgmres` in `model/src`
 definition, the `PRIVATE` list and two commented-out headers (`:4302-4303`). `DNRM2` is
 translated for completeness and can never be exercised by a WW3 run.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -56,9 +58,11 @@ its `-fdump-tree-optimized-lineno` GIMPLE and disassembly, against a throwaway C
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: its only caller, `PGMRES`, is never
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: its only caller, `PGMRES`, is never
 called.

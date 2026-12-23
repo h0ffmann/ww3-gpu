@@ -5,7 +5,9 @@
 Wind at the model time by linear interpolation of speed, direction and air-sea temperature
 difference between the two input fields, then the 10 m wind relative to the surface current.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -42,9 +44,11 @@ byte-identical to the CMake build's inside the pinned `ww3` shell), read as GIMP
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 2026-10-16, on the CPU (Kokkos 5.2.2 OpenMP backend, gfortran/g++ 16.2.0, the pinned `ww3`
 shell), never on the GPU: `scripts/ww3-gpu.sh --ww3-gpu smoke|full --cpu` with

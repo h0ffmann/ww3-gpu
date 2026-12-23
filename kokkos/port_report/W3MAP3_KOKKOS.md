@@ -7,7 +7,9 @@ one-dimensional pass), `MAPCXY` (sea points, centred ones first), `MAPTH2`, `MAP
 spectral passes) and the counters `NMX0..2`, `NMY0..2`, `NACT`, `NCENT` that `W3XYP3` and
 `W3KTP3` read.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,9 +46,11 @@ loop, and neither has the C++ object (`openmp-release` flags) (v, translator, 20
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 2026-10-16, on the CPU (Kokkos 5.2.2 OpenMP backend, gfortran/g++ 16.2.0, the pinned `ww3`
 shell), never on the GPU: `scripts/ww3-gpu.sh --ww3-gpu full --cpu` with

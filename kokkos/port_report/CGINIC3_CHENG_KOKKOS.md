@@ -1,7 +1,7 @@
 # CGINIC3_CHENG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the IC3 sea-ice source term (Cheng's viscoelastic ice layer): the group velocity
 `C_g = d sigma / d k_r` by finite differences over the frequency grid, one-sided at the first and
@@ -9,7 +9,9 @@ last frequency and the harmonic mean `2 / (1/C_g1 + 1/C_g2)` of the two one-side
 Called by `W3IC3WNCG_CHENG` (`w3sic3md.F90:1953`) and `IC3PRECALC_CHENG` (`:2158`), both after
 `SMOOTH_K`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -62,8 +64,10 @@ its callers in the Fortran object.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

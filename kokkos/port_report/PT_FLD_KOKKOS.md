@@ -1,7 +1,7 @@
 # PT_FLD_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The incremental flooding of the watershed partitioning (Vincent and Soille 1991): `W3PART` digitises
 the inverted spectrum into `IHMAX` levels, sorts it with `PTSORT`, builds the neighbour table with
@@ -10,7 +10,9 @@ the inverted spectrum into `IHMAX` levels, sorts it with `PTSORT`, builds the ne
 (`w3iosfmd.F90:278`), for the partitioned output GFS-Wave writes. 0.19 s self time, 0.05 % of the
 PDLIB profile (`docs/data/ww3_pdlib_gprof.tsv`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -75,8 +77,10 @@ Reference: the `-O3` object of `w3partmd.F90` (WW3's CMake Release flags, gfortr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,6 +1,6 @@
 # W3UNO2_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 One-dimensional second-order UNO2 propagation of a quantity `Q` along the lines of a 2-D field
 for any distance between points: the flux `FLA` at each cell face (3rd-order central scheme with
@@ -8,7 +8,9 @@ a minmod-type limiter for the interior points, 1st order next to a boundary), th
 `Q = MAX(0., Q + (FLA(IXY-INC)-FLA(IXY))/DX1(IXY))`. Batch 4, unit U3. The two regular-grid
 variants [`W3UNO2R`](W3UNO2R_KOKKOS.md) and [`W3UNO2S`](W3UNO2S_KOKKOS.md) are in the same header.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -68,9 +70,11 @@ next statement of the same `IY`). Not run on OpenMP with more than one thread âš
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: WW3's regtests are postponed to the validation phase (ADR-0016). Not wired: no shim
 and no caller hunk. Not run on a GPU.

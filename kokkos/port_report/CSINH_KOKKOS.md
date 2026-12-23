@@ -1,13 +1,15 @@
 # CSINH_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Complex hyperbolic sine of the fluid-mud dissipation module (switch `BT8`), called three times
 per wavenumber by `W3SBT8` (`w3sbt8md.F90:337`, `:339`, `:348`) on `K*H_WDEPTH`, `K*THICKM` and
 `LAM2*THICKM`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -50,8 +52,10 @@ identical to the CMake object, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # RUNRC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Reverse-communication driver of a SPARSKIT iterative solver: it copies the initial guess into the
 solution, then calls the solver until it stops, and each time the solver returns a request in
@@ -9,7 +9,9 @@ solution, then calls the solver until it stops, and each time the solver returns
 `LUTSOL`) to the work array slices `WK(IPAR(8))` and `WK(IPAR(9))`. In WW3 it solves the linear
 system of the implicit N scheme on unstructured grids with `BCGSTAB`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -65,10 +67,12 @@ with the openmp-release flags and `-ffp-contract=off`, compiled warning-free, 20
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. `ww3_ts4` with `input_ug` (serial and MPI entries of `matrix.base`)
+## WW3 regtests
+
+The port did not run. `ww3_ts4` with `input_ug` (serial and MPI entries of `matrix.base`)
 sets `IMPFSN = T` and should reach this routine through `W3XYPFSNIMP` ⚠ (read from the inputs,
 not run). That entry has `NL0`, not `NL1`, so it is outside the current `NL1` matrix.

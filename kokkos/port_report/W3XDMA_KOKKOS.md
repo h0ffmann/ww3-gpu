@@ -1,7 +1,7 @@
 # W3XDMA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3INIT`/`DO_OUTPUT_EXCHANGES` wiring first.
 
 - (v) Fresh review 2026-10-16: read the routine (`:1522-2409`) against both headers, all 93
@@ -29,7 +29,9 @@ its output flag is set and at one point otherwise; fills them with `UNDEF`; sets
 WW3's words, "Version of W3DIMX for extended ouput arrays only" (`w3adatmd.F90:1537`). It does
 no floating-point arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -178,9 +180,11 @@ assembly.
 None. No timing without parity (`AGENTS.md`); the routine runs once per model at set-up, and
 `docs/data/ww3_pdlib_gprof.tsv` gives it 0.00 s.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v), all in the pinned `ww3` shell
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v), all in the pinned `ww3` shell
 (`nix develop "path:picasso/labs/pratico#ww3"`):
 
 - `cmake -S WW3 -B /tmp/claude-1000/xdma-scratch/ww3 -DCMAKE_BUILD_TYPE=Release

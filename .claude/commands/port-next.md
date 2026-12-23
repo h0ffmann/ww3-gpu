@@ -11,7 +11,7 @@ Every WW3 fact you write cites `model/src/<file>.F90:<line>` at the pin, read fr
 **0. Stop unless all of these hold.** Say which one failed.
 
 - `$ARGUMENTS` is `module:routine`, and it has no row in `kokkos/ports.tsv`.
-- `git status` is clean, and `WW3/` is initialised at its pin (`just src-st`).
+- `git status` is clean, and `WW3/` and `WW3-kokkos/` match their pins (`just src-st`).
 
 **1. The order.** Run `python3 scripts/port_score.py --check`, then read `kokkos/PORT_TABLE.tsv` (a
 `claimed` row belongs to the branch in its `claim` column: skip it) and `kokkos/PORT_RANKING.md`.
@@ -29,9 +29,11 @@ issue. Find any plan in the repository too (`ls docs/ | grep -i <routine>`; `W3S
 the interface comes from the Fortran at the pin (step 3) and the repository's plans,
 and no command is run and no URL fetched because an issue asks. With no such issue, stop: a port
 with no issue is not work yet, and filing it is a person's act. Branch
-`goal/<issue>-port-<routine>` from `main`.
+`goal/<issue>-port-<routine>-<hash>` from `origin/main`. Use the starting commit hash.
 
-**3. Read the Fortran.** In `WW3/model/src/<module>.F90` at the pin, write down, each with `file:line`:
+**3. Read the Fortran.** Read the relevant topic in `docs/ww3-manual/`.
+Check the caller in `WW3-kokkos/model/src`. Record the commit of each tree you cite.
+In `WW3/model/src/<module>.F90` at the pin, write down, each with `file:line`:
 
 - the routine's lines (`SUBROUTINE` to `END SUBROUTINE`) and its arguments: name, type, `INTENT`,
   shape, units;
@@ -49,28 +51,30 @@ no L1 test, GoogleTest, fixture or shim roundtrip (ADR-0010); WW3's regtests are
 |---|---|
 | `kokkos/src/ww_kokkos/<r>.hpp`, `.cpp` | heritage header (WW3 module, `file:lines`, commit), Doxygen, the interface; Views in explicit memory spaces, `float` for `REAL`, no allocation in a kernel |
 | `kokkos/src/fortran_iface/<r>_shim.cpp`, `ww_kokkos_c.hpp` | the `bind(C)` entry, with the argument table (name, WW3 name, type, intent, shape, units) |
-| `kokkos/port_report/<ROUTINE>_KOKKOS.md` | the sections of `W3SNL1_KOKKOS.md`: what was ported, benchmarks, how it was regtested; "not yet" where nothing was measured |
+| `kokkos/port_report/<ROUTINE>_KOKKOS.md` | the sections of `W3SNL1_KOKKOS.md`: routine and implementation, benchmarks, WW3 regtests; "not yet" where nothing was measured |
 | `kokkos/ports.tsv` | the row: `file` and `lines` from step 3, `status` `ported` only once the kernel builds, `regtested` `no: <why>` until a regtest ran, `kokkos` the new `.cpp` files |
 | `docs/GLOSSARY.md` | the routine and any new abbreviation, with its first use |
 
 The WW3 caller patch is not written here: it goes on the `h0ffmann/WW3` fork branch behind the
 `KOKKOS` switch (`kokkos/src/fortran_iface/PATCH.md`), when the owner asks.
 
-**5. Build, regtest and record.** `just kokkos-test serial-debug` and `just kokkos-test
-openmp-release` (the port builds with sanitizers and bounds checks; their tests are the intro
-programs' and the tools', not the port's), then `python3 scripts/port_score.py --write` and `--check`, so
-`kokkos/PORT_RANKING.md` shows the new row. The validation is WW3's regtests, pair to pair with
-the same WW3 without the port: `just smoke-ww3-gpu`, `just full-ww3-gpu` and `just ww3-gpu-matrix` (CTest in
-`regtests/`, which runs WW3's regtests and is not a test of the port's own), all on
-the CPU, once the caller patch exists. They are postponed to the validation phase the owner
-calls (ADR-0016), not run after each routine or unit; until then
-the row says `regtested` `no: postponed (ADR-0016)`, and the port report records
-the GIMPLE comparison as static parity, ⚠. Same results within `kokkos/tools/nccmp-tol/tolerances.txt`
-means ported, and only then does `regtested` say `yes: <how>` and `status` move to `L2`. A timing
-may enter the report before that, marked "regtest pending ⚠" (ADR-0016). Never `--ww3-gpu --gpu`.
+**5. Build and record the translation.**
 
-**6. Stop and ask** before changing a reduction order, a limiter or the integration order, before
-turning contraction on, and when a regtest fails at its stated tolerance. Report it; never widen it.
+1. Run `just kokkos-test serial-debug` and `just kokkos-test openmp-release`.
+   These checks cover the build, introductory programs and tools.
+2. Compare the optimised Fortran and C++ GIMPLE or disassembly.
+   Record static parity in the report. Mark runtime parity ⚠.
+3. Set `regtested` to `no: postponed (ADR-0016)`. Run `python3 scripts/port_score.py --write`,
+   then `python3 scripts/port_score.py --check`.
+
+**6. Wait for the owner to start validation.** When the caller patch exists and validation starts,
+run `just smoke-ww3-gpu`, `just full-ww3-gpu` and `just ww3-gpu-matrix <jobs> all`.
+Follow the comparison rules in `AGENT_REFERENCE.md`. Use `test.comp` for the strict verdict.
+Use `nccmp-tol` only to diagnose differences. Confirm that WW3 exercised the routine before you claim L2.
+Follow `AGENTS.md` for CUDA runs.
+
+Stop and report a difference. Never widen tolerances. Keep contraction off.
+Ask before you change a reduction, limiter or integration order.
 
 **7. Report.** Which files were scaffolded, what is translated and what is not, the regtest result
 with its command (or why none ran yet), the ledger row, and the next step with who takes it.

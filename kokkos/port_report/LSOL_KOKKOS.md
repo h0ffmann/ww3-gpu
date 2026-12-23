@@ -1,14 +1,16 @@
 # LSOL_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Solves `L x = y` with `L` unit lower triangular in compressed sparse row (CSR) storage (`al`,
 `jal`, `ial`, diagonal implied and not stored) by forward elimination:
 `x(1) = y(1)`, then `x(k) = y(k) - sum_j al(j)*x(jal(j))` over `j = ial(k), ial(k+1)-1`, the
 sum taken left to right in a scalar `t`. A SPARSKIT routine kept in `w3profsmd.F90`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -21,10 +23,9 @@ sum taken left to right in a scalar `t`. A SPARSKIT routine kept in `w3profsmd.F
 
 ## Arithmetic
 
-Reference: the `-O3` object of `w3profsmd.F90` under `switch_lab_shrd` (WW3's CMake Release flags,
-gfortran 16.2.0), recompiled with `-fdump-tree-optimized-lineno` and checked identical to the CMake
-object, against a throwaway C++ unit with the openmp-release flags and `-ffp-contract=off`,
-2026-10-16.
+The reference build used gfortran 16.2.0, `switch_lab_shrd` and WW3's CMake Release flags (`-O3`).
+On 2026-10-16, a second build of `w3profsmd.F90` with `-fdump-tree-optimized-lineno` gave the same object.
+The comparison used a temporary C++ unit with the openmp-release flags and `-ffp-contract=off`.
 
 - (v) Same GIMPLE shape in both: `x(1) = y(1)` stored before the `n <= 1` test; per row `t`
   loaded from `y(k)`, kept in a register through `t = t - al(j)*x(jal(j))`, stored once to `x(k)`.
@@ -45,8 +46,10 @@ object, against a throwaway C++ unit with the openmp-release flags and `-ffp-con
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Nothing calls `lsol`, so no WW3 regtest can exercise it.
+## WW3 regtests
+
+The port did not run. Nothing calls `lsol`, so no WW3 regtest can exercise it.

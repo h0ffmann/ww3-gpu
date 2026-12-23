@@ -1,11 +1,13 @@
 # W3FDWT_R8_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12). Translated in the header
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran. Translated in the header
 of its caller [`W3CGDM_R4`](W3CGDM_R4_KOKKOS.md), batch 4 unit U1.
 
 `W3FDWT_R8`: compute finite-difference weights (`w3gsrumd.F90:199`), the `REAL(8)` body of the generic `W3FDWT` (`:504`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -28,9 +30,11 @@ has the full list.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: WW3's regtests are postponed to the validation phase (ADR-0016). Not wired: no shim
 and no caller hunk.

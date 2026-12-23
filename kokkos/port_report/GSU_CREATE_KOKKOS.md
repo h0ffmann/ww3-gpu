@@ -1,7 +1,7 @@
 # GSU_CREATE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked for
-translation only, with no test run (2026-10-16). Its checkpoint (ADR-0011) needs a shim, the
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim, the
 `W3GNTX` wiring and a port or a Fortran call for the `W3NNSC` hook.
 
 - (v) Fresh review 2026-10-16: `w3gsrumd.F90` recompiled from the `WW3/` pin with the
@@ -36,7 +36,9 @@ not unstructured) calling `W3GNTX` (`w3gdatmd.F90:3017-3018`), which calls `W3GS
 `IJG = .FALSE.` (`:2976`), the grid's `ICLOSE` and its `REAL` `XGRD`, `YGRD` pointers, so
 through `W3GSUC_PTR_R4` (`w3gsrumd.F90:625-650`), with no `NCB`, `NNP` or `DEBUG`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|

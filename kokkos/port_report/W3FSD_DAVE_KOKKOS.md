@@ -1,14 +1,16 @@
 # W3FSD_DAVE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Mean floe diameter of a floe size distribution P(D) = D^(-1-γ) truncated to
 D_min <= D <= D_max', with γ = 2 + ln(FRAGILITY)/ln 2 and D_max' = max(1.01 D_min, D_max):
 D_ave = γ/(γ-1) (D_max'^(1-γ) - D_min^(1-γ)) / (D_max'^(-γ) - D_min^(-γ)), and D_ave = D_max'
 when D_min = 0.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -65,8 +67,10 @@ flags (compiled warning-free), GIMPLE and disassembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

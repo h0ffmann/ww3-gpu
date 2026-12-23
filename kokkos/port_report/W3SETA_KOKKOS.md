@@ -1,7 +1,7 @@
 # W3SETA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3INIT`/`W3IOGO` wiring first.
 
 - (v) Fresh review 2026-10-16, in `/tmp/claude-1000/seta-review/` (own CMake Release build of
@@ -23,7 +23,9 @@ Selects model `IMOD` in W3ADATMD: two checks, `IADATA = IMOD`, then the module p
 are re-pointed at the components of `WADATS(IMOD)`, some always and some only under a
 condition. It does no floating-point arithmetic and stores no array element.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -163,7 +165,9 @@ assembly.
 
 None. No timing without parity (`AGENTS.md`), and the routine only moves indices.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet, and the port's code was never run. What was done, 2026-10-16 (v), in
 `/tmp/claude-1000/seta-scratch/`:

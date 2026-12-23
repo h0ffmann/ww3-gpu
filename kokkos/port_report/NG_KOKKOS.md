@@ -1,7 +1,7 @@
 # NG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The dissipation rate and the muddy wave number of a viscous fluid-mud layer after Ng (2000),
 for one frequency (switch `BT9`). With `d~ = DTILDE` the mud depth over the mud Stokes boundary
@@ -12,7 +12,9 @@ Ng's coefficients `B1`, `B2`, `B3` from `sinh`, `cosh`, `sin`, `cos` of `d~` (`:
 Its only caller is `W3SBT9` (`w3sbt9md.F90:334`), once per frequency where `k*h < KDCUTOFF` and
 the mud depth exceeds `1.0E-5`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -55,8 +57,10 @@ CMake object, against a C++ unit with the `openmp-release` flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

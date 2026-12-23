@@ -1,13 +1,15 @@
 # INFLD_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Initialisation of the Reichl flux parametrisations (switches `FLD1`, `FLD2`): copies the grid's
 spectral tail parameters (`TAIL_ID`, `TAIL_LEV`, `TAIL_TRAN1`, `TAIL_TRAN2` of `W3GDATMD`) into the
 `SAVE` variables of `W3FLD1MD` that `APPENDTAIL` and `W3FLD1`/`W3FLD2` read. No arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +46,10 @@ unit compiled with the `openmp-release` flags, warning-free, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

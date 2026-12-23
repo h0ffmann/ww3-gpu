@@ -1,12 +1,14 @@
 # W3UCUR_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Surface current at the model time: linear interpolation of the speed and the direction between
 the two input current fields (`CX0`/`CY0` at `TC0`, `CXN`/`CYN` at `TCN`), stored as the
 components `CX`, `CY` of each sea point.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -53,9 +55,11 @@ the `switch_lab_shrd` CMake build's object, `cmp` of `objdump -d`), read as GIMP
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested, postponed to the validation phase (ADR-0016). Not wired: no shim, no caller hunk.
 The header compiled with no warning under the `openmp-release` flags and at `-O0 -g

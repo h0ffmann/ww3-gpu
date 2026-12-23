@@ -1,6 +1,6 @@
 ---
 name: ww3-port
-description: "The WW3-specific traps of translating a WAVEWATCH III Fortran routine to C++/Kokkos and of claiming it regtested, learned on W3SNL1. Use while translating or reviewing a ported routine (after /port-next has scaffolded it), when a Kokkos result differs from the Fortran by a few ULP, when wiring a shim into W3SRCE or W3INIT, under OMPG/OMPH or ww3_multi, or before writing that a routine is 100% regtested."
+description: "Use for WW3 Fortran-to-Kokkos translation, shim wiring, arithmetic review, parity failures and regtest coverage."
 ---
 
 # ww3-port: translating WW3's Fortran without changing a bit
@@ -62,8 +62,8 @@ compile the module with the flags in `<build>/model/src/CMakeFiles/ww3_lib.dir/f
   `OMP_MAX_ACTIVE_LEVELS > 1`, and so do large HostSpace `deep_copy` and zero-fills. When
   `omp_get_level() > 0`, the shim runs the same kernel template on `Kokkos::Serial`. That path is
   host-only (`WW_SNL1_SERIAL_NESTED`, `snl1_config.hpp`): a CUDA build also enables OpenMP and
-  Serial, but its Views live in `CudaSpace`. Check `cuda-release` compiles (`--build-only` level:
-  configure and build, never run on the GPU without the owner).
+  Serial, but its Views live in `CudaSpace`. Check that `cuda-release` compiles.
+  Use `--build-only` for a compile check. Follow `AGENTS.md` for CUDA runs.
 - A kernel without reductions or atomics computes the same bits on any execution space and team
   size; one with them does not. Say which, with the line.
 - Fortran `SAVE` variables allocated inside a parallel region race in WW3 itself (`IKN` in
@@ -90,12 +90,10 @@ compile the module with the flags in `<build>/model/src/CMakeFiles/ww3_lib.dir/f
 
 ## 5. Before calling it done
 
-Until the validation phase (ADR-0016) a routine is `ported`, never done: compare the optimised GIMPLE
-of the Fortran (WW3's Release flags) and of the C++ (`openmp-release`) operation by operation,
-and record it in the port report as static parity, ⚠. In the validation phase:
-
-
-`just kokkos-test serial-debug`, `just kokkos-test openmp-release`, the CUDA preset compiled,
-`just smoke-ww3-gpu`, `just full-ww3-gpu`, `just ww3-gpu-matrix <jobs> all`, `just ww3-gpu-matrix-selftest`,
-then the port report, `kokkos/ports.tsv` (`regtested`), `python3 scripts/port_score.py --write`
-and `--check`, and a dated `docs/log/` entry with what was run and what it showed.
+1. Build with `just kokkos-test serial-debug` and `just kokkos-test openmp-release`. Compile the CUDA preset.
+2. Compare each operation in the optimised GIMPLE of WW3 Fortran (Release) and C++ (`openmp-release`).
+   Record static parity in the report. Mark runtime parity ⚠.
+3. Report a translation as ported only if WW3 at the pin calls it. Wait for the owner to start validation (ADR-0016).
+4. During validation, run `just smoke-ww3-gpu`, `just full-ww3-gpu`, `just ww3-gpu-matrix <jobs> all`
+   and `just ww3-gpu-matrix-selftest`. Record the evidence in the report, `kokkos/ports.tsv` and a dated log entry.
+5. Run `python3 scripts/port_score.py --write`, then `python3 scripts/port_score.py --check`.

@@ -1,14 +1,16 @@
 # SET_UP_NSEAL_NSEALM_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Sets the number of sea points this rank holds, `NSEAL`, and its maximum over ranks, `NSEALM`:
 `NSEA` for both in a shared-memory build, the round-robin split
 `NSEAL = 1 + (NSEA-IAPROC)/NAPROC`, `NSEALM = 1 + (NSEA-1)/NAPROC` in a distributed build, or the
 PDLIB decomposition's counts on an unstructured grid. Integer arithmetic only.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -47,8 +49,10 @@ throwaway C++ unit with the openmp-release flags (g++ 16.2, no warning), 2026-10
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

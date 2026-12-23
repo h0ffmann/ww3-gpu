@@ -1,7 +1,7 @@
 # BISINIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Common initialisation of the iterative solvers of `W3PROFSMD`: checks the work-array size
 (`IPAR(1) = -2`), sets the left and right preconditioning flags from `IPAR(2)`, clears
@@ -9,7 +9,9 @@ Common initialisation of the iterative solvers of `W3PROFSMD`: checks the work-a
 tolerances `FPAR(1)`, `FPAR(2)` (`IPAR(1) = -4`, or the defaults `1.0D-6`, `1.0D-16` when
 `IPAR(1)` is not 0).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -50,8 +52,10 @@ disassembly to the CMake object, 2026-10-16; compared with a throwaway C++ unit 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

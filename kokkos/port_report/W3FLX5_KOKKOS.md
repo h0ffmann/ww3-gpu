@@ -12,7 +12,9 @@ Friction velocity `UST`, drag coefficient `CD`, roughness length `Z0` and Charno
 `W3SPR4` in place of `CALC_USTAR` (`w3src4md.F90:358-359`); the point post-processors
 `ww3_outp`, `ww3_ounp` and `gx_outp` call it too.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,8 +59,10 @@ object; compared with a C++ unit under the `openmp-release` flags plus `-ffp-con
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

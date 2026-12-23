@@ -16,7 +16,9 @@ whole spectrum first and then each partition, in `DTPRT`, one point after the ot
 `W3OUTG` section 6 and `W3IOSF` read only that table. On the Fortran path the whole `VA` came back
 from the device at every such output time for it; here only the table does.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,10 +59,12 @@ the flags and defines of WW3's CMake Release build under `switch_lab_shrd` (gfor
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`). The wall times the runs below print are one run
+None. Verify parity before you report a time (`AGENTS.md`). The wall times the runs below print are one run
 each on a machine shared with other jobs ⚠ and are not quoted.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 `VA` traffic, the checks and the commands are in
 [`PATCH.md` section 27](../src/fortran_iface/PATCH.md) and

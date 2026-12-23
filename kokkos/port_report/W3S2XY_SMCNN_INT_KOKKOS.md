@@ -1,7 +1,7 @@
 # W3S2XY_SMCNN_INT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Regridding of a field on the Spherical Multiple-Cell (SMC) grid to a regular output grid by
 nearest neighbour with a gradient correction, for `ww3_ounf` (`SMC%TYPE = 3`). Each output cell
@@ -10,11 +10,13 @@ and the gradients from `SMCGradn`; land gets `UNDEF`, and a directional field is
 radians to degrees nautical, `MOD(630 - RADE*x, 360)`. Unlike `W3S2XY_SMCNN`, a sea point
 holding `UNDEF` is not replaced by `NOVAL` (`w3smcomd.F90:784-794`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `W3S2XY_SMCNN_INT`, `model/src/w3smcomd.F90:762-798` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called only by `W3S2XY_SMC` when `SMCOTYPE == 3` (`w3smcomd.F90:851-853`), itself called by `ww3_ounf` (`ww3_ounf.F90:1277` and the other fields). No `#ifdef` inside the routine. Module `W3SMCOMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch |
+| WW3 routine | `W3S2XY_SMCNN_INT`, `model/src/w3smcomd.F90:762-798` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. Called only by `W3S2XY_SMC` when `SMCOTYPE == 3` (`w3smcomd.F90:851-853`), itself called by `ww3_ounf` (`ww3_ounf.F90:1277` and the other fields). No `#ifdef` inside the routine. The build includes module `W3SMCOMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it |
 | Kokkos code | [`../src/ww_kokkos/smco_w3s2xy_smcnn_int.hpp`](../src/ww_kokkos/smco_w3s2xy_smcnn_int.hpp): `ww::smco::w3s2xy_smcnn_int_cvq` (the copy `CVQ(1:NSEA) = S`, `:778`), `ww::smco::w3s2xy_smcnn_int_point` (one cell, `:784-794`) and `ww::smco::w3s2xy_smcnn_int` (host: copy, `SMCGradn`, then the grid, `IX` outer, `IY` inner as `:782-796`). Module state `NXO`, `NYO`, `NNIDX`, `XDIST`, `YDIST` (`w3smcomd.F90:83-114`, all `(NXO,NYO)` as `READ_SMCINT` allocates them, `:597`) and `UNDEF` (`constants.F90:85`, a variable) are arguments. The automatic arrays `CVQ(-9:NSEA)`, `GrdX(NSEA)`, `GrdY(NSEA)` (heap-allocated by gfortran per call) are caller-provided work |
 | Not ported | `SMCGradn` (`w3psmcmd.F90:2341-2539`), the callee: the host driver takes it as a callable, which the shim binds to the Fortran routine. A kernel can only run `w3s2xy_smcnn_int_point` once the gradients exist |
 | C shim | none yet; it passes `S` contiguous (the Fortran dummy is assumed-shape) |
@@ -58,11 +60,13 @@ the C++ unit compiled with the openmp-release flags (g++ 16.2), warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest reaches it: the regtests' `ww3_ounf` inputs set
+## WW3 regtests
+
+The port did not run. No regtest reaches it: the regtests' `ww3_ounf` inputs set
 `SMC%TYPE` 1 or 2 (`regtests/ww3_tp2.16/input/ww3_ounf.nml:29`, `ww3_tp2.10/input/ww3_ounf.inp:39`),
 never 3, which also needs the `smcint.ww3` file read by `READ_SMCINT` (`w3smcomd.F90:589-601`);
 no such file is in the WW3 repository.

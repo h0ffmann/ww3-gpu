@@ -1,12 +1,14 @@
 # W3KTP2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim and
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim and
 the `W3WAVE` wiring first.
 
 Propagation in spectral space for one sea point under `PR2`: refraction in direction, with the depth-refraction slope filter, and the wavenumber shift from depth and current gradients, through `W3QCK1` and `W3QCK2`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -36,11 +38,13 @@ disassembles identically to the CMake build's), read as GIMPLE and as assembly b
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a scratch translation unit that
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a scratch translation unit that
 includes the header and instantiates `w3ktp2` (so its code, `w3qck1`'s and `w3qck2`'s are
 generated) compiled with the `serial-debug` flags of `prop.cpp` (`-fsanitize=address,undefined -g
 -std=c++20 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -ffp-contract=off -fopenmp`) and at

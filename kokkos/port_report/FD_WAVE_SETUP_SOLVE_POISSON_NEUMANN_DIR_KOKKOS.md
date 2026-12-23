@@ -1,13 +1,15 @@
 # FD_WAVE_SETUP_SOLVE_POISSON_NEUMANN_DIR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The preconditioned conjugate gradient that solves the wave setup Poisson system `ASPAR * zeta = B`
 on a grid that is not unstructured (`GTYPE /= UNGTYPE`), switch `SETUP`, stopping when the
 squared residual norm `sum(r**2)` is at most `1e-8`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -59,8 +61,10 @@ warning), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,13 +1,15 @@
 # BRKDN_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Breakdown test of the stabilised biconjugate gradient solver `BCGSTAB` (`w3profsmd.F90:2049-2370`):
 true when a scalar of the iteration (`alpha`, `omega`, `FPAR(7)`) is zero (`IPAR(1) = -3`) or
 abnormal (`IPAR(1) = -9`), which ends the iteration (`:2203`, `:2263`, `:2269`, `:2314`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -43,8 +45,10 @@ Reference: the `-O3` object of `w3profsmd.F90` (WW3's CMake Release flags, gfort
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

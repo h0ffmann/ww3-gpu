@@ -1,14 +1,16 @@
 # QSPLIT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Quick-sort split of a `REAL*8` array by absolute value, permuting a companion integer array the
 same way, so that `|A(I)| >= |A(NCUT)|` for `I < NCUT` and `|A(I)| <= |A(NCUT)|` for `I > NCUT`.
 It is the SPARSKIT helper with which `ILUT` keeps the `LFIL` largest entries of a row of the
 incomplete LU factor.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -38,8 +40,10 @@ and `-ffp-contract=off`, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: WW3 never calls it (see Caller).
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: WW3 never calls it (see Caller).

@@ -1,7 +1,7 @@
 # PREPKGRID_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The grid setup of the generalized kinetic equation module of the `NL5` nonlinear source term
 (switch `NL5`, `W3GKEMD`, Gramstad and Stiassnie 2013). For the fixed radian frequencies
@@ -14,7 +14,9 @@ The grid setup of the generalized kinetic equation module of the `NL5` nonlinear
 with `Δθ = 2π / N_θ`, `Δσ_i` the centred half-difference (one-sided at the first and last bin),
 and `sin θ`, `cos θ` snapped to `0`, `±1` when the other is within `10⁻⁵` of 0.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -68,10 +70,12 @@ openmp-release flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. The routine runs once per `PrepKernelIO` call (model setup), so
+## WW3 regtests
+
+The port did not run. The routine runs once per `PrepKernelIO` call (model setup), so
 its checkpoint (ADR-0011) is an `NL5` regtest entry (`ww3_ts1` with `input_nl5_*`) once a shim
 and the caller's hunk exist.

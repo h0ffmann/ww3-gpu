@@ -1,13 +1,15 @@
 # UOST_SETGRID_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Host setup of the unresolved-obstacles source term (switch `UOST`, Mentaschi et al.): allocates
 the module object `SRCTRM` on first use and points it at grid `IGRID`. Called by `W3INIT`
 (`w3initmd.F90:545`) and on every entry of `W3WAVE` (`w3wavemd.F90:700`), both under `W3_UOST`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -43,8 +45,10 @@ checked byte-identical in disassembly to the CMake object, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

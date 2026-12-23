@@ -1,7 +1,7 @@
 # W3SNLSMD_EXPAND_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 `EXPAND` of the nonlinear high-frequency smoother `W3SNLS` (switch `NLS`): it copies the action
 spectrum `A(NTH,NFR)` into `SPEC(0:NTH+1,0:NFR+2)` with a zero row at `IFR = 0`, two tail
@@ -10,7 +10,9 @@ frequencies scaled by `FACHFA`, and one periodic direction on each side, and wri
 `XWN`, `NTH` and `NFR` by host association. The report is named with its module because `W3SNL3`
 has its own `EXPAND` (`w3snl3md.F90:644-703`, in `snl3_gmd.hpp`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -53,8 +55,10 @@ Compared with a throwaway C++ unit built with the `openmp-release` flags (g++ 16
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest switch has `NLS`, so no WW3 regtest can exercise it.
+## WW3 regtests
+
+The port did not run. No regtest switch has `NLS`, so no WW3 regtest can exercise it.

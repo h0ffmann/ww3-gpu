@@ -1,11 +1,13 @@
 # W3SBT4_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The SHOWEX bottom friction with movable bed (switch `BT4`), a source term `W3SRCE` calls per sea point inside its sub-step loop (`w3srcemd.F90:1210`, `:1342`); `ww3_outp.F90:2309`, `ww3_ounp.F90:2485` and `gx_outp.F90:1252` call it too. 1.3 % of the attributed time of the PDLIB profile.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -37,8 +39,10 @@ translator and a fresh reviewer, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

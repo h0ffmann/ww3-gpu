@@ -1,7 +1,7 @@
 # CALC_INTERP_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Setup of the experimental SMC output types 3 and 4 (regridding of a Spherical Multiple-Cell grid
 to an arbitrary regular grid). For each output cell `(I,J)` it searches, by brute force over all
@@ -9,11 +9,13 @@ sea points, the SMC cell that contains the output cell centre, and stores its in
 the east and north distances between the two centres, in metres, in `XDIST` and `YDIST`:
 `XDIST = (lon - mlon) * DERA * RADIUS * CLATS(ISEA)`, `YDIST = (lat - mlat) * DERA * RADIUS`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
-| WW3 routine | `CALC_INTERP`, `model/src/w3smcomd.F90:622-696` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. **Called by nothing**: `git grep -i calc_interp` in `WW3-noaa` finds only its definition. The types 3 and 4 read `NNIDX`, `XDIST`, `YDIST` from a `ww3_smcint` file instead (`READ_SMCINT`, `:579-605`). Translated for completeness; it can never be exercised. Module `W3SMCOMD` is compiled under switch `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`), by no NCEP or NWS switch. One `#ifdef`: `W3_RTD` (`:626-629`, `:635-637`, `:662-669`), set with `SMC` only in `switch_UKMO_uk` |
+| WW3 routine | `CALC_INTERP`, `model/src/w3smcomd.F90:622-696` at NOAA-EMC/WW3 `03adda91`, author C. Bunney. **Called by nothing**: `git grep -i calc_interp` in `WW3-noaa` finds only its definition. The types 3 and 4 read `NNIDX`, `XDIST`, `YDIST` from a `ww3_smcint` file instead (`READ_SMCINT`, `:579-605`). Translated for completeness; it can never be exercised. The build includes module `W3SMCOMD` with `SMC` (`switch_SMCMlt`, `switch_UKMO_gbl`, `switch_UKMO_uk`, regtests `ww3_tp2.10`, `ww3_tp2.14`, `ww3_tp2.16`, `mww3_test_09`; `git grep -lw SMC -- '*switch*'`). No NCEP or NWS switch selects it. One `#ifdef`: `W3_RTD` (`:626-629`, `:635-637`, `:662-669`), set with `SMC` only in `switch_UKMO_uk` |
 | Kokkos code | [`../src/ww_kokkos/smco_calc_interp.hpp`](../src/ww_kokkos/smco_calc_interp.hpp), `ww::smco::calc_interp`, an `inline` host function (it allocates its automatic arrays `mlon`, `mlat`, `olon`, `olat`, `:633`, as `std::vector`). Module state is passed in: `NSEA`, `NRLv`, `SX`, `SY`, `X0`, `Y0`, `NX`, `NY`, `IJKCel` (pointer to `IJKCel(1,-9)`), `CLATS` (pointer to `CLATS(0)`), and the output grid `SXO`, `SYO`, `DXO`, `DYO` (double), `NXO`, `NYO`; written: `DLAT`, `DLON`, `NNIDX` (with its allocated extents), `XDIST`, `YDIST` |
 | Variants | Without `W3_RTD`: the default template argument `nullptr`. With `W3_RTD`: a callable with the dummies of `W3LLTOEQ` (`w3servmd.F90:1415`) plus `PoLat`, `PoLon` (`LAMBDA_POLE` is `INOUT`); `W3LLTOEQ` itself is not part of this port |
 | Structural changes | The `ALLOCATE(xdist(nx,ny), ydist(ny,nx))` of `:646` is the caller's (the arrays are passed in, with that shape kept in the index arithmetic). The `PRINT` progress lines (`:665`, `:668`, `:675`) are not reproduced; they carry no arithmetic |
@@ -66,8 +68,10 @@ the openmp-release flags (g++ 16.2), warning-free, both instantiations.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Nothing calls the routine, so no regtest can reach it.
+## WW3 regtests
+
+The port did not run. Nothing calls the routine, so no regtest can reach it.

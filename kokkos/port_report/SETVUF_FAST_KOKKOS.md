@@ -1,7 +1,7 @@
 # SETVUF_FAST_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Computes the nodal corrections of the `TIDE_MF` analysed tidal constituents at one time and one
 latitude: the nodal factor `f`, the nodal phase `u` and the astronomical argument `V` (cycles),
@@ -13,7 +13,9 @@ of Foreman for the diurnal and semidiurnal satellites and `|XLAT|` held at 5° o
 shallow-water constituent takes `f = Π f_L2^|c|`, `V = Σ c V_L2`, `u = Σ c u_L2` over the main
 constituents it is built from. The tidal current is then `f*A*cos(V+u-g)` in the callers.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -83,8 +85,10 @@ GIMPLE and assembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

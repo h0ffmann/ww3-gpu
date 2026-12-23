@@ -1,7 +1,7 @@
 # SET_IOBPA_PDLIB_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim behind
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim behind
 `PDLIB_IOBP_INIT`'s `set_iobpa_pdlib` hook and the W3INIT hunk first.
 
 - (v) Fresh review 2026-10-16: a reviewer who did not write the translation rebuilt
@@ -21,7 +21,9 @@ node is 2, and 0 otherwise. Callers, both under `W3_PDLIB`: the tail of `PDLIB_I
 `W3INIT` right after it on computing ranks of an unstructured grid (`w3initmd.F90:921-924`), so
 it runs twice at initialisation with the same inputs.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -80,10 +82,12 @@ from the file-name line), and read as GIMPLE and disassembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`). The PDLIB profile gives the routine 0.00 s of self
+None. Verify parity before you report a time (`AGENTS.md`). The PDLIB profile gives the routine 0.00 s of self
 time (`docs/data/ww3_pdlib_gprof.tsv:87`, `just profile-case pdlib`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet, and nothing was run: no regtest, and the port's code was compiled, never linked or
 executed. What was done, 2026-10-16:

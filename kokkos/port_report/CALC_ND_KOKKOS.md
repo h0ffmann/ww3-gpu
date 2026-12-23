@@ -1,14 +1,16 @@
 # CALC_ND_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The factor `ND` of the Ng (2000) fluid-mud dissipation (switch `BT9`): with `kd = KWAVE*H_WDEPTH`,
 `ND = (2kd/sinh(2kd)) * (0.5/d - k/FAC3)`, `FAC2 = SND2/kd`, `FAC3 = 2*FAC2/(1+FAC2^2)`. Its only
 caller is `W3SBT9`, for the rock and the mud wave numbers (`w3sbt9md.F90:307`, `:355`). The
 Fortran documents neither its meaning nor its author (`:558-570`, "NA") ⚠.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -35,8 +37,10 @@ against a C++ unit with the `openmp-release` flags, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

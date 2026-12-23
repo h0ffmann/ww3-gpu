@@ -1,7 +1,7 @@
 # W3FLDH_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs a shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim
 and the `ww3_shel` wiring first.
 
 - (v) Fresh review 2026-10-16: own WW3 CMake Release build (`switch_lab_shrd`, gfortran 16.2) and
@@ -25,7 +25,9 @@ atmospheric momentum are a vector built from speed and nautical direction; winds
 plus the air-sea temperature difference (`HS`). The arithmetic is one subtraction, three
 products and a `sincosf` per new vector value; everything else is stores and copies.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -113,9 +115,11 @@ defines of `ww3_lib.dir/flags.make` plus `-fdump-tree-optimized-lineno`.
 None. No timing without parity (`AGENTS.md`), and the routine has no self time in the full
 profile.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing of the port was run. What was done, 2026-10-16 (v), in
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v), in
 `/tmp/claude-1000/fldh-scratch/` in the pinned shell
 `nix develop path:picasso/labs/pratico#ww3`:
 

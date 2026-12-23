@@ -1,7 +1,7 @@
 # INSNL5_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Initialisation of `NL5`, the generalized kinetic equation (GKE) for four-wave interactions: it
 copies the five `NL5` parameters of the grid (`QR5DPT`, `QR5OML`, `QI5DIS`, `QI5KEV`, `QI5IPL`)
@@ -9,7 +9,9 @@ into `W3GKEMD`'s state, has `PrepKernelIO` build the wavenumber grid and kernel 
 write them to `gkev?_d????.cfg`, and stores the quartet count in `QI5NNZ`. A host function, called
 once by `W3IOGR` when it writes the mod_def (`w3iogrmd.F90:1761`, under `W3_NL5`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -48,8 +50,10 @@ identical to the CMake object, read by the translator, 2026-10-16. C++: g++ 16.2
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

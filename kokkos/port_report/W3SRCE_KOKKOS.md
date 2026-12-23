@@ -20,7 +20,9 @@ both 0.001 m/s minima from `model/src/w3srcemd.F90:1071,1178,1891` at
 See the [GFS replay and scope](../../docs/WW3_FULL_MODEL_TIMING_202612.md#metocean-714-physics-on-the-three-accelerated-runtimes).
 WW3 regtest pending ⚠.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -290,7 +292,9 @@ On the resident spectrum (`513954a6`), the same command after the replay of
 0.68x; the spread of `--ww3-noaa` itself (29 to 46 s) says the load, not the change, sets these
 numbers, so they are not a speed-up or slow-down of unit 2 ⚠. A quiet machine is needed.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 (v) The resident CUDA selection passed all seven model entries on 2026-12-06.
 Five entries recorded W3SRCE execution. See the

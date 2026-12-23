@@ -2,11 +2,9 @@
 
 ## Read this before running anything
 
-**You cannot benchmark "WW3 on the GPU" because that binary does not exist.** WW3 has no
-GPU code path upstream. Any benchmark claiming otherwise is either running a research
-branch or measuring nothing.
-
-So this directory measures three separate, honest things:
+Choose the measurement that answers your question. The CPU benchmark runs WW3.
+The two Fortran examples measure isolated workloads. Neither measures the full Kokkos model.
+For that comparison, use the [model timing procedure](../docs/WW3_FULL_MODEL_TIMING_202612.md).
 
 | What | Program | Measures |
 |---|---|---|

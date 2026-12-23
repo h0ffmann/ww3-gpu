@@ -1,7 +1,7 @@
 # DRFUN_QUAD_CHENG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The residual of the IC3 "Cheng" dispersion relation for waves under a viscoelastic ice layer of
 thickness `HICE` over water of depth `DEPTH`, at a complex wavenumber `WN`: the function whose
@@ -12,7 +12,9 @@ completeness and no regtest can exercise it. Despite its name it computes in `CO
 code comment at `:3031-3033` says the original `COMPLEX(16)` locals were changed to `COMPLEX(8)`.
 No `REAL(16)` and no libquadmath call appear in the object.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -74,9 +76,11 @@ compared with that of a throwaway C++ unit compiled with the `openmp-release` fl
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: WW3 never calls `F_ZHAO_CHENG` with
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: WW3 never calls `F_ZHAO_CHENG` with
 `JUDGE == 0`.

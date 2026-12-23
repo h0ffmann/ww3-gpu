@@ -6,7 +6,9 @@ Fills the interpolation tables of nondimensional wavenumber `EWN1` and group vel
 against nondimensional frequency that `WAVNU1` reads, each entry a Newton solution of the linear
 dispersion relation at depth `h = 1` through `WAVNU2`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -49,9 +51,11 @@ byte-identical to the CMake build's inside the pinned `ww3` shell), read as GIMP
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 2026-10-16, on the CPU (Kokkos 5.2.2 OpenMP backend, gfortran/g++ 16.2.0, the pinned `ww3`
 shell), never on the GPU: `scripts/ww3-gpu.sh --ww3-gpu smoke --cpu` with

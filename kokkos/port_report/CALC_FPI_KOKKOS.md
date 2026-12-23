@@ -1,7 +1,7 @@
 # CALC_FPI_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Equivalent peak frequency from the wind input source term (Tolman and Chalikov 1996). With
 `S` the 1-D wind input, `SIN1A(k) = sum over directions of MAX(0, S)`, weighted by
@@ -9,7 +9,9 @@ Equivalent peak frequency from the wind input source term (Tolman and Chalikov 1
 tail term with `FTE` and `FTTR`; `FPI = M0/M1`, or `XFR*SIG(NK)` when `M1 < 1E-20`
 (`w3srcemd.F90:2521-2543`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,8 +59,10 @@ unit compiled with the `openmp-release` flags, warning-free (v), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Only an FLD1 or FLD2 build calls it (`ww3_ts3`, `ww3_ufs1.*`).
+## WW3 regtests
+
+The port did not run. Only an FLD1 or FLD2 build calls it (`ww3_ts3`, `ww3_ufs1.*`).

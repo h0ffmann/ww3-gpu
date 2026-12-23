@@ -1,13 +1,15 @@
 # PROP_REFRACTION_PR3_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The refraction velocity in direction (`CAD`, the `PR3` form) of one node of the unstructured grid, for the implicit scheme's spectral matrix.
 It is called per local node by `CALCARRAY_JACOBI_SPECTRAL_1` (`w3profsmd_pdlib.F90:4515,4542`)
 and `CALCARRAY_JACOBI_SPECTRAL_2` (`:4670,4699`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -38,8 +40,10 @@ Reference: the `-O3` object of `w3parall.F90` (WW3's CMake Release flags, gfortr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

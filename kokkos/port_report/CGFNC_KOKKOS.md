@@ -1,7 +1,7 @@
 # CGFNC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Linear group velocity of the TSA nonlinear transfer (switch `NL4`), from frequency `f` (Hz),
 depth `dep` (m) and phase speed `cvel` (m/s), with `kd = 2π f d / c`:
@@ -9,7 +9,9 @@ depth `dep` (m) and phase speed `cvel` (m/s), with `kd = 2π f d / c`:
 avoiding `sinh` overflow at large `kd`. Its only caller is `INSNL4`, once per depth of the depth table
 (`w3snl4md.F90:477`), building the TSA look-up tables on the first call of `W3SNL4`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -37,8 +39,10 @@ checked identical to the CMake object; the C++ unit compiled with the `openmp-re
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # W3IOGR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim,
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim,
 the hooks below filled by the ports of the routines W3IOGR calls, and the `W3IOGR` hunk first.
 
 Writes and reads the model definition file `mod_def.<ext>`: the grid, the spectral grid and the
@@ -9,7 +9,9 @@ parameters of every compiled package, as `ww3_grid` writes them and `ww3_shel` r
 read it rebuilds the few tables it derives (the rectilinear `XGRD`/`YGRD`, `MAPSTA` and `MAPST2`
 from the packed map, `MAPSF(:,3)`) and calls `DISTAB` once per process.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -169,11 +171,13 @@ not computed here.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing of the port was run. What was done, 2026-10-16 (v): a throwaway translation
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a throwaway translation
 unit that includes `iogr_w3iogr.hpp` and instantiates the four launchers on
 `Kokkos::DefaultExecutionSpace` and `w3iogr` compiled with the `openmp-release` flags (`-O3
 -march=x86-64-v3 -fopenmp -Wall -Wextra -Wpedantic -ffp-contract=off`, Kokkos 5.2.2 OpenMP of

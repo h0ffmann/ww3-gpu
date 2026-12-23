@@ -7,7 +7,9 @@ Reflection of wave energy by shorelines, unresolved islands and icebergs (switch
 source term `W3SRCE` calls per sea point (`w3srcemd.F90:2311-2313`, `A = SPEC`, `DT = DTG`,
 `S = VREF`). NOAA's `switch_NWS_rwps` selects it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -72,10 +74,12 @@ regular grid and `SI(IX)` for non-PDLIB unstructured grids
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a translator and a fresh reviewer
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a translator and a fresh reviewer
 each compared the C++ object (`openmp-release` flags) with the Fortran object; the reviewer found
 no arithmetic defect.

@@ -1,7 +1,7 @@
 # W3SNL3MD_EXPAND_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 `EXPAND` of the Generalized Multiple DIA `W3SNL3` (switch `NL3`): it writes the action spectrum
 `A(NTH,NFR)` as the energy density `A*TPI*XSI/XCG` into `SPEC(1-NTHMAX:NTH+NTHMAX,NFRMIN:NFRMAX)`,
@@ -11,7 +11,9 @@ wrapping. It is contained in `W3SNL3` and reads `A`, `XCG`, `XSI`, `FACHFE` and 
 host association. The report is named with its module because `W3SNLS` has its own `EXPAND`
 ([`W3SNLSMD_EXPAND_KOKKOS.md`](W3SNLSMD_EXPAND_KOKKOS.md)).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -52,9 +54,11 @@ inlined into `W3SNL3`. Compared with a throwaway C++ unit built with the `openmp
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. The `ww3_ts1` regtest with `switch_ST4_GMD` compiles `NL3` and would
+## WW3 regtests
+
+The port did not run. The `ww3_ts1` regtest with `switch_ST4_GMD` compiles `NL3` and would
 exercise `EXPAND` through `W3SNL3` once that is wired.

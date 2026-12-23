@@ -8,7 +8,9 @@ comes from an inlined, reduced `WAVNU1` on the `DISTAB` table. `W3SRCE` calls it
 (`w3srcemd.F90:1142`, `:1891`); the point post-processors call it too (`ww3_outp.F90:1988`,
 `ww3_ounp.F90:2146`, `gx_outp.F90:1094` and their siblings).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -63,8 +65,10 @@ throwaway C++ unit built with the `openmp-release` flags (g++ 16.2.0, warning-fr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

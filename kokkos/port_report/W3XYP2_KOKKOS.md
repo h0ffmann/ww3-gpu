@@ -1,12 +1,14 @@
 # W3XYP2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim and
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim and
 the `W3WAVE` wiring first.
 
 Spatial propagation of one spectral component on a regular grid with `PR2` and UQ: the sub-steps, the two `W3QCK3` sweeps, the boundary input and the swell-age diffusion correction for linear dispersion.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -36,11 +38,13 @@ translator, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a scratch translation unit that
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a scratch translation unit that
 includes the header and calls `w3xyp2` from a non-inline function, so its code is generated,
 compiled with the `serial-debug` flags of `prop.cpp` (sanitizers, `-Wall -Wextra -Wpedantic
 -Wshadow -Wconversion`, `-ffp-contract=off`) with no warning, and at `-O3` with no FMA and no libm

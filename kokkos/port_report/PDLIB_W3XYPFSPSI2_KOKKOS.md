@@ -13,7 +13,9 @@ Explicit advection of one spectral component on the unstructured grid by the PSI
 (fluctuation splitting with a limiter), with its CFL sub-stepping, the sibling of
 [`PDLIB_W3XYPFSN2`](PDLIB_W3XYPFSN2_KOKKOS.md), under `PDLIB`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -55,9 +57,11 @@ Reference: the `-O3` object of `w3profsmd_pdlib.F90` (WW3's CMake Release flags,
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Wired 2026-12-04 (unit M6b): `just kokkos-test serial-debug` and `openmp-release` build the
 shim; the fork built with `WW3GPU_SWITCH=switch_lab_pdlib bash scripts/ww3-gpu.sh --ww3-gpu full

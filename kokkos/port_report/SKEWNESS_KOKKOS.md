@@ -1,7 +1,7 @@
 # SKEWNESS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The skewness parameters of a nearly Gaussian sea surface at each sea point, after Srokosz (1986,
 J. Geophys. Res. 91, 995-1006) with Zakharov's second-order coefficients, and from them the
@@ -9,7 +9,9 @@ electromagnetic bias `EMBIA1` and tracker bias `EMBIA2` of an altimeter. `W3OUTG
 only when output field 8-7, 8-8 or 8-9 (`SKW`, `EMB`, `EMC`) is requested (`w3iogomd.F90:2355-2357`);
 `ww3_ts1` requests all three (`regtests/ww3_ts1/input/ww3_shel.nml:24`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -63,8 +65,10 @@ of `ref2/build_lab`. Compared with a throwaway C++ unit compiled with the `openm
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

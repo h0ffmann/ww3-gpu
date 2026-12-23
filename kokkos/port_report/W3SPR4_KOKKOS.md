@@ -5,14 +5,16 @@
 
 ST4 mean spectral parameters (energy, mean frequencies and wavenumber, peak), and the friction velocity through `CALC_USTAR`. Only the non-`W3_FLX5` branch: `ww_st4_init` refuses `W3_FLX5`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
 | WW3 routine | `W3SPR4`, `model/src/w3src4md.F90:142-384` at `WW3@bb08623a` (the same lines at NOAA-EMC/WW3 `03adda91`) |
 | Kokkos code | [`../src/ww_kokkos/st4_spr4.hpp`](../src/ww_kokkos/st4_spr4.hpp), a per-point device function `w3spr4_point`, launched by `ww_spr4` |
 | C shim | [`../src/fortran_iface/st4_shim.cpp`](../src/fortran_iface/st4_shim.cpp); parameters and arrays in [`st4_params.hpp`](../src/ww_kokkos/st4_params.hpp), [`st4_arrays.hpp`](../src/ww_kokkos/st4_arrays.hpp) |
-| WW3 side | `w3kokkosmd.F90`, `w3initmd.F90`, `w3srcemd.F90` on the h0ffmann/WW3 branch `ww3-gpu/kokkos-st4` (`c9a6a0c6`); the `WW3/` pin is not moved yet |
+| WW3 side | `w3kokkosmd.F90`, `w3initmd.F90`, `w3srcemd.F90` on the h0ffmann/WW3 branch `ww3-gpu/kokkos-st4` (`c9a6a0c6`); the `WW3/` pin still points to the earlier revision |
 | Phase | 1: copy in, kernel, copy out, one point per call, inside `!$OMP CRITICAL (WW_KOKKOS_ST4)`; Kokkos::Serial inside an OpenMP region |
 | Plan | [`ST4_KOKKOS_PLAN_202610.md`](../../docs/ST4_KOKKOS_PLAN_202610.md), issue #45 |
 
@@ -48,7 +50,9 @@ Edge cases, not on finite valid inputs:
 None. No timing without parity: nothing is timed before the ST4 regtest replay passes on the
 same commit (`AGENTS.md`, "No timing without parity").
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 (v) The serial OpenMP selection passed strict comparison on 2026-12-06.
 This routine ran in 44 entries. See the

@@ -1,7 +1,7 @@
 # WND2Z0M_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Bulk momentum roughness length z0 from the 10 m neutral wind: the 2016 HWRF fit, a piecewise
 polynomial in `U10` (`znot_m_v1`, `w3fld1md.F90:1351-1361`) followed by the `icoef_sf=4` drag
@@ -10,7 +10,9 @@ reduction of `znot_wind10m` (`:1366-1373`), with `U10` capped at 85 m/s (`:1348`
 bulk fail-safe (`w3fld2md.F90:577`); `W3FLD1` calls it only in its fail-safe branch
 (`w3fld1md.F90:767`). The routine lives in `W3FLD1MD`, which both switches compile.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -55,8 +57,10 @@ object; the routine's assembly is the same in both. Against it, a C++ unit with 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # W3IOPP_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked for
-translation only, with no test run (2026-10-16). Its checkpoint (ADR-0011) needs a shim that
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that
 fills the hooks below and the `w3iopp` hook of the Kokkos `W3INIT` (`init_w3init.hpp`), and the
 `W3INIT` hunk.
 
@@ -36,7 +36,9 @@ these tables from `pnt_wght.<ext>.nc` when that file exists, and otherwise write
 `out.pnt_wght.<ext>.nc`. `W3INIT` calls it once per grid when point output is requested
 (`w3initmd.F90:1262`, the non-MPI call).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -131,9 +133,11 @@ build under `switch_lab_shrd` (gfortran 16.2.0, pinned `ww3` shell), whose `.tex
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet: no WW3 regtest, and the port's driver was never run inside WW3; only the fresh
 review's throwaway harnesses with mock hooks ran it (above). Throwaway programs also compared the two float edits, the four warning FORMATs and the list-directed

@@ -1,7 +1,7 @@
 # W3SETG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the `W3INIT`/`W3IOGR`/`W3WAVE` wiring first. One fresh review, below.
 
 - (v) Fresh review 2026-10-16: WW3's CMake `ww3_lib` rebuilt from `WW3-noaa/` (`03adda91`,
@@ -35,7 +35,9 @@ allocate (`w3gdatmd.F90:1900`, `:2116`, `:3273`), by `W3GNTX` (`:3027`), by `W3I
 (`w3iogrmd.F90:569`), `W3INIT` (`w3initmd.F90:534`) and `W3WAVE`, which skips it when
 `IGRID` already equals `IMOD` (`w3wavemd.F90:695`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -220,7 +222,9 @@ the pinned `ww3` shell (`nix develop picasso/labs/pratico#ww3`) with the Fortran
 
 None. No timing without parity (`AGENTS.md`), and the routine only moves indices.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet, and the port's code was never run inside WW3. What was done, 2026-10-16 (v), in the
 pinned `ww3` shell (gfortran and g++ 16.2, Kokkos 5.2.2 OpenMP):

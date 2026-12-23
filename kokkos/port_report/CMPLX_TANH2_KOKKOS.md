@@ -1,7 +1,7 @@
 # CMPLX_TANH2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Complex hyperbolic tangent of the viscoelastic sea-ice module (switch `IC5`), written as
 `tanh(x) = (1 - exp(-2x)) / (1 + exp(-2x))` to avoid the overflow of `sinh/cosh` for large `kh`.
@@ -10,7 +10,9 @@ complex ice-covered dispersion relation, itself called by `NR_ROOT` (`:1880`, `:
 `FSDISP` (`:875`). Upstream comment (`:2214-2215`): the formula misbehaves as `x -> -inf`, "in our
 cases x is alway >0" ⚠ (not checked).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -64,8 +66,10 @@ flags, warning-free.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

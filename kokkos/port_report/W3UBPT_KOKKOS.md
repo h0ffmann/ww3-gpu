@@ -1,12 +1,14 @@
 # W3UBPT_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 Spectra at the active boundary points: the space interpolation, with the four weights `RDBPI`, of
 the two boundary spectra `W3IOBC` read (`ABPI0` at `TBPI0`, `ABPIN` at `TBPIN`), converted from
 sigma spectra by `CG/SIG2`, into `BBPI0` and `BBPIN`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -43,9 +45,11 @@ equal to the CMake build's, 2026-11-12).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested, postponed to the validation phase (ADR-0016). Not wired: no shim, no caller hunk.
 Compiled with no warning under the `openmp-release` flags and at `-O0 -g

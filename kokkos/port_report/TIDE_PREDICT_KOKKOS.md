@@ -1,7 +1,7 @@
 # TIDE_PREDICT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Reconstructs a tidal series from the harmonic analysis of `W3TIDEMD` and measures its misfit: for
 each series `IDEF` and time index `I`, the mean `TIDE_AMPC(1)` (plus a linear trend
@@ -10,7 +10,9 @@ with the nodal factor `f`, nodal phase `u` and astronomical argument `V` returne
 residual is `DATAIN − PREDICTED`; `RMSR = sqrt(Σr²/(N − 2·TIDE_MF))` and `SDEV = sqrt(Σr²/N)`.
 `TIDE_PREDICT_ONLY` (`:2571-2617`) is the same sum without the residual statistics.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -58,8 +60,10 @@ with the `openmp-release` flags (no warning), `VUF` an external call, 2026-10-16
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

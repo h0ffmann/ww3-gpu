@@ -1,7 +1,7 @@
 # BALANCING_MATRIX_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Balancing of a square `REAL` matrix by integer powers of the radix (Numerical Recipes' `balanc`),
 a similarity transformation that leaves the eigenvalues unchanged and reduces their sensitivity to
@@ -12,7 +12,9 @@ gfortran `-O3` does not inline it: `POLYROOTS` calls the out-of-line
 `__w3sic5md_MOD_balancing_matrix` (a `call` with its relocation in the object of `build_mixb`, (v)
 2026-10-16).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -57,8 +59,10 @@ compared with a throwaway C++ unit under the `openmp-release` flags (g++ 16.2, w
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,14 +1,16 @@
 # ASTR_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The five mean longitudes of the tidal ephemerides (sun `h`, solar perigee `pp`, moon `s`, lunar
 perigee `p`, negative of the lunar ascending node `np`) in cycles, from cubic polynomials in the
 time `d1` in days, and their rates in cycles per 365 days (Explanatory Supplement to the
 Astronomical Ephemeris, 1961, as cited at `w3tidemd.F90:920-923`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -40,8 +42,10 @@ instructions are the same, so it has one variant. Compared with a C++ unit built
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

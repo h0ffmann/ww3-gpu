@@ -1,7 +1,7 @@
 # POLYROOTS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Roots of a real polynomial `P(x) = c_n x^n + ... + c_0` as the eigenvalues of its companion
 (upper Hessenberg) matrix, Numerical Recipes' `zrhqr`: `POLYROOTS` builds the matrix, balances it
@@ -9,7 +9,9 @@ with `BALANCING_MATRIX` and hands it to `EIG_HQR` (QR iteration on a Hessenberg 
 `W3SIC5` (switch `IC5`) its only caller is `FSDISP` (`w3sic5md.F90:853`, `CALL POLYROOTS(6, ...)`),
 which solves the ice-covered dispersion relation for each frequency.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -51,8 +53,10 @@ compared with a throwaway C++ unit under the `openmp-release` flags (g++ 16.2, w
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # W3IOGO_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked for
-translation only, with no test run (2026-10-16). Its checkpoint (ADR-0011) needs a shim, the
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim, the
 `W3WAVE` wiring, the hooks below filled and WW3's regtests.
 
 - (v) Fresh review 2026-10-16: `w3iogomd.F90` preprocessed with the `flags.make` defines
@@ -43,7 +43,9 @@ orbital velocity as Cartesian components. `W3WAVE` calls it (`w3wavemd.F90:2656`
 `W3OUTG` at every gridded output time; `ww3_outf`, `ww3_grib`, `gx_outf` and `ww3_gint` read
 with it (`ww3_outf.F90:245`, `ww3_gint.F90:823`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -201,11 +203,13 @@ with `objdump -dr`. 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing of the port was run. Test code was run, not the port: a standalone gfortran
+## WW3 regtests
+
+The port did not run. Test code was run, not the port: a standalone gfortran
 program for the format, list-directed, IOSTAT and allocation facts above, and scratch Python
 scripts that read WW3-written `out_grd.ww3` files and the sources. Compiled, 2026-10-16 (v), in the
 pinned `#ww3` shell (gfortran and g++ 16.2.0, Kokkos 5.2.2 OpenMP):

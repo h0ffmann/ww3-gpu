@@ -1,7 +1,7 @@
 # F_ZHAO_V1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its `JUDGE /= 0` branch calls `FUNC1_ZHAO`, which is not
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its `JUDGE /= 0` branch calls `FUNC1_ZHAO`, which is not
 ported: the header takes it as a callable argument.
 
 A helper of the IC3 sea-ice source term, "V1" path: the function whose complex root
@@ -12,7 +12,9 @@ called by `WN_CMPLX_V1` with `JUDGE = 0` (`:953`, `:972`) and `JUDGE = 1` (`:958
 `:977`, `:1090`, `:1097`); the chain is reached from `W3IC3WNCG_V1`, called by `W3SIC3` (`:549`)
 and `W3WAVE` (`w3wavemd.F90:1063`) when `IC3CHENG` is false.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -56,8 +58,10 @@ throwaway C++ unit (`f_zhao_v1` with an external function as `func1`) compiled w
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,13 +1,15 @@
 # PDLIB_W3XYPFSFCT2_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). One deliberate departure awaits the owner's decision (below).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. One deliberate departure awaits the owner's decision (below).
 
 Explicit advection of one spectral component on the unstructured grid by flux-corrected
 transport (FCT), the third explicit scheme beside [N](PDLIB_W3XYPFSN2_KOKKOS.md) and
 [PSI](PDLIB_W3XYPFSPSI2_KOKKOS.md), under `PDLIB`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -55,8 +57,10 @@ Reference: the `-O3` objects of `w3profsmd_pdlib.F90` for `switch_PDLIB` and wit
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet, and nothing was run; no regtest reaches it.

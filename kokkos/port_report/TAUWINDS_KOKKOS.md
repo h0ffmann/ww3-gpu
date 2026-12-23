@@ -1,6 +1,8 @@
 # TAUWINDS_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3SIN6`, behind `WW_KOKKOS_SIN6` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3SIN6`.
+The switch defaults to off (`WW_KOKKOS_SIN6`).
 
 `TAUWINDS(SDENSIG,CINV,DSII)`, a private function of the ST6 source-term module `W3SRC6MD`: the
 wave-supported (form) stress carried by the wind input,
@@ -13,7 +15,9 @@ with `SDENSIG` the direction-integrated input in m2/(rad Hz) (or its x or y comp
 `SDENS10Hz*LF10Hz`) and `TAU_WAVE_ATMOS` (`:1314-1315`); the call at `:1115` is `W3_T6` test
 output.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -52,8 +56,10 @@ compared with a throwaway C++ unit compiled with the `openmp-release` flags, 202
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

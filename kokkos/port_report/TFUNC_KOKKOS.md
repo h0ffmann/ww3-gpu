@@ -1,7 +1,7 @@
 # TFUNC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The kernel function of the generalized kinetic equation module of the `NL5` nonlinear source
 term (switch `NL5`, `W3GKEMD`, Gramstad and Stiassnie 2013): the four-wave interaction
@@ -16,7 +16,9 @@ the `VmFunc`/`VpFunc` products with `1/(ω_{0+1} ∓ ω_0 ∓ ω_1)` (virtual st
 `ω = √(g q)` and `q = k tanh(kd)` from `QFunc`. `L56` and `ω_{0+1}`, `ω_{2+3}` stay 0 when
 `|k0x+k1x| ≤ ε` and `|k0y+k1y| ≤ ε` (`ε = EPSILON(100.0)`), where `ω_{0+1} = 0` would divide by 0.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -75,8 +77,10 @@ can be compared.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

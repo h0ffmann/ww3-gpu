@@ -1,13 +1,15 @@
 # SIG2WN_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Wavenumber `k` from radian frequency `σ` and depth `h` on the linear dispersion relation
 `σ² = g k tanh(k h)`, by Newton iteration from the deep-water value `σ²/g`, used by the
 Reichl flux parametrisations (switches `FLD1`, `FLD2`) to build the wavenumber grid and the tail.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -45,8 +47,10 @@ C++ unit compiled with the `openmp-release` flags, warning-free, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # DRFUN_DBLE_CHENG_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The residual of the IC3 "Cheng" dispersion relation for waves under a viscoelastic ice layer of
 thickness `HICE` over water of depth `DEPTH`, at a complex wavenumber `WN`: the function whose
@@ -15,7 +15,9 @@ multiplied out (`JUDGE == 1`). `F_ZHAO_CHENG` is called by `CMPLX_ROOT_MULLER_CH
 default (`w3gridmd.F90:2929`), so this routine is on the path of every IC3 regtest run with
 `IC3CHENG = T` (⚠ which of its branches a given regtest takes was not checked).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -75,8 +77,10 @@ compared with that of a throwaway C++ unit compiled with the `openmp-release` fl
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

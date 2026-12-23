@@ -10,7 +10,9 @@ then iterates the friction velocity `u*` until the wave-supported stress plus th
 and returns `u*`, its direction and the Charnock parameter. `W3SRCE` calls it after the time loop when
 `U10ABS > 10` m/s and `HSTOT > 0.5` m, with `FPI` from `CALC_FPI`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -48,10 +50,12 @@ build with the `ww3_ufs1.2` switch (gfortran 16.2.0, pinned shell), read stateme
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`). The GFS-Wave profile puts `w3fld2` at 11.8 % of the run
+None. Verify parity before you report a time (`AGENTS.md`). The GFS-Wave profile puts `w3fld2` at 11.8 % of the run
 (`docs/data/ww3_gfs_gprof.tsv`, goal be5bdbea-3817).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 WW3's regtest matrix has not run on it (ADR-0016). CPU replay of 2026-10-19 (Kokkos OpenMP backend, never the GPU):
 `scripts/ww3-gpu.sh --ww3-gpu smoke --cpu --kokkos SRCE` and `... full ...` with `WW_KOKKOS_STRICT=1` and

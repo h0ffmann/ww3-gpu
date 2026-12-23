@@ -1,7 +1,7 @@
 # NR_ROOT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The Newton-Raphson iteration of `W3SIC5` (switch `IC5`) for the complex wavenumber `k` of the
 viscoelastic sea-ice dispersion relation: from `K0 = GUESS` (a root of `POLYROOTS`), repeat
@@ -11,7 +11,9 @@ stops after `IC5PARS(6)` iterations (`w3sic5md.F90:1876-1915`). `C1`, `C2`, `GUE
 `COMPLEX(KDPC)` = `COMPLEX(8)` (`:143`, `:1854`; the header table at `:1797` calls `C2` real, the
 declaration makes it complex), `H` is `REAL(KDP)`. Its only caller is `FSDISP` (`:875`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -65,7 +67,9 @@ compared with a throwaway C++ unit under the `openmp-release` flags (g++ 16.2, w
 
 None. No timing without parity.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. Its checkpoint (ADR-0011) needs a shim and `FSDISP`'s caller hunk;
+## WW3 regtests
+
+The port did not run. Its checkpoint (ADR-0011) needs a shim and `FSDISP`'s caller hunk;
 the regtests that compile it are the `IC5` cases of `ww3_tic1.1`.

@@ -1,7 +1,7 @@
 # W3FLGRDUPDT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Flag logic run once by `W3INIT`: an output field that needs a frequency range (`EF`, `TH1M`,
 `STH1M`, `TH2M`, `STH2M` of group 3; `USF`, `USP`, `P2L` of group 6) is switched off in
@@ -9,7 +9,9 @@ Flag logic run once by `W3INIT`: an output field that needs a frequency range (`
 `P2MSF`), with a warning when it had been requested; then the group flags `FLGD(3)`, `FLG2(3)`,
 `FLGD(6)`, `FLG2(6)` are set to `ANY` of their group's fields. No floating-point arithmetic.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -47,8 +49,10 @@ object of `build_lab`; compared with a throwaway C++ unit compiled warning-free 
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

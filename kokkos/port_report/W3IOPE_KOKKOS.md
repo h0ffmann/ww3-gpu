@@ -1,7 +1,7 @@
 # W3IOPE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked for
-translation only, with no test run (2026-10-16). Its checkpoint (ADR-0011) needs a shim that
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that
 hands it the module arrays and `OUTPTS(IMOD)%OUT2`, and the `WW_W3WAVE_W3IOPE_IOPO` hook of the
 Kokkos `W3WAVE` (`wave_w3wave_hooks.hpp`) or a `W3WAVE` hunk calling it.
 
@@ -43,7 +43,9 @@ which turns the action density `A` on the storage grid into the variance density
 the ice edge moves (`:930-931`). `W3WAVE` calls it on the point-output process
 (`w3wavemd.F90:2690`); `ww3_multi`'s `WMWAVE` does too (`wmwavemd.F90:1367`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -127,9 +129,11 @@ and an object with the `openmp-release` flags (`g++ 16.2.0 -O3 -march=x86-64-v3
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not yet: no WW3 regtest, and the port was never run. Compiled, 2026-10-16 (v):
 

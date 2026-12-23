@@ -1,13 +1,17 @@
 # INPTAB_KOKKOS
 
-**Status:** ported, phase 1 (translated). Wired: WW3 at the `WW3/` pin (`357f575c`) runs it inside the Kokkos `W3KOKKOS_ST2_SETUP`, behind `WW_KOKKOS_SPR2, SIN2 or SDS2` (default off); not regtested: compiled, never run inside WW3 (the owner, 2026-10-16).
+**Status on 2026-10-16 (owner):** Phase 1 compiled. No WW3 run or regtest took place.
+WW3 at `357f575c` calls the routine inside the Kokkos `W3KOKKOS_ST2_SETUP`.
+The switch defaults to off (`WW_KOKKOS_SPR2, SIN2 or SDS2`).
 
 The table of the Chalikov and Belevich (1993) wind-wave interaction parameter that the
 Tolman and Chalikov (1996) input term `W3SIN2` (switch `ST2`) interpolates bilinearly in the
 non-dimensional apparent frequency and the drag coefficient (`BETATB`, `DSIGA`, `DDRAG`), built
 once per process: a host function.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +48,10 @@ recompiled with `-fdump-tree-optimized-lineno` and checked identical to the CMak
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

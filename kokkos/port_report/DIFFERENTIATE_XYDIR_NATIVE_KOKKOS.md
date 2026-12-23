@@ -1,7 +1,7 @@
 # DIFFERENTIATE_XYDIR_NATIVE_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The x and y derivatives `DVDX`, `DVDY` of a nodal field `VAR` on the unstructured (PDLIB)
 triangular grid of the wave setup module (`w3wavset`, switch `SETUP`): per triangle, the
@@ -12,7 +12,9 @@ exchanges. Nothing in WW3 calls it: the only call is commented out in `DIFFERENT
 (`w3wavset.F90:434`), which calls `DIFFERENTIATE_XYDIR_MAPSTA` instead. It is translated for
 completeness and cannot be exercised by any regtest.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -59,9 +61,11 @@ flags (warning-free), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest switch compiles `w3wavset.F90`, and nothing in WW3 calls
+## WW3 regtests
+
+The port did not run. No regtest switch compiles `w3wavset.F90`, and nothing in WW3 calls
 this routine.

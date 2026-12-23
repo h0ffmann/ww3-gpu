@@ -1,7 +1,7 @@
 # CALDATT_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 Conversion of a Julian day number to calendar day, month and year (Numerical Recipes, 2nd ed.,
 `caldat`, with day and month swapped in the argument list), in default `REAL`. Its only caller is
@@ -10,7 +10,9 @@ Conversion of a Julian day number to calendar day, month and year (Numerical Rec
 translated for completeness and can never be exercised by a regtest. `W3TIMEMD` has its own
 `CALDAT` (`w3timemd.F90:794-836`), which the Fortran comment at `:1286` says should replace it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -45,8 +47,10 @@ throwaway C++ unit (openmp-release flags, `-ffp-contract=off`), 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: nothing calls its caller.
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: nothing calls its caller.

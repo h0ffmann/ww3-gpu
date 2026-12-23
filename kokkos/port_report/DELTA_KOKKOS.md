@@ -1,7 +1,7 @@
 # DELTA_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A helper of the IC3 sea-ice source term: the bin widths of a discretised function, one-sided
 differences at both ends and the centred difference halved inside. `W3IC3WNCG_V1` uses it for the
@@ -10,7 +10,9 @@ group velocity in ice, `CG_IC3 = DELTA(SIGMA) / DELTA(WN_R)` (`w3sic3md.F90:827`
 is not used (`w3wavemd.F90:1063`). The routine's own remark (`:1762-1763`) says the Cheng update
 does not use it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -52,8 +54,10 @@ against those of a throwaway C++ unit compiled with the `openmp-release` flags a
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

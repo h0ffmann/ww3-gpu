@@ -6,7 +6,9 @@ Damping of waves by sea ice with empirical, frequency-dependent attenuation (swi
 source term `W3SRCE` calls per sea point (`w3srcemd.F90:1381` and `:2164`, with `SPEC` and
 `CG1`). NOAA's `switch_NWS_rwps` selects it.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -41,11 +43,13 @@ read as GIMPLE and assembly, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v): a translator and a fresh reviewer
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v): a translator and a fresh reviewer
 each compared the C++ object (`openmp-release` flags) with the Fortran object; the reviewer found
 no defect.
 

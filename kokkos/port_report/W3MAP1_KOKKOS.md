@@ -1,13 +1,15 @@
 # W3MAP1_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12). Batch 4, unit U3.
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran. Batch 4, unit U3.
 
 The propagation maps of the `PR1` (first-order upwind) scheme: `FACVX` and `FACVY`, the reciprocal
 of the number of wet points among the two that bound a cell face in X and in Y (0 when none, with
 the closure of a simple or tripole grid), and the spectral index maps `IS0` and `IS2` (previous
 and next direction bin, cyclic in direction).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -46,9 +48,11 @@ disassembly equals the CMake object's (`objdump -d`, v, 2026-11-12).
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller hunk.
 

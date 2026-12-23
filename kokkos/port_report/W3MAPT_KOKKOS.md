@@ -6,7 +6,9 @@ The map `MAPTRN` of the `PR3`/`UQ` scheme: a sea point whose smallest cell-bound
 transparency (`ATRNX`, `ATRNY`, from `W3UTRN`) is below `TRNMIN = 0.95` is flagged, so the
 propagation turns the GSE alleviation off there.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -39,9 +41,11 @@ rebuilt by the translator byte-identical to the CMake build's object, 2026-10-16
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 2026-10-16, on the CPU (Kokkos 5.2.2 OpenMP backend, gfortran/g++ 16.2.0, the pinned `ww3`
 shell), never on the GPU: `scripts/ww3-gpu.sh --ww3-gpu full --cpu` with

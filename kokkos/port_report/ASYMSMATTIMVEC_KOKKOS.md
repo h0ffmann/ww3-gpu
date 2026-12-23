@@ -1,7 +1,7 @@
 # ASYMSMATTIMVEC_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 A subroutine of the generalized kinetic equation module of the `NL5` nonlinear source term
 (switch `NL5`, `W3GKEMD`, Gramstad and Stiassnie 2013): the product `y = (A + s Aᵀ) x` of an
@@ -9,7 +9,9 @@ upper triangular sparse matrix `A` in compressed sparse row (CSR) storage with a
 with `s = Symb`. Its only caller passes `s = -1`, the antisymmetric case that expresses
 `dN₁/dt = -dN₃/dt` of the four-wave interaction.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -44,8 +46,10 @@ openmp-release flags, read operation by operation, 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

@@ -1,7 +1,7 @@
 # W3NAUX_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: the owner asked
-for translation only on 2026-10-16, with no test run. Its checkpoint (ADR-0011) needs the shim
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs the shim
 and the wiring of the programs that call it (`ww3_shel.F90:447` and the other `CALL W3NAUX`
 sites) first.
 
@@ -21,7 +21,9 @@ Allocates `WADATS(NGRIDS)`, the per-model array of `TYPE WADAT`, sets the module
 `NADATA = NGRIDS`, and gives each model's scalar counters and flags their first value. It does no
 floating-point arithmetic and allocates no array component: that is `W3DIMA`'s job, model by model.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -125,9 +127,11 @@ the pinned `ww3` shell, the Fortran flags of WW3's CMake Release build
 
 None. No timing without parity (`AGENTS.md`), and the routine runs once per program at set-up.
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. What was done, 2026-10-16 (v), in
+## WW3 regtests
+
+The port did not run. Checks on 2026-10-16 (v), in
 `/tmp/claude-1000/naux-scratch/`:
 
 1. WW3's CMake configure and `ww3_lib` build at the pin with `-DCMAKE_BUILD_TYPE=Release

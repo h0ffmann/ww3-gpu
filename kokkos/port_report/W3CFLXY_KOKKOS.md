@@ -1,7 +1,7 @@
 # W3CFLXY_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The largest Courant-Friedrichs-Lewy (CFL) number of spatial advection over every frequency and
 direction of one sea point, `max over (k, θ) of DTG·max(ċ_p, ċ_q)` with
@@ -9,7 +9,9 @@ direction of one sea point, `max over (k, θ) of DTG·max(ċ_p, ċ_q)` with
 `c_y = sin θ · c_g (+ V)`. A diagnostic: it fills `CFLXYMAX(JSEA)` for the CFX output field and
 changes no spectrum.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -49,8 +51,10 @@ with `-DW3_MGP` added; compared with a throwaway C++ unit under the `openmp-rele
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

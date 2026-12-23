@@ -1,6 +1,6 @@
 # W3CGDM_R4_KOKKOS
 
-**Status:** translated, phase 1, not wired, not regtested (2026-11-12).
+**Status on 2026-11-12:** Phase 1 translation only. WW3 did not call the Kokkos routine. No regtests ran.
 
 The metric of a curvilinear grid at each output point. The derivatives of the physical
 coordinates `(x,y)` with respect to the index coordinates `(p,q)` come from finite differences
@@ -9,7 +9,9 @@ From those derivatives it returns the covariant metric `gpp`, `gqq`, `gpq`, the 
 `sqrt(g)`, the scale factors `hp`, `hq`, the contravariant metric, the inverse derivatives
 `dp/dx .. dq/dy`, `cos(alpha)` and the local grid rotation.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -70,9 +72,11 @@ as GIMPLE and assembly:
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Not regtested: postponed to the validation phase (ADR-0016). Not wired: no shim and no caller
 hunk in the fork.

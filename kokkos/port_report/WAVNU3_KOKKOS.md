@@ -10,7 +10,9 @@ at fork `013821bd`; no model run and no regtest (ADR-0016).
 Wavenumber and group velocity from frequency and depth by an explicit approximation, the one
 `PDLIB` builds use in place of `WAVNU1`.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -34,9 +36,11 @@ Reference: the `-O3` object of `w3dispmd.F90` (WW3's CMake Release flags, gfortr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
+
+## WW3 regtests
 
 Wired 2026-12-04 (unit M6b): the build gates compiled it, no model run, no regtest
 (ADR-0016).

@@ -1,7 +1,7 @@
 # PDLIB_JACOBI_GAUSS_SEIDEL_BLOCK_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16). Its checkpoint (ADR-0011) needs a shim that implements the
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran. Its checkpoint (ADR-0011) needs a shim that implements the
 MPI hooks, the U_JAC contract below and the `W3WAVE` hunk.
 
 The implicit solver of WW3's unstructured grids: per time step, it assembles the sparse system
@@ -10,7 +10,9 @@ nodes until a convergence test passes, with an optional limiter. It is 37.5 % of
 time of the PDLIB profile (`docs/data/ww3_pdlib_gprof.tsv`, `ww3_tp2.17` grid c), the most
 expensive routine there.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -72,8 +74,10 @@ for `switch_PDLIB`, with `REF1` and with `TRNK`, read by the translator and a fr
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

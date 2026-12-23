@@ -1,7 +1,7 @@
 # FIFO_ADD_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 `FIFO_ADD` pushes one spectral bin onto the ring queue `IQ(NSPEC)` that `PT_FLD` uses for the
 incremental flooding of the watershed partitioning (`w3partmd.F90:1103-1113`). It is an internal
@@ -11,7 +11,9 @@ for partitioned output (`w3iosfmd.F90:278`). `w3partmd.F90` is in WW3's uncondit
 (`model/src/cmake/src_list.cmake:39`), so every switch compiles it; it runs only when a regtest
 asks for partitioned output ⚠ (the entries were not enumerated).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -43,8 +45,10 @@ the CMake object, read 2026-10-16.
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

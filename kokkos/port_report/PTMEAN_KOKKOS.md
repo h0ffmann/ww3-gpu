@@ -1,7 +1,7 @@
 # PTMEAN_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The integrated parameters of each spectral partition, the last step of `W3PART`'s watershed
 partitioning: for the whole spectrum (column 0) and each partition, `XP(1:15)` holds Hs, peak
@@ -12,7 +12,9 @@ energy, mean and zero-crossing periods and the peak 1-D density (`w3partmd.F90:1
 `:397`, `:452`); `W3PART` itself is called by `W3IOSF` (`w3iosfmd.F90:278`), `ww3_outp`
 (`ww3_outp.F90:1910`) and `ww3_ounp` (`ww3_ounp.F90:2067`).
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -97,8 +99,10 @@ in the translator's scratch: `cfg.sh` (configure, build to `w3partmd.F90.o`), `d
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

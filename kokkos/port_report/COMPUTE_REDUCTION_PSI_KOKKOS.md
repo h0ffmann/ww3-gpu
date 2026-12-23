@@ -1,7 +1,7 @@
 # COMPUTE_REDUCTION_PSI_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The wind-sea reduction of the unresolved-obstacles source term (switch `UOST`, Mentaschi et
 al.): from the angle between the wind and the group velocity and the wave age
@@ -9,7 +9,9 @@ al.): from the angle between the wind and the group velocity and the wave age
 up to 1.5, and 1 beyond. Its callers are `UOST_SOURCETERM_COMPUTE_LD` (`w3uostmd.F90:882`) and
 `UOST_SOURCETERM_COMPUTE_SE` (`w3uostmd.F90:1024`), once per frequency.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -53,8 +55,10 @@ with the openmp-release flags (g++ 16.2, `-O3 -march=x86-64-v3 -ffp-contract=off
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run.
+## WW3 regtests
+
+The port did not run.

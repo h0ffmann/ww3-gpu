@@ -1,7 +1,7 @@
 # PROP_REFRACTION_PR1_KOKKOS
 
-**Status:** ported, phase 1 (translated). Not wired into WW3, not regtested: translation only,
-no test run (the owner, 2026-10-16).
+**Status on 2026-10-16:** Phase 1 translation only, as the owner requested.
+WW3 did not call the Kokkos routine. No tests ran.
 
 The refraction velocity in direction (`CAD`, the `PR1` form, without the `CTMAX` limiter) of one
 sea point, indexed through `MAPSF` as on a structured grid. Nothing in WW3 calls it: both calls
@@ -9,7 +9,9 @@ are commented out in `CALCARRAY_JACOBI_SPECTRAL_1` and `_2` (`w3profsmd_pdlib.F9
 which call `PROP_REFRACTION_PR3` instead ([PROP_REFRACTION_PR3_KOKKOS.md](PROP_REFRACTION_PR3_KOKKOS.md)).
 It is translated for completeness and cannot be exercised by any regtest.
 
-## What was ported
+<a id="what-was-ported"></a>
+
+## Routine and implementation
 
 | | |
 |---|---|
@@ -63,8 +65,10 @@ The C++ unit was compiled with the `openmp-release` flags and `-ffp-contract=off
 
 ## Benchmarks
 
-None. No timing without parity (`AGENTS.md`).
+None. Verify parity before you report a time (`AGENTS.md`).
 
-## How it was regtested
+<a id="how-it-was-regtested"></a>
 
-Not yet, and nothing was run. No regtest can exercise it: WW3 never calls it.
+## WW3 regtests
+
+The port did not run. No regtest can exercise it: WW3 never calls it.
