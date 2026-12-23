@@ -8,7 +8,7 @@
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23221351-1682D4?style=flat-square)](https://doi.org/10.5281/zenodo.23221351)
 [![aiXiv](https://img.shields.io/badge/aiXiv-2611.01104-B31B1B?style=flat-square)](https://aixiv.online/abs/2611.01104)
-[![versão](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=vers%C3%A3o&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.0)
+[![versão](https://img.shields.io/github/v/release/h0ffmann/ww3-gpu?include_prereleases&style=flat-square&label=vers%C3%A3o&color=FF4F00)](https://github.com/h0ffmann/ww3-gpu/releases/tag/v1.0.1)
 [![PyPI 1.0.1](https://img.shields.io/badge/PyPI-1.0.1-3775A9?style=flat-square)](https://pypi.org/project/ww3-gpu/1.0.1/)
 [![Python](https://img.shields.io/pypi/pyversions/ww3-gpu?style=flat-square)](python/README.md)
 [![CPU OpenMP · 32 threads](https://img.shields.io/badge/CPU_OpenMP-32_threads_2.35x-1682D4?style=flat-square)](docs/WW3_FULL_MODEL_TIMING_202612.md#cpu-batch-comparison)
@@ -298,7 +298,7 @@ Recalcule com `python3 pubs/preprint/component_cost.py`.
 
 [Execute o exemplo em Python com H100, A100 ou RTX 4090](python/README.md#run-on-an-h100-a100-or-rtx-4090).
 
-[Python 1.0.0](https://pypi.org/project/ww3-gpu/1.0.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
+[Python 1.0.1](https://pypi.org/project/ww3-gpu/1.0.1/) · [Benchmark de 24 horas](notebooks/24h-quarter-degree-benchmark.ipynb) · [Segurança em CPU e CUDA](notebooks/setup/SAFETY.md) · [Guia do uv](notebooks/README.md)
 
 ~~~sh
 uv build --wheel python --out-dir build/python/dist

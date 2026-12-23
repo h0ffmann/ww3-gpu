@@ -104,7 +104,7 @@ The forecast methods return `subprocess.CompletedProcess`.
 
 The source checkout needs Git, Bash, GNU userland and Nix for the pinned
 toolchain. CUDA requires a compatible local NVIDIA driver, GPU and source
-toolchain. Build and run on a supported Linux host. The 1.0.0 wheel targets Linux x86-64.
+toolchain. Build and run on a supported Linux host. The 1.0.1 wheel targets Linux x86-64.
 
 ### Start with the hardware you have
 
@@ -483,15 +483,11 @@ confirm that the binary contains code for the assigned GPU.
 
 ## Release versions
 
-The 1.0.1 source includes the XYP3 scheduling change. Until the tag and wheel
-are published, install the checkout with `python -m pip install ./python`
-and use `WaveRunner(root=Path.cwd(), source=True)` from the repository root.
-The optimized kernels are part of the native build. Installing a new wheel
-alone does not replace an existing solver binary.
-
-Install the stable runner with `python -m pip install ww3-gpu==1.0.0`
-from PyPI. `WaveRunner.from_release` maps it to `v1.0.0`.
-The wheel requires separately installed solver programs for prebuilt runs.
+Install the published Linux runner with `python -m pip install ww3-gpu==1.0.1`.
+`WaveRunner.from_release` checks out `v1.0.1` for source builds. The XYP3
+scheduling change runs in the native solver. If you use prebuilt programs,
+rebuild them from that tag or install matching binaries separately.
+Upgrading the wheel alone leaves existing solver binaries unchanged.
 
 Python package versions match repository tags. For example, `v0.3.1`
 builds `ww3-gpu==0.3.1` from the tagged source. The Python distribution
