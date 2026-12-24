@@ -30,11 +30,12 @@ class ModelRuntime(Enum):
     METOCEAN_FORTRAN = ("--ww3", "--cpu")
     KOKKOS_OPENMP = ("--ww3-gpu", "--cpu")
     KOKKOS_CUDA = ("--ww3-gpu", "--gpu")
+    KOKKOS_SYCL = ("--ww3-gpu", "--sycl")
     STANDALONE_CUDA = ("--forecast",)
 
     @property
     def uses_kokkos(self) -> bool:
-        return self in (ModelRuntime.KOKKOS_OPENMP, ModelRuntime.KOKKOS_CUDA)
+        return self in (ModelRuntime.KOKKOS_OPENMP, ModelRuntime.KOKKOS_CUDA, ModelRuntime.KOKKOS_SYCL)
 
 
 class Kokkos:
@@ -43,6 +44,7 @@ class Kokkos:
     GPU = ModelRuntime.STANDALONE_CUDA
     Hybrid = ModelRuntime.KOKKOS_CUDA
     OpenMP = ModelRuntime.KOKKOS_OPENMP
+    SYCL = ModelRuntime.KOKKOS_SYCL
 
 
 class KokkosPreset(Enum):
@@ -187,6 +189,8 @@ class WaveRunner:
         """Run one WAVEWATCH III case with the selected model and backend."""
         if not isinstance(runtime, ModelRuntime):
             raise TypeError("runtime must be a ModelRuntime")
+        if runtime is Kokkos.SYCL and not self.source:
+            raise ValueError("Kokkos SYCL requires a source runner")
         if runtime is Kokkos.GPU:
             if kokkos is not None:
                 raise ValueError("standalone CUDA does not use Kokkos presets")

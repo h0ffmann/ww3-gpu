@@ -438,3 +438,69 @@ kernel and the copies back (`src/fortran_iface/timers.hpp`, #175);
 The timers fence the device, so such a run is a breakdown, never a timing for a table.
 
 SPDX-License-Identifier: MIT
+
+
+## Experimental Intel SYCL build
+
+The SYCL preset uses the Intel Level Zero GPU backend. Supply a DPC++
+compiler, Intel Level Zero driver and a SYCL build of Kokkos. Use Fortran, NetCDF and build tools
+from a toolchain that shares the SYCL compiler's system C library.
+Select the compiler through `CXX` and prepend the installed SYCL Kokkos
+prefix to `CMAKE_PREFIX_PATH`.
+
+(v) Device discovery on the lab host used DPC++ 7.2.1 with the Intel
+Compute Runtime 26.05.37020.3. Kokkos 5.2.2 configured and built with
+`-DKokkos_ENABLE_SYCL=ON -DKokkos_ENABLE_SERIAL=ON -DKokkos_ENABLE_ONEDPL=OFF`.
+The UHD Graphics 770 ran a single-precision SYCL kernel and reported
+no native double precision. Check the device and its reported aspects
+with `ONEAPI_DEVICE_SELECTOR=level_zero:gpu sycl-ls --verbose`. The
+existing `intro_02` test requires FP64. On the UHD Graphics 770 it
+failed the FP64 aspect check. A diagnostic run with Intel compiler
+emulation enabled reported a Level Zero device loss (v).
+
+For a source checkout with the WW3 fork initialized, run:
+
+```bash
+just kokkos-build sycl-release
+just run --ww3-gpu smoke --sycl --build-only
+```
+
+The first runtime comparison starts with the default SNL1 selection,
+using `just run --ww3-gpu smoke --sycl` in the validation phase. The
+runner checks device visibility and uses the same executable for the
+Fortran control. The run fails on a byte difference. Source-term and
+resident configurations that require device double precision need a
+device that supports it or separately validated emulation.
+Full WW3 SYCL parity and runtime measurements are pending ⚠.
+
+### Software FP64 experiment
+
+Use an extracted Berkeley SoftFloat 3e source archive to build the
+opt-in source integration path. The installed Kokkos SYCL prefix must
+be on `CMAKE_PREFIX_PATH`.
+
+```bash
+softfloat_root=/path/to/SoftFloat-3e
+softfloat_build="$PWD/build/sycl-softfloat"
+cmake -S kokkos -B "$softfloat_build" -G Ninja \
+  -DCMAKE_CXX_COMPILER="$CXX" -DCMAKE_BUILD_TYPE=Release \
+  -DWW_KOKKOS_REQUIRE_SYCL=ON -DWW_KOKKOS_BUILD_TESTS=OFF \
+  -DWW_SYCL_SOFTFLOAT_ROOT="$softfloat_root"
+cmake --build "$softfloat_build"
+cmake --install "$softfloat_build" --prefix "$softfloat_build/install"
+export WW3GPU_KOKKOS_PREFIX="$softfloat_build/install"
+env -u IGC_EnableDPEmulation -u OverrideDefaultFP64Settings \
+  ONEAPI_DEVICE_SELECTOR=level_zero:gpu WW_KOKKOS_VA_COUNT=1 \
+  SYCL_PROGRAM_APPEND_COMPILE_OPTIONS=-cl-opt-disable \
+  WW_KOKKOS_SRCE_BATCH_MIB=16 OMP_NUM_THREADS=16 \
+  just run --ww3-gpu full --sycl --kokkos resident
+```
+
+The run disables Level Zero optimization and limits the source batches
+to 16 MiB.
+SoftFloat supplies binary64 arithmetic for ice attenuation, reflection
+and DB1 depth-induced breaking. The software path preserves the
+existing operation and conversion order. It stops if DB1 reaches a
+binary64 exponential or hyperbolic tangent. See the
+[validation record](../docs/WFIPs/WFIP-0010-intel-sycl.md#integer-backed-binary64)
+for the UHD 770 result.

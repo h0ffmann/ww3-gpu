@@ -481,6 +481,13 @@ a successful import and preflight there, and a device run with the runner's
 comparison verdict reviewed (⚠). A report from `nvidia-smi` alone cannot
 confirm that the binary contains code for the assigned GPU.
 
+## Experimental Intel SYCL runtime
+
+Use `Kokkos.SYCL` with a source runner in the
+[SYCL build environment](../kokkos/README.md#experimental-intel-sycl-build).
+The Python runner passes the explicit backend selection to the shell runner.
+The forecast path's device and bit parity validation remains pending ⚠.
+
 ## Release versions
 
 Install the published Linux runner with `python -m pip install ww3-gpu==1.0.1`.

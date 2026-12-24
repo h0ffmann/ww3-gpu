@@ -60,7 +60,7 @@ namespace {
 using DeviceSpace = st4::DeviceSpace;
 using DevReal1D = Kokkos::View<Real*, DeviceSpace>;
 using DevInt1D = Kokkos::View<int*, DeviceSpace>;
-using DevDouble1D = Kokkos::View<double*, DeviceSpace>;
+using DevDouble1D = Kokkos::View<Db1Real*, DeviceSpace>;
 using DevInt8_1D = Kokkos::View<std::int8_t*, DeviceSpace>;
 #if defined(KOKKOS_ENABLE_CUDA)
 using PinnedReal1D = Kokkos::View<Real*, Kokkos::CudaHostPinnedSpace>;
@@ -698,7 +698,7 @@ void run_batch(GridCtx& g, const st4::Params& q, const st4::Fields& f, const snl
       in.clats = r.clats;
       in.hpfac = r.hpfac;
       in.hqfac = r.hqfac;
-      in.si = r.si;
+      in.si = make_reflection_area(r.si);
       in.iobp = r.iobp;
       in.iobpd = iobpd_p + ii * nth;
       in.trnx = r.trnx;
@@ -1313,7 +1313,7 @@ void ww_srce_ref1(int igrid, int it, int inflags24, int flogrd57, int flogrd58, 
       in.clats = clats;
       in.hpfac = hpfac;
       in.hqfac = hqfac;
-      in.si = si;
+      in.si = make_reflection_area(si);
       in.trnx = trnx;
       in.trny = trny;
       in.berg = berg;

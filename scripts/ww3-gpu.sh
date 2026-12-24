@@ -29,7 +29,7 @@
 # OMPG switch is refused (exit 64).
 #
 #   scripts/ww3-gpu.sh --ww3      <case> [--cpu]
-#   scripts/ww3-gpu.sh --ww3-gpu  <case> [--cpu|--gpu] [--kokkos all|none|<PART,...>]
+#   scripts/ww3-gpu.sh --ww3-gpu  <case> [--cpu|--gpu|--sycl] [--kokkos all|none|<PART,...>]
 #   scripts/ww3-gpu.sh --chaceon  <case> [--cpu|--gpu]
 #   scripts/ww3-gpu.sh --ww4      smoke|full [--cpu]
 #   <case> is smoke, full, coast, or --case <dir> [--wind ifs|<file.nc>] [--temp cmems|<file.nc>]
@@ -222,7 +222,7 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] && [ -n "$2" ] || { echo "ww3-gpu: $1 needs a value" >&2; exit 64; }
       case "$1" in --case) case_dir="$2" ;; --wind) wind="$2" ;; --temp) temp="$2" ;; esac
       shift ;;
-    --cpu|--gpu) [ -z "$device" ] || [ "$device" = "${1#--}" ] || { echo "ww3-gpu: --cpu or --gpu, not both" >&2; exit 64; }
+    --cpu|--gpu|--sycl) [ -z "$device" ] || [ "$device" = "${1#--}" ] || { echo "ww3-gpu: choose one of --cpu, --gpu or --sycl" >&2; exit 64; }
                  device="${1#--}" ;;
     --build-only) build_only=--build-only ;;
     --kokkos) [ $# -ge 2 ] || { echo "ww3-gpu: --kokkos needs all, none, gpu, resident or a list of parts" >&2; exit 64; }
@@ -466,7 +466,8 @@ if [ "$mode" = self-test ]; then
   out="$("${BASH_SOURCE[0]}" --help 2>&1 || true)"
   if ! grep -q -- "--ww3" <<<"$out" || ! grep -q -- "--ww3-gpu" <<<"$out" || ! grep -q -- "--ww4" <<<"$out"; then echo "ww3-gpu: help text lost" >&2; exit 1; fi
   if "${BASH_SOURCE[0]}" --bogus >/dev/null 2>&1; then echo "ww3-gpu: accepted a bad argument" >&2; exit 1; fi
-  for bad in "--ww3 smoke --gpu" "--ww4 smoke --gpu" "--ww3-gpu smoke --cpu --gpu"; do
+  for bad in "--ww3 smoke --gpu" "--ww4 smoke --gpu" "--ww3-gpu smoke --cpu --gpu" \
+             "--ww3 smoke --sycl" "--ww3-gpu smoke --gpu --sycl"; do
     # shellcheck disable=SC2086
     "${BASH_SOURCE[0]}" $bad </dev/null >/dev/null 2>&1 && rc=0 || rc=$?
     [ "$rc" = 64 ] || { echo "ww3-gpu: '$bad' gave exit $rc, not 64" >&2; exit 1; }
@@ -768,9 +769,33 @@ gpu_doctor() {
 has_nvidia_gpu() { lspci 2>/dev/null | grep -qiE 'VGA.*NVIDIA|3D controller.*NVIDIA'; }
 
 device="${device:-cpu}"
+dev_name=""
 if [ "$device" = gpu ] && [ "$mode" != ww3-gpu ] && [ "$mode" != chaceon ]; then
   echo "ww3-gpu: --$mode has no GPU path (--ww3-gpu runs Kokkos on CUDA, --chaceon its own kernels); use --cpu" >&2
   exit 64
+fi
+if [ "$device" = sycl ]; then
+  if [ "$mode" != ww3-gpu ] || [ -n "$pre" ]; then
+    echo "ww3-gpu: --sycl needs a --ww3-gpu source build" >&2; exit 64
+  fi
+  if [ "${WW3GPU_MPI_RANKS:-1}" != 1 ]; then
+    echo "ww3-gpu: --sycl supports one local process" >&2; exit 64
+  fi
+  sycl_cxx="${CXX:-icpx}"
+  command -v "$sycl_cxx" >/dev/null || {
+    echo "ww3-gpu: start a SYCL compiler environment or set CXX to its compiler" >&2; exit 4;
+  }
+  if [ -z "$build_only" ]; then
+    command -v sycl-ls >/dev/null || {
+      echo "ww3-gpu: sycl-ls is required to check the Intel Level Zero GPU" >&2; exit 4;
+    }
+    export ONEAPI_DEVICE_SELECTOR="${ONEAPI_DEVICE_SELECTOR:-level_zero:gpu}"
+    sycl_devices="$(sycl-ls 2>&1)" || { printf '%s\n' "$sycl_devices" >&2; exit 4; }
+    if ! dev_name="$(grep -Eim1 'level[_-]zero:gpu[^]]*].*Intel' <<<"$sycl_devices")"; then
+      echo "ww3-gpu: no Intel Level Zero GPU selected (check sycl-ls and ONEAPI_DEVICE_SELECTOR)" >&2; exit 4
+    fi
+    printf 'ww3-gpu: %s\n' "$dev_name" >&2
+  fi
 fi
 if [ "$mode" = chaceon ]; then
   [ -z "$pre" ] || { echo "ww3-gpu: the prebuilt programs ($pre) have no chaceon; run it from the source tree" >&2; exit 64; }
@@ -786,8 +811,11 @@ if [ "$mode" = chaceon ]; then
     exit 5
   fi
 fi
-if [ "$device" = gpu ]; then backend=cuda; else backend=openmp; fi
-dev_name=""
+case "$device" in
+  gpu) backend=cuda ;;
+  sycl) backend=sycl ;;
+  *) backend=openmp ;;
+esac
 if [ -n "${WW3GPU_CASE_HOOK:-}" ] && [ ! -f "$WW3GPU_CASE_HOOK" ]; then
   echo "ww3-gpu: WW3GPU_CASE_HOOK is not a file: $WW3GPU_CASE_HOOK" >&2; exit 64
 fi
@@ -947,7 +975,7 @@ if [ "$device" = gpu ] && [ -z "$build_only" ] && [ -z "${WW3GPU_IN_SHELL:-}" ];
 fi
 
 # Enter the pinned toolchain once, then continue inside it (not with prebuilt programs).
-if [ -z "${WW3GPU_IN_SHELL:-}" ] && [ -z "$pre" ]; then
+if [ "$backend" != sycl ] && [ -z "${WW3GPU_IN_SHELL:-}" ] && [ -z "$pre" ]; then
   shell="ww3"; [ "$mode" = ww3-gpu ] && [ "$backend" = cuda ] && shell="cuda"
   exec env WW3GPU_IN_SHELL=1 \
     nix develop "$pratico#$shell" --command bash "${BASH_SOURCE[0]}" "--$mode" "${case_args[@]}" "--$device" $build_only \
@@ -1107,6 +1135,9 @@ else
   # cache links the new libraries against the old glibc. Each build directory keeps the toolchain
   # it was configured with and is rebuilt from scratch when that changes.
   toolchain="$(readlink -f "$(command -v gfortran)") $(readlink -f "$(command -v c++)") ${CMAKE_PREFIX_PATH:-}"
+  if [ "$backend" = sycl ]; then
+    toolchain+=$'\nSYCL_CXX='"$(readlink -f "$(command -v "$sycl_cxx")")"
+  fi
   fresh_for_toolchain() { # <dir under build/ or kokkos/build/> [MPI prefix] [resolved MPI toolchain]
     local key="$toolchain"
     [ -z "${2:-}" ] || key+=$'\nMPI_PREFIX='"$2"
@@ -1128,7 +1159,9 @@ else
   fi
   if [ "$mode" = ww3-gpu ]; then
     fresh_for_toolchain "$kbuild"
-    [ -f "$kbuild/CMakeCache.txt" ] || cmake -S "$root/kokkos" --preset "$preset" >/dev/null
+    kokkos_args=()
+    if [ "$backend" = sycl ]; then kokkos_args+=("-DCMAKE_CXX_COMPILER=$sycl_cxx"); fi
+    [ -f "$kbuild/CMakeCache.txt" ] || cmake -S "$root/kokkos" --preset "$preset" "${kokkos_args[@]}" >/dev/null
     # nvcc writes its errors to stdout: keep them in a log and show them, or the build fails silently.
     cmake --build "$kbuild" -j"$jobs" > "$kbuild/build.log" 2>&1 \
       || { grep -E -A8 "FAILED|error" "$kbuild/build.log" | head -60; echo "ww3-gpu: the Kokkos build ($preset) failed; $kbuild/build.log" >&2; exit 1; }
@@ -1167,7 +1200,10 @@ else
     if [ "$mode" = ww3-gpu ]; then
       args+=(-DWW_KOKKOS=ON -DCMAKE_PREFIX_PATH="$kprefix;${CMAKE_PREFIX_PATH:-}")
       # Kokkos' CUDA package wants the compiler it was built with.
-      [ "$backend" = cuda ] && args+=(-DCMAKE_CXX_COMPILER=nvcc_wrapper)
+      case "$backend" in
+        cuda) args+=(-DCMAKE_CXX_COMPILER=nvcc_wrapper) ;;
+        sycl) args+=("-DCMAKE_CXX_COMPILER=$sycl_cxx") ;;
+      esac
     fi
     if [ -n "$mpi_cc" ]; then
       args+=("-DMPI_C_COMPILER=$mpi_cc" "-DMPI_Fortran_COMPILER=$mpi_fc" "-DMPIEXEC_EXECUTABLE=$mpi_exec")
@@ -1298,6 +1334,7 @@ run_model() { # <dir> <0|1>: grid, strt, shel, ounf; prints ww3_shel's wall time
       if [ "$k" = 1 ] && [[ " ${routines[*]} " == *" $r "* ]]; then flags+=("WW_KOKKOS_$r=1"); else flags+=("WW_KOKKOS_$r=0"); fi
     done
   fi
+  if [ "$k" = 1 ] && [ "${backend:-}" = sycl ]; then flags+=(WW_KOKKOS_STRICT=1); fi
   [ "$k" = 0 ] || flags+=("WW_KOKKOS_VA_POISON=$(va_poison)")
   [ "$k" = 0 ] || [ -z "$timers" ] || flags+=(WW_KOKKOS_TIMERS=1)
   (cd "$d" && "$bin/ww3_grid" > ww3_grid.out 2>&1) || { tail -20 "$d/ww3_grid.out" >&2; return 1; }

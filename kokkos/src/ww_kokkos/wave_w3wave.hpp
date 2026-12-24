@@ -289,7 +289,7 @@ int w3wave(const ExecSpace& exec, const Params& p, const Module& m,
   const int srce_wd = srce::srce_work_doubles(c.sp);
   R1 srce_rw, srce_tmp;
   I1 srce_iw;
-  Kokkos::View<double*, Mem> srce_dw;
+  Kokkos::View<srce::Db1Real*, Mem> srce_dw;
   Kokkos::View<srce::PointScalars*, Mem> srce_sc;
   Kokkos::View<srce::State*, Mem> srce_st;
 
@@ -741,7 +741,7 @@ int w3wave(const ExecSpace& exec, const Params& p, const Module& m,
             if (srce_rw.extent(0) == 0) {
               srce_rw = R1("ww::wave::w3wave.srce_rw", static_cast<std::size_t>(srce_l) * srce_wr);
               srce_iw = I1("ww::wave::w3wave.srce_iw", static_cast<std::size_t>(srce_l) * srce_wi);
-              srce_dw = Kokkos::View<double*, Mem>("ww::wave::w3wave.srce_dw",
+              srce_dw = Kokkos::View<srce::Db1Real*, Mem>("ww::wave::w3wave.srce_dw",
                                                    static_cast<std::size_t>(srce_l) * srce_wd);
               srce_tmp = R1("ww::wave::w3wave.srce_tmp", static_cast<std::size_t>(srce_l) * 8);
               srce_sc = Kokkos::View<srce::PointScalars*, Mem>("ww::wave::w3wave.srce_sc", srce_l);

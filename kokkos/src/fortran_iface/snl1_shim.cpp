@@ -243,6 +243,26 @@ int ww_kokkos_init(int comm_f) {
       // CUDA runtime registered while initializing (exit runs handlers last-in, first-out).
       std::atexit(ww_kokkos_finalize);
     }
+#if defined(KOKKOS_ENABLE_SYCL)
+    if (!g_runtime_ready) {
+      const auto device = Kokkos::SYCL().sycl_queue().get_device();
+      const auto name = device.get_info<sycl::info::device::name>();
+      if (!device.is_gpu() || device.get_backend() != sycl::backend::ext_oneapi_level_zero ||
+          device.get_info<sycl::info::device::vendor_id>() != 0x8086) {
+        set_error(WW_KOKKOS_ERR_RUNTIME, "SYCL needs an Intel GPU selected through Level Zero");
+        return WW_KOKKOS_ERR_RUNTIME;
+      }
+      const bool fp64 = device.has(sycl::aspect::fp64);
+      std::fprintf(stderr, "ww_kokkos: SYCL Level Zero GPU: %s (fp64=%s)\n",
+                   name.c_str(), fp64 ? "yes" : "no");
+#if !defined(WW_SYCL_SOFTFLOAT_SRCE)
+      if (!fp64 && ww_kokkos_flag("WW_KOKKOS_SRCE") != 0) {
+        set_error(WW_KOKKOS_ERR_RUNTIME, "SYCL source integration requires device FP64");
+        return WW_KOKKOS_ERR_RUNTIME;
+      }
+#endif
+    }
+#endif
     if (!g_hook_pushed) {
       Kokkos::push_finalize_hook(release_on_finalize);
       g_hook_pushed = true;

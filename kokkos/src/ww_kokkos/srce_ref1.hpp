@@ -13,6 +13,7 @@
 #include <Kokkos_Core.hpp>
 
 #include "real.hpp"
+#include "srce_fp64.hpp"
 #include "st4_params.hpp"  // nint: NINT of a REAL as lroundf
 
 namespace ww::srce {
@@ -38,7 +39,6 @@ KOKKOS_INLINE_FUNCTION int iabs(int i) { return (i < 0) ? -i : i; }
 
 // Folded REAL constants, written as the bits of .rodata.cst4 of w3ref1md.o.
 inline constexpr Real kFacxLL = 0x1.2dfd6ap-17f;      // 1./(DERA*RADIUS) :266, 0x3716feb5
-inline constexpr double kDeraRadius = 0x1.b2071cp+16;  // DERA*RADIUS :291, REAL widened
 inline constexpr Real kTpiInv = 0x1.45f306p-3f;       // TPIINV, 0x3e22f983
 inline constexpr Real kMicheC = 0x1.3b16dep-7f;       // 0.0001*GRAV**2 :450, 0x3c1d8b6f
 inline constexpr Real kC075Tpi = 0x1.2d97c8p+2f;      // 0.75*TPI :473, 0x4096cbe4
@@ -103,7 +103,7 @@ inline Ref1Params unpack_ref1(const float* r, const int* i) {
 KOKKOS_INLINE_FUNCTION void w3sref_point(const Ref1Params& p, const Real* sig, const Real* dden,
                                          const Real* ecos, const Real* esin,
                                          const std::int8_t* iobpd, Real clats, Real hpfac,
-                                         Real hqfac, double si, Real* a, const Real* cg,
+                                         Real hqfac, ReflectionArea si, Real* a, const Real* cg,
                                          const Real* reflc, const int* refld, Real trnx,
                                          Real trny, Real berg, Real dt, Real* s) {
   using namespace ref1_detail;
@@ -130,8 +130,8 @@ KOKKOS_INLINE_FUNCTION void w3sref_point(const Ref1Params& p, const Real* sig, c
     dely = hqfac / facx;
   }
   if (p.gtype == kUngType) {
-    delx = static_cast<Real>(5. * Kokkos::sqrt(si) * kDeraRadius);
-    dely = static_cast<Real>(5. * Kokkos::sqrt(si) * kDeraRadius);
+    delx = reflection_length(si);
+    dely = reflection_length(si);
   }
 
   // :296-313. ik keeps the DO variable's value after the loop: NK+1, or 1 when NK < 1.
