@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Ciclo de revisão",
+    "output": "docs/archify/metodo-porte.html",
+    "quality_profile": "showcase",
+    "locale": "pt-BR",
+    "repository": {
+      "url": "https://github.com/h0ffmann/ww3-gpu.git",
+      "link_mode": "local-only",
+      "revision": "7ec90c1ba2eca654ae47853a132576d4e8112a75"
+    }
+  },
+  "components": [
+    {
+      "id": "step0",
+      "type": "backend",
+      "label": "Autor",
+      "sublabel": "Define o caso",
+      "pos": [
+        48,
+        66
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    },
+    {
+      "id": "step1",
+      "type": "backend",
+      "label": "Agente",
+      "sublabel": "Traduz a rotina",
+      "pos": [
+        269,
+        66
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    },
+    {
+      "id": "step2",
+      "type": "backend",
+      "label": "Autor",
+      "sublabel": "Revê a prova",
+      "pos": [
+        48,
+        180
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    },
+    {
+      "id": "step3",
+      "type": "backend",
+      "label": "Modelo",
+      "sublabel": "Compara saídas",
+      "pos": [
+        269,
+        180
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Ciclo de revisão",
+      "wraps": [
+        "step0",
+        "step1",
+        "step2",
+        "step3"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "link0",
+      "from": "step0",
+      "to": "step1"
+    },
+    {
+      "id": "link1",
+      "from": "step1",
+      "to": "step3"
+    },
+    {
+      "id": "link3",
+      "from": "step3",
+      "to": "step2"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Ciclo de revisão",
+      "items": [
+        "Autor: Define o caso",
+        "Agente: Traduz a rotina",
+        "Modelo: Compara saídas",
+        "Autor: Revê a prova"
+      ]
+    }
+  ]
+}

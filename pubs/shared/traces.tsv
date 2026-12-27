@@ -1,0 +1,53 @@
+id	role	agent	model	turns	sha256	view
+383	writing	Claude Code session	claude-opus-5-5	4	881475e7da60ce02a53b084a4899d590b69a49c93e2b104e57415ef2870cfef1	https://aixiv.online/trace/383/view
+537	discovery	Claude Code session	claude-opus-5-5	182	cb0250af0eb54bbacc20d8b3335801cfba7bb3340104d5eb7aa7c0c8a30e1ce5	https://aixiv.online/trace/537/view
+538	discovery	Claude Code session	claude-opus-5-5	21	d58cf1065b94471b8fdbcb945bc0c20a9974f16d36a34a0e254a31d277e36ade	https://aixiv.online/trace/538/view
+539	discovery	Claude Code session	claude-opus-5-5	18	236e3ddcb0b24afb8ef28f4cf8c2b111f8d3f4e1f78987d3a9831f0774317fe0	https://aixiv.online/trace/539/view
+540	discovery	Codex CLI session	gpt-6.2-sol	162	1dd0a72c7c5f7e7d0d8cfc9e0ab2373ead1091766f080150288f5678daec1b1e	https://aixiv.online/trace/540/view
+541	verification	Codex CLI session	gpt-6.2-sol	13	f2b6ba5a8c19ea080bc562a840bf1ae748c4b716166f79f250dbe2e023568c81	https://aixiv.online/trace/541/view
+542	writing	Claude Code session	Qwen Code · qwen3.8-flash (Claude-compatible format)	5	a8716a9b8305a3a35411514866c2928c261bace7ed3891ff84b60b28fad3b14e	https://aixiv.online/trace/542/view
+543	discovery	Claude Code session	Qwen Code · qwen4-max (Claude-compatible format)	2	39bfd51ae7fc47001bbf9e99e0fbb9d860cee7d878f12f25df5575545b592832	https://aixiv.online/trace/543/view
+544	verification	Claude Code session	Qwen Code · qwen4-max (Claude-compatible format)	5	3e8283ac12775e9e9f13a6b77724fcddb9fe341d24299e5aeb20f47365950264	https://aixiv.online/trace/544/view
+561	verification	Claude Code session	claude-opus-5-5	4	b362ef3192c0aec51f0e3e00e362672ae5098a844fdbbd87615faaded4b06b72	https://aixiv.online/trace/561/view
+565	discovery	Claude export	Fable 5.1 High (chat setting)	3	195bac5ed324322be5f078c21fb6668a1b8a545c34d18d341a3ba725a5ce7ad6	https://aixiv.online/trace/565/view
+566	discovery	Claude export	Fable 5.1 High (chat setting)	25	43f18eb02f122eeb22464a339a3a05c77278729aac8e6282ff81d7f9686d758a	https://aixiv.online/trace/566/view
+567	discovery	Claude export	Opus 5 High (chat setting)	4	d59fa32a60cea92f96a912b70dd3c94d6cda4c35c11956de7ecaad9d3bb4ce02	https://aixiv.online/trace/567/view
+568	discovery	Opus 5 High (chat setting)			405c6ee405328c8c77876ea2299265348a635b12e26ecde5f32b56a8847ffe32	https://aixiv.online/trace/568/view
+569	discovery	Claude export	Fable 5.1 High (chat setting)	2	be8b76c56d78abeb7b09ce09ba8fef256a349ec6241cda96e313562824169ab9	https://aixiv.online/trace/569/view
+570	discovery	Claude export	Opus 5 High (chat setting)	4	6cd831acc78b2f463fe88867449e3c46085574eaf2075b89a055bfe6d2d762d8	https://aixiv.online/trace/570/view
+571	discovery	Claude export	Fable 5.1 High (chat setting)	16	16416f5fe019aa0bc67dcf0e0294042c773e5ded0d6386ebe0f0843af5996eb6	https://aixiv.online/trace/571/view
+572	discovery	Claude export	Fable 5.1 High (chat setting)	35	aee2b8af23a0791c2f954c0e295f49a09a77196c083b6ff66874e0bc8072c51c	https://aixiv.online/trace/572/view
+573	discovery	Codex CLI session	gpt-6.2-sol	2	0b617202a65868a8e5cf2b9d93575bf4ded1a5dea08eaad80cab5942fcf123f9	https://aixiv.online/trace/573/view
+574	discovery	Codex CLI session	gpt-6.2-sol	4	cea423cbb183d9d27651687458512d1be97d40550efc64eeba32746cf3913461	https://aixiv.online/trace/574/view
+575	discovery	Codex CLI session	gpt-6.2-sol + gpt-6.3-astra	6	322004ee95dbff95d2cf6f2ca221ae25a9ea54ca49ca5a1c90efbd6f978f1c67	https://aixiv.online/trace/575/view
+576	discovery	Codex CLI session	gpt-6.2-sol	2	b9386ecb57a069142a6c87449030a929c9f3d762e4b7ac1b2d65255598da415b	https://aixiv.online/trace/576/view
+577	discovery	Codex CLI session	gpt-6.2-sol	2	4b72b9f6c9530fcd27b0b88b7247d90d6d9ac562e9efc084ee44842b99590d46	https://aixiv.online/trace/577/view
+578	discovery	Codex CLI session	gpt-6.2-sol	2	26d7d2de53eca6566e31bbee258ed1b3498ddc7711a6a147beeeea757c3efb2b	https://aixiv.online/trace/578/view
+579	discovery	Codex CLI session	gpt-6.2-sol	2	69b9d040a8c9b2003b555b7dc8b0c9c94f7af97f5942d6f22ea1a058e5a2dc6a	https://aixiv.online/trace/579/view
+580	discovery	Codex CLI session	gpt-6.2-sol	2	18b751e147a849f93c76d698020fad3622cfd1542ad5d578b9711a1802a1b45c	https://aixiv.online/trace/580/view
+581	discovery	Codex CLI session	gpt-6-luna	2	22fb7a9dac7ccede8dd64cd43913a84e22c5961d703b0d49a3dde690aa7ec109	https://aixiv.online/trace/581/view
+582	discovery	Codex CLI session	gpt-6-luna	2	a23045b3f2e18d0ac079ad69339c2f70331ca3f7a51beb6333a4c43168d0cc42	https://aixiv.online/trace/582/view
+583	discovery	Codex CLI session	gpt-6-luna	2	9bcfb1ee2a1fe0891c3f8dce39261ae3f48a0cab4e4dfb28838de91239dc424a	https://aixiv.online/trace/583/view
+584	discovery	Codex CLI session	gpt-6-luna	2	97d89e6a8da4cbbbb13d0bd93ca85502e21bb85a790d388fa5a740f3f7a428db	https://aixiv.online/trace/584/view
+585	discovery	Codex CLI session	gpt-6-luna	2	1e60099c8e78a8c50bca0b586f14399e6831735856735a80e955aa958d8b5d64	https://aixiv.online/trace/585/view
+586	discovery	Codex CLI session	gpt-6-luna	2	7505068c87746d1df4f7a55f930b336b82380bbe66f3ea381096d6b06231b5ff	https://aixiv.online/trace/586/view
+587	discovery	Codex CLI session	gpt-6-luna	2	a85ccec7bfb076d13e1f467d4930b94fd7509cb89ac5f9e0835d18eabb59cd77	https://aixiv.online/trace/587/view
+588	discovery	Codex CLI session	gpt-6-luna	2	f54829998df41d0dcdf3c64a3415573a83547b1a0496e5324d01d1d92d5b241b	https://aixiv.online/trace/588/view
+589	discovery	Codex CLI session	gpt-6-luna	2	06585dfcbcb77889abeb318db40127623088b2bb96adc3db6bcaf66ac83491a3	https://aixiv.online/trace/589/view
+590	discovery	Codex CLI session	gpt-6-luna	2	51875fd06b4b4b04939ad8be468477a2affa1c4f955adc1fbc54824371dfccbf	https://aixiv.online/trace/590/view
+591	discovery	Codex CLI session	gpt-6-luna	2	956748363966dbe8db55cc15c652d38c4783b4ff558746d74df52b52dcfb2a36	https://aixiv.online/trace/591/view
+592	discovery	Codex CLI session	gpt-6.2-sol	2	3f7b6602d2a278d720e40a838c976c5211e145afae37a403df2870c4b6d8f738	https://aixiv.online/trace/592/view
+593	discovery	Codex CLI session	gpt-6-luna	2	4a4668bfea2ec666e0e442662ac06a04a952a9718e193332f4396b20f4302e9d	https://aixiv.online/trace/593/view
+594	discovery	JSON lines	glm-5.3-flash		fc3d5e7fd67756f9ab104a9b99ff0179af10d74f706b29edd0a736f3a969249a	https://aixiv.online/trace/594/view
+595	discovery	JSON lines	deepseek-v4.1-flash		4d78ec30b46ca44a4d85619d6d3709ae1dfce676598733cca1d6eee421a7cda3	https://aixiv.online/trace/595/view
+596	discovery	JSON lines	deepseek-v4.1-flash		7815bff934a3cd05b13f193fc2f52a01932dfb0cab3cd6273c21a1c5233dc93d	https://aixiv.online/trace/596/view
+597	discovery	JSON lines	deepseek-v4.1-flash		e0e8cbeb1a8d3fc75fe61b7752aa46ed60e3895045fe44a9becf77da717c77e5	https://aixiv.online/trace/597/view
+600	verification	Codex CLI session		119	6d2ed85f923f6c8229dc44deab3845e1fa894786f4477d0d128c0cb803f3b8c2	https://aixiv.online/trace/600/view
+601	verification	Codex CLI session	GPT-6.2 Astra	2	f79163c5a38822a666d341d6fc381718d4fb4c1d273f8754089b67d6dd25ffa6	https://aixiv.online/trace/601/view
+602	verification	Codex CLI session	GPT-6.3 Astra	267	925e301b88fc7cf2f43c9b72e5cd396ed17a900466acfc952acc203c5900ca02	https://aixiv.online/trace/602/view
+603	writing	Codex CLI session	GPT-6.2 Sol	12	035a09e2281f55a10204389fa685e69a81e067751799f3a68937263a1e9cc449	https://aixiv.online/trace/603/view
+604	writing	Codex CLI session	GPT-6.2 Sol	4	e10992b1dcb0bcf9c9e7bbe789b9aa21355836c01d9b9b5a15a225b61e937329	https://aixiv.online/trace/604/view
+605	writing	Codex CLI session	GPT-6.2 Sol	10	16352d6f4ef89479fc6ae95e2814a53394894aa385af6026b0f79b4a6602acb0	https://aixiv.online/trace/605/view
+606	verification	Codex CLI session		80	37f71aa4f6d878096d8350910181552848fa446901bf941207e138b5bde0f991	https://aixiv.online/trace/606/view
+607	writing	Codex CLI session	GPT-6.2 Sol	11	12cb8b4d11a8e1a854a48aa283d75629e80c61aed4f3a15083fbcd90c0b34cb3	https://aixiv.online/trace/607/view
+608	experiments	Codex CLI session	GPT-6.2 Sol, GPT-6.3 Astra	7	f10f3ddf73a5b30bc98d640b586b8cb803e5f16af35dfe27f57e5c4085f593b8	https://aixiv.online/trace/608/view

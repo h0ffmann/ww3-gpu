@@ -1,0 +1,11 @@
+id	status	source	check	use
+global	(v)	notebooks/profiling/global-heavy.tsv	just publications-evidence	both
+native	(v)	pubs/shared/raw.tsv	python3 scripts/publication_audit.py CASE	both
+stripe	(v)	kokkos/src/ww_kokkos/prop_xyp3.hpp	git show d59effa -- kokkos/src/ww_kokkos/prop_xyp3.hpp	both
+power	(v)	docs/log/2026-10-14-snl1-bitwise-af11.md	sed -n '37,44p' docs/log/2026-10-14-snl1-bitwise-af11.md	both
+traces	(v)	pubs/shared/traces.tsv	python3 scripts/publication_traces.py	thesis
+merges	(v)	pubs/preprint/merged-prs.tsv	python3 pubs/preprint/evidence.py	thesis
+matrix	⚠	docs/RELEASE_1_0_1_BACKLOG.md	Owner validation phase pending	both
+model-definition	⚠	pubs/shared/raw.tsv	Decode build-specific model definitions before claiming equivalence	both
+profile	(v)	pubs/shared/profile.tsv	python3 scripts/publication_profile.py CASE	both
+editions	(v)	pubs/shared/editions.tsv	python3 scripts/publication_traces.py	thesis

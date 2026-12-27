@@ -1,0 +1,25 @@
+trial	stage	count	seconds
+1	srce.batch	3	68.584765
+1	xyp3	2	16.555122
+1	ktp3	4	9.703786
+1	outg	1	0.109984
+1	VA host-to-device copies	1	NA
+1	VA device-to-host copies	0	NA
+1	W3OUTG bytes copied back D2H	2250076	NA
+1	W3SRCE spectra computed	1687557	NA
+2	srce.batch	3	69.539126
+2	xyp3	2	16.898017
+2	ktp3	4	9.820666
+2	outg	1	0.107880
+2	VA host-to-device copies	1	NA
+2	VA device-to-host copies	0	NA
+2	W3OUTG bytes copied back D2H	2250076	NA
+2	W3SRCE spectra computed	1687557	NA
+3	srce.batch	3	68.191323
+3	xyp3	2	16.491628
+3	ktp3	4	9.361708
+3	outg	1	0.113797
+3	VA host-to-device copies	1	NA
+3	VA device-to-host copies	0	NA
+3	W3OUTG bytes copied back D2H	2250076	NA
+3	W3SRCE spectra computed	1687557	NA

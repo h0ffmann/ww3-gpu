@@ -1,0 +1,72 @@
+\pagestyle{plain}
+\newcommand{\tituloProjeto}{Metodologia de desenvolvimento assistido por inteligência artificial para a portabilidade de software científico em arquiteturas heterogêneas}
+\newcommand{\subProjeto}{Um estudo de caso com o WAVEWATCH III}
+\newcommand{\alunoProjeto}{Matheus Hoffmann}
+\newcommand{\cidadeProjeto}{Rio de Janeiro\\Dezembro de 2026}
+\begin{singlespace}
+\thispagestyle{empty}
+\noindent\includegraphics[width=8cm]{pubs/thesis/format/poli.pdf}
+\vfill
+\begin{center}
+{\large\bfseries\MakeUppercase{\tituloProjeto}\par}
+\bigskip{\large\subProjeto\par}
+\vspace{1.6cm}\alunoProjeto
+\end{center}
+\vfill
+\hfill\parbox{8cm}{Projeto de Graduação apresentado ao Curso de Engenharia Eletrônica e de Computação da Escola Politécnica, Universidade Federal do Rio de Janeiro, como parte dos requisitos necessários à obtenção do título de Engenheiro.\par\bigskip
+Orientador: Pedro Cruz\\Coorientador: Pedro Veras Guimarães}
+\vfill
+\begin{center}Versão para revisão acadêmica\\[6pt]\cidadeProjeto\end{center}
+\clearpage
+\begin{center}\textbf{\tituloProjeto}\\\subProjeto\\[24pt]\alunoProjeto\end{center}
+\vspace{1cm}
+Projeto de Graduação submetido ao corpo docente do Curso de Engenharia Eletrônica e de Computação da Escola Politécnica da Universidade Federal do Rio de Janeiro.\par
+\bigskip\textit{Minuta anterior à defesa. A composição da banca e a data da defesa dependem de confirmação.}
+\vfill
+\begin{flushright}
+\rule{10cm}{0.4pt}\\Pedro Cruz, D.Sc. (UFRJ)\\[1.4cm]
+\rule{10cm}{0.4pt}\\Pedro Veras Guimarães, Ph.D. (UFSC)\\[1.4cm]
+\rule{10cm}{0.4pt}\\Examinador ou examinadora
+\end{flushright}
+\vfill\begin{center}\cidadeProjeto\end{center}
+\clearpage
+\begin{center}\textbf{Declaração de autoria e de direitos}\end{center}
+\medskip
+\noindent\textit{Nota da versão de revisão. Esta página reserva o lugar da declaração oficial, que deverá ser lida e assinada pelo autor. A minuta não confere autorização de publicação.}
+\bigskip
+\par A pesquisa empregou agentes de programação na tradução de rotinas, na investigação de falhas e na preparação dos experimentos. O Codex também auxiliou na análise dos registros, na elaboração do texto e na preparação das figuras desta versão. A descrição do método distingue registros públicos de participação, decisões documentadas e interpretações retrospectivas.
+\par A revisão das afirmações, a atribuição das contribuições e a aprovação da redação final cabem ao autor e à orientação. A versão de depósito deverá incorporar os documentos assinados segundo o procedimento do DEL.
+\clearpage
+\vspace*{\fill}
+\noindent\fbox{\parbox{.93\linewidth}{Hoffmann, Matheus\par
+\tituloProjeto. \subProjeto\ / Matheus Hoffmann. Rio de Janeiro, UFRJ, Escola Politécnica, 2026.\par
+Projeto de Graduação, Engenharia Eletrônica e de Computação.\par
+Orientador: Pedro Cruz. Coorientador: Pedro Veras Guimarães.\par
+1. Engenharia de software científico. 2. Inteligência artificial. 3. Processamento paralelo. 4. Modelagem de ondas.\par
+\smallskip\textit{Ficha de trabalho para conferência antes do depósito.}}}
+\vspace*{\fill}
+\clearpage
+\chapter*{Resumo}
+Como verificar uma tradução de software científico quando um agente de inteligência artificial participa tanto da implementação quanto da elaboração dos testes? Este trabalho investiga a questão por meio do histórico público do ww3-gpu, projeto de portabilidade de rotinas do WAVEWATCH III de Fortran para C++ com Kokkos. A pesquisa confronta versões do manuscrito, alterações no código, registros de decisões e arquivos de execução. Três episódios mostram como um resultado aparentemente correto pode depender da compilação escolhida, da disposição da memória ou da variável observada. A metodologia proposta separa a formulação da tarefa, a tradução, a verificação independente e o julgamento da evidência. Na previsão global de uma hora, a razão entre as medianas dos tempos descontadas as pausas de resfriamento foi de 18,68. Os seis arquivos nativos de altura significativa foram idênticos. Essa medição compara configurações de execução. O histórico disponível não permite estimar quanto tempo de desenvolvimento a inteligência artificial poupou.
+\par\bigskip\noindent\textbf{Palavras-chave:} software científico, inteligência artificial, computação paralela, modelagem de ondas.
+\chapter*{Abstract}
+How can an engineer check a translation of scientific software when an AI agent helps implement the code and design its checks? This longitudinal study examines the public development record of ww3-gpu, a project that translates selected WAVEWATCH III routines from Fortran to C++ with Kokkos. It relates manuscript revisions to changes in source code, design decisions and original forecast files. Three episodes expose the consequences of compiler settings, memory layout and the choice of observed variable. The proposed method separates task definition, translation, independent verification and assessment of evidence. For one global forecast hour, the ratio of median process times after cooling pauses were removed was 18.68. The six native significant wave height files were identical. The timing comparison measures the resulting software configurations. The available history cannot quantify developer time saved by AI assistance.
+\par\bigskip\noindent\textbf{Keywords:} scientific software, artificial intelligence, parallel computing, wave modelling.
+\tableofcontents
+\listoffigures
+\listoftables
+\chapter*{Siglas e convenções}
+\begin{description}
+\item[CPU] Unidade central de processamento.
+\item[CUDA] Plataforma da NVIDIA para computação paralela.
+\item[DEL] Departamento de Engenharia Eletrônica e de Computação da UFRJ.
+\item[DIA] Aproximação de interação discreta.
+\item[GFS] Global Forecast System, sistema de previsão atmosférica.
+\item[GPU] Unidade de processamento gráfico.
+\item[IA] Inteligência artificial.
+\item[MPI] Interface de troca de mensagens entre processos.
+\item[OpenMP] Interface de programação paralela em memória compartilhada.
+\item[WW3] WAVEWATCH III, modelo espectral de ondas.
+\end{description}
+(v) indica uma verificação identificada no texto ou no apêndice. ⚠ identifica uma questão em aberto. As comparações de desempenho permanecem sujeitas à regressão completa do modelo (regtest pending ⚠).
+\end{singlespace}

@@ -1,0 +1,29 @@
+commit	event
+b43a6d3	O primeiro laboratório organiza o aprendizado do modelo.
+4ac737a	A comparação entre CPU e GPU aparece antes da primeira tradução.
+89c4689	O ambiente de compilação passa a integrar o experimento.
+766c0e5	As instruções para agentes dividem o porte em etapas.
+983c74d	O plano inicial toma a H100 como alvo.
+423f0c0	O cálculo de interações não lineares ganha uma implementação em Kokkos.
+5e93a99	O comparador permite localizar diferenças por campo.
+94ac744	A interface entre linguagens permite chamar o novo cálculo.
+4bc2898	O estudo formal restringe a pergunta a uma seção da rotina.
+c2aceae	A prioridade das rotinas passa a seguir o tempo medido.
+ff81130	A matriz de regressão se torna executável pelo CTest.
+21b5fd2	A tradução direta é comparada à abordagem usada no FESOM2.
+135a3e6	O espectro permanece no dispositivo entre etapas.
+c88c756	Dois diagnósticos permitem investigar a leitura de dados desatualizados.
+5058a28	A biblioteca matemática do dispositivo vira objeto de verificação.
+8eab96d	A política de sincronização passa a proibir cópias integrais de conveniência.
+5083a44	A correção do espaço temporário trata a sobreposição entre equipes.
+985c1f7	O relatório associa a medição de um dia às verificações de saída.
+99802ac	A matriz serial em CUDA ganha um registro de execução.
+a80dc62	O projeto registra comparações adicionais com o espectro residente.
+5593996	Uma interface separa a chamada do modelo da compilação.
+185930d	Um manuscrito reúne vestígios do desenvolvimento assistido.
+f5ea46a	A classificação das mudanças incorpora o inventário público.
+3a33f1a	As figuras passam a acompanhar as duas edições do estudo.
+d59effa	O cálculo espacial atribui cada destino a um único responsável.
+102db2e	Os tempos do híbrido são publicados antes da série de referência.
+a1c74cf	A série de referência completa a comparação global.
+9359442	A versão curta concentra a comunicação no resultado global.
