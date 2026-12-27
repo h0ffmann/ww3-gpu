@@ -1,0 +1,13 @@
+\usepackage{graphicx,booktabs,longtable,array,calc,etoolbox,caption}
+\usepackage{newunicodechar}
+\newfontfamily\markfont{DejaVu Sans}
+\newunicodechar{⚠}{{\markfont ⚠}}
+\setlength{\emergencystretch}{4em}
+\captionsetup{font=small,labelfont=bf}
+\AtBeginEnvironment{longtable}{\small}
+\setcounter{tocdepth}{1}
+\setcounter{secnumdepth}{2}
+\raggedbottom
+\widowpenalty=8000
+\clubpenalty=8000
+\AtBeginEnvironment{CSLReferences}{\small\raggedright}

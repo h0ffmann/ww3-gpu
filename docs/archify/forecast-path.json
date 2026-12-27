@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Hybrid forecast",
+    "output": "docs/archify/forecast-path.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/h0ffmann/ww3-gpu.git",
+      "link_mode": "local-only",
+      "revision": "7ec90c1ba2eca654ae47853a132576d4e8112a75"
+    }
+  },
+  "components": [
+    {
+      "id": "step0",
+      "type": "backend",
+      "label": "Host",
+      "sublabel": "WW3 driver",
+      "pos": [
+        48,
+        66
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    },
+    {
+      "id": "step1",
+      "type": "backend",
+      "label": "Device",
+      "sublabel": "XYP3 + KTP3",
+      "pos": [
+        269,
+        66
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    },
+    {
+      "id": "step2",
+      "type": "backend",
+      "label": "Output",
+      "sublabel": "Wave height",
+      "pos": [
+        48,
+        180
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    },
+    {
+      "id": "step3",
+      "type": "backend",
+      "label": "Device",
+      "sublabel": "SRCE",
+      "pos": [
+        269,
+        180
+      ],
+      "size": [
+        170,
+        68
+      ],
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "line": 14,
+          "end_line": 28,
+          "label": "WW3"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Hybrid forecast",
+      "wraps": [
+        "step0",
+        "step1",
+        "step2",
+        "step3"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "link0",
+      "from": "step0",
+      "to": "step1"
+    },
+    {
+      "id": "link1",
+      "from": "step1",
+      "to": "step3"
+    },
+    {
+      "id": "link3",
+      "from": "step3",
+      "to": "step2"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Hybrid forecast",
+      "items": [
+        "Host: WW3 driver",
+        "Device: XYP3 + KTP3",
+        "Device: SRCE",
+        "Output: Wave height"
+      ]
+    }
+  ]
+}

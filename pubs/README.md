@@ -3,7 +3,7 @@
 The texts of this repository have Markdown sources here
 ([ADR-0023](../docs/ADRs.md#adr-0023)): the UFRJ/DEL project proposal, in
 English and Portuguese, which CI builds on every merge to `main` and commits to [`pdf/`](../pdf/);
-the preprint in [`preprint/`](preprint/README.md); and, when it starts, the thesis. The directory
+the preprint in [`preprint/`](preprint/README.md); the [Ocean Modelling article](ocean-modelling/README.md) and the [UFRJ monograph](thesis/README.md). See the [publication map](shared/publication-map.md) for the shared evidence. The directory
 `pdf/` keeps that name for the sake of existing links, though it also holds `.docx` files. The
 course and the book built from it were removed on 2026-11-11.
 

@@ -776,3 +776,20 @@ l2 test="ww3_ts1" ww3=ww3_src:
 profile test="ww3_tp1.1" ww3=ww3_src:
     nix develop "{{pratico}}#ww3" --command bash kokkos/tools/profile/gprof_table.sh "{{ww3}}" "{{test}}"
     nix develop "{{pratico}}#ww3" --command bash kokkos/tools/profile/perf_table.sh "{{ww3}}" "{{test}}" || [ $? -eq 3 ]
+
+publications-evidence:
+    uv run --with matplotlib==3.11.2 python scripts/publications.py evidence
+
+ocean-modelling:
+    uv run --with matplotlib==3.11.2 python scripts/publications.py ocean-modelling
+
+thesis:
+    uv run --with matplotlib==3.11.2 python scripts/publications.py thesis
+
+publications:
+    uv run --with matplotlib==3.11.2 python scripts/publications.py all
+
+publications-check:
+    uv run --with matplotlib==3.11.2 python scripts/publications.py check
+    just archify fit
+    python3 -m unittest tests.test_archify_index tests.test_publications
